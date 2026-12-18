@@ -1,6 +1,6 @@
 use super::{
     Client, Counts, Media, Preview, QuotedPost, Result, array, cdn_url, count, dimensions,
-    first_json, get_json,
+    first_json,
     http::{get_for, redirect_location},
     web_url,
 };
@@ -16,12 +16,14 @@ pub struct X {
 
 impl X {
     pub(super) async fn fetch(&self, client: &Client, id: &str) -> Result<Preview> {
-        let tweet = get_json(
-            client,
+        let url = Url::parse_with_params(
             "https://cdn.syndication.twimg.com/tweet-result",
             &[("id", id), ("lang", "en"), ("token", "0")],
         )
-        .await;
+        .expect("fixed endpoint");
+        let tweet = get_for(client, url, 1500)
+            .await
+            .and_then(|body| serde_json::from_str(&body).map_err(|_| "invalid JSON"));
         let mut preview = if let Ok(tweet) = tweet
             && let Some(mut preview) = parse(&tweet)
         {
@@ -73,11 +75,11 @@ fn redirect_handle<'a>(location: &'a str, id: &str) -> Option<&'a str> {
 
 async fn fetch_embedded(client: &Client, id: &str) -> Result<Preview> {
     let url = Url::parse(&format!("https://x.com/i/status/{id}")).map_err(|_| "invalid post")?;
-    let location = redirect_location(client, url, 2000)
+    let location = redirect_location(client, url, 1500)
         .await?
         .ok_or("missing post")?;
     let user = redirect_handle(&location, id).ok_or("invalid redirect")?;
-    let post = post_page(client, user, id, 2500)
+    let post = post_page(client, user, id, 2000)
         .await
         .ok_or("missing post")?;
     parse(&normalize(post, true)).ok_or("missing post")
@@ -128,14 +130,29 @@ fn media_url<'a>(text: &'a str, indices: &Value) -> Option<&'a str> {
     url.starts_with("https://t.co/").then_some(url)
 }
 
+fn first_str(primary: &Value, fallback: &Value) -> Value {
+    if primary.is_string() {
+        primary
+    } else {
+        fallback
+    }
+    .clone()
+}
+
+fn user_field(post: &Value, field: &str) -> Value {
+    let user = &post["core"]["user_results"]["result"];
+    first_str(&user["core"][field], &user["legacy"][field])
+}
+
 fn embedded_media(post: &mut Value, text: &str) -> Value {
     let mut media = post
         .get_mut("media_entities2")
+        .filter(|v| v.is_array())
         .map(Value::take)
         .unwrap_or_else(|| post["legacy"]["extended_entities"]["media"].clone());
     if let Some(media) = media.as_array_mut() {
         for item in media.iter_mut().take(4) {
-            if item.get("url").is_none()
+            if item.get("url").and_then(Value::as_str).is_none()
                 && let Some(url) = media_url(text, &item["indices"])
             {
                 item["url"] = url.into();
@@ -146,7 +163,7 @@ fn embedded_media(post: &mut Value, text: &str) -> Value {
 }
 
 fn embedded_card(card: &Value) -> Value {
-    let card = card.get("legacy").unwrap_or(card);
+    let card = card.get("legacy").filter(|v| v.is_object()).unwrap_or(card);
     let Some(entries) = card["binding_values"].as_array() else {
         return card.clone();
     };
@@ -160,6 +177,21 @@ fn embedded_card(card: &Value) -> Value {
     result
 }
 
+fn take_reference(post: &mut Value, paths: &[&str]) -> Option<Value> {
+    paths.iter().find_map(|path| {
+        let inner = unwrap_visibility(post.pointer_mut(path)?);
+        inner["rest_id"].as_str().filter(|id| !id.is_empty())?;
+        Some(inner)
+    })
+}
+
+fn reference_stub(post: &Value) -> Value {
+    let mut stub = Value::Null;
+    stub["id_str"] = post["rest_id"].clone();
+    stub["user"]["screen_name"] = user_field(post, "screen_name");
+    stub
+}
+
 fn normalize(mut post: Value, include_reference: bool) -> Value {
     let user = &post["core"]["user_results"]["result"];
     let details = &post["details"];
@@ -167,19 +199,13 @@ fn normalize(mut post: Value, include_reference: bool) -> Value {
     let mut tweet = Value::Null;
     tweet["id_str"] = post["rest_id"].clone();
     for field in ["name", "screen_name"] {
-        tweet["user"][field] = user["core"]
-            .get(field)
-            .unwrap_or(&user["legacy"][field])
-            .clone();
+        tweet["user"][field] = user_field(&post, field);
     }
-    tweet["user"]["profile_image_url_https"] = user["avatar"]
-        .get("image_url")
-        .unwrap_or(&user["legacy"]["profile_image_url_https"])
-        .clone();
-    tweet["text"] = details
-        .get("full_text")
-        .unwrap_or(&legacy["full_text"])
-        .clone();
+    tweet["user"]["profile_image_url_https"] = first_str(
+        &user["avatar"]["image_url"],
+        &user["legacy"]["profile_image_url_https"],
+    );
+    tweet["text"] = first_str(&details["full_text"], &legacy["full_text"]);
     tweet["created_at_ms"] = details["created_at_ms"].clone();
     tweet["created_at"] = legacy["created_at"].clone();
     tweet["lang"] = legacy["lang"].clone();
@@ -195,6 +221,7 @@ fn normalize(mut post: Value, include_reference: bool) -> Value {
     tweet["views"] = post["views"].clone();
     tweet["entities"]["urls"] = post
         .get("url_entities")
+        .filter(|v| v.is_array())
         .unwrap_or(&legacy["entities"]["urls"])
         .clone();
     if let Some(note) = post.pointer_mut("/note_tweet/note_tweet_results/result") {
@@ -204,16 +231,23 @@ fn normalize(mut post: Value, include_reference: bool) -> Value {
     if let Some(card) = post.get("card") {
         tweet["card"] = embedded_card(card);
     }
-    if include_reference {
-        for (field, path) in [
-            ("quoted_tweet", "/quoted_tweet_results/result"),
-            ("retweeted_tweet", "/legacy/retweeted_status_results/result"),
-            ("retweeted_tweet", "/retweeted_status_result/result"),
-            ("retweeted_tweet", "/legacy/retweeted_status_result/result"),
-        ] {
-            if let Some(result) = post.pointer_mut(path) {
-                tweet[field] = normalize(unwrap_visibility(result), false);
-            }
+    for (field, paths) in [
+        ("quoted_tweet", &["/quoted_tweet_results/result"][..]),
+        (
+            "retweeted_tweet",
+            &[
+                "/legacy/retweeted_status_results/result",
+                "/retweeted_status_result/result",
+                "/legacy/retweeted_status_result/result",
+            ][..],
+        ),
+    ] {
+        if let Some(result) = take_reference(&mut post, paths) {
+            tweet[field] = if include_reference {
+                normalize(result, false)
+            } else {
+                reference_stub(&result)
+            };
         }
     }
     tweet
@@ -581,11 +615,68 @@ mod tests {
         assert_eq!(q.url, "https://x.com/lee/status/21");
         assert_eq!(q.post.text, "Full https://example.org/b");
         post["legacy"]["retweeted_status_results"] = post["quoted_tweet_results"].take();
+        post["retweeted_status_result"] = json!({"result": {}});
+        post["legacy"]["retweeted_status_result"] = json!({"result": null});
         let p = parse(&normalize(post, true)).unwrap();
         assert!(p.text.is_empty());
         let q = p.quote.unwrap();
         assert!(q.repost);
         assert_eq!(q.post.text, "Full https://example.org/b");
+    }
+
+    #[test]
+    fn embedded_nulls_fall_back_and_second_level_references_keep_their_link() {
+        let post = json!({
+            "rest_id":"20",
+            "core":{"user_results":{"result":{
+                "core":{"name":null,"screen_name":null},
+                "avatar":{"image_url":null},
+                "legacy":{"name":"Sam","screen_name":"sam","profile_image_url_https":"https://pbs.twimg.com/profile_images/s_normal.jpg"}
+            }}},
+            "details":{"full_text":null},
+            "legacy":{
+                "full_text":"See https://t.co/u https://t.co/m",
+                "entities":{"urls":[{"url":"https://t.co/u","expanded_url":"https://example.org/u"}]},
+                "extended_entities":{"media":[{"indices":[19,33],"url":null,"media_url_https":"https://pbs.twimg.com/m.jpg"}]},
+                "retweeted_status_results":{"result":{"__typename":"TweetTombstone"}}
+            },
+            "url_entities":null,
+            "media_entities2":null,
+            "card":{"legacy":null,"url":"https://example.org/c"},
+            "quoted_tweet_results":{"result":{
+                "rest_id":"21",
+                "core":{"user_results":{"result":{"core":{"screen_name":"lee"}}}},
+                "details":{"full_text":"Middle"},
+                "quoted_tweet_results":{"result":{"__typename":"TweetWithVisibilityResults","tweet":{
+                    "rest_id":"22",
+                    "core":{"user_results":{"result":{"core":{"screen_name":"thijs"}}}},
+                    "details":{"full_text":"Inner"}
+                }}}
+            }}
+        });
+        let p = parse(&normalize(post.clone(), true)).unwrap();
+        assert_eq!(p.title, "Sam");
+        assert_eq!(p.handle.as_deref(), Some("@sam"));
+        assert_eq!(
+            p.avatar.as_deref(),
+            Some("https://pbs.twimg.com/profile_images/s_200x200.jpg")
+        );
+        assert_eq!(
+            p.text,
+            "See https://example.org/u \n\nhttps://example.org/c"
+        );
+        assert_eq!(p.media[0].image, "https://pbs.twimg.com/m.jpg");
+        let q = p.quote.unwrap();
+        assert!(!q.repost);
+        assert!(q.post.quote.is_none());
+        assert_eq!(q.post.text, "Middle\n\nhttps://x.com/thijs/status/22");
+
+        let mut repost = post;
+        repost["legacy"]["retweeted_status_results"] = repost["quoted_tweet_results"].take();
+        let p = parse(&normalize(repost, true)).unwrap();
+        let q = p.quote.unwrap();
+        assert!(q.repost);
+        assert_eq!(q.post.text, "Middle\n\nhttps://x.com/thijs/status/22");
     }
 
     #[test]

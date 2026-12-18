@@ -342,6 +342,24 @@ test('Discord plays X video from the public page when syndication fails', async 
       assert.deepEqual(request.calls.slice(3).map(url => url.searchParams.get('tl')).sort(), ['es', 'sv'])
     }
   }
+  for (const [prefix, expectExtra] of [['/sv', true], ['/sv,es', false]]) {
+    const request = worker(t, url => {
+      if (url.href === calls[0]) return new Response(null, { status: 403 })
+      if (url.href === calls[1]) return new Response(null, { status: 307, headers: { Location: '/thdxr/status/' + id } })
+      if (url.href === calls[2]) return new Response('value:' + JSON.stringify(page))
+      if (url.hostname === 'api.fxtwitter.com') return Response.json({ tweet: { id, views: 321 } })
+      assert.equal(url.hostname, 'translate.googleapis.com')
+      return Response.json([[[url.searchParams.get('tl') === 'sv' ? 'Himmel' : 'Cielo']], null, 'en'])
+    }, 'true')
+    const response = await request(prefix + '/x/' + id)
+    assert.equal(response.status, 200)
+    const html = await response.text()
+    assert.equal(request.calls.some(url => url.hostname === 'api.fxtwitter.com'), expectExtra)
+    assert.equal(html.includes('321 views'), expectExtra)
+    assert.match(html, /Himmel/)
+    if (!expectExtra) assert.match(html, /Cielo/)
+    assert.equal(request.calls.length, 5)
+  }
 })
 
 test('X rejects unexpected post redirects and unavailable pages before following them', async t => {
