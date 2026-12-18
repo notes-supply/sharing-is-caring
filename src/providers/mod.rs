@@ -10,7 +10,7 @@ mod youtube;
 
 pub use x::X;
 
-use crate::link::{Link, Post};
+use crate::link::{LINK_LIMIT, Link, Post, Short, ShortKind};
 use http::{Client, get};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -146,6 +146,43 @@ type Result<T> = std::result::Result<T, &'static str>;
 async fn get_json(client: &Client, endpoint: &str, params: &[(&str, &str)]) -> Result<Value> {
     let url = Url::parse_with_params(endpoint, params).expect("fixed endpoint");
     serde_json::from_str(&get(client, url).await?).map_err(|_| "invalid JSON")
+}
+
+#[derive(Debug)]
+pub enum ResolveError {
+    Invalid,
+    Unavailable,
+}
+
+pub async fn resolve(client: &Client, short: &Short) -> std::result::Result<Link, ResolveError> {
+    use ResolveError::{Invalid, Unavailable};
+    let url = Url::parse(&short.url).map_err(|_| Invalid)?;
+    let location = http::redirect_location(client, url, 2500)
+        .await
+        .map_err(|_| Unavailable)?
+        .ok_or(Invalid)?;
+    if location.len() > LINK_LIMIT
+        || location.contains(|c: char| c.is_whitespace() || c.is_control())
+    {
+        return Err(Invalid);
+    }
+    let target = Url::parse(&location).map_err(|_| Invalid)?;
+    if target.scheme() != "https"
+        || target.port().is_some()
+        || !target.username().is_empty()
+        || target.password().is_some()
+    {
+        return Err(Invalid);
+    }
+    let link = Link::parse(&location).ok_or(Invalid)?;
+    match (short.kind, target.host_str(), &link.post) {
+        (
+            ShortKind::SoundCloud,
+            Some("soundcloud.com" | "m.soundcloud.com"),
+            Post::SoundCloud(_),
+        ) => Ok(link.with_languages(short.languages.clone())),
+        _ => Err(Invalid),
+    }
 }
 
 pub async fn fetch(client: &Client, post: &Post, x: &X) -> Result<Preview> {

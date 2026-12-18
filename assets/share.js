@@ -70,7 +70,7 @@ export async function registerShareTool(context, origin) {
   if (!context?.registerTool) return
   await context.registerTool({
     name: 'create_share_link',
-    description: 'Make a share link for a public post, GitHub or Hugging Face URL, Claude Artifact or shared ChatGPT page. This checks the URL format without fetching the post.',
+    description: 'Make a share link for a public post, SoundCloud track or playlist, GitHub or Hugging Face URL, Claude Artifact or shared ChatGPT page. For on.soundcloud.com links the server follows one redirect.',
     annotations: { readOnlyHint: true },
     inputSchema: {
       type: 'object',
