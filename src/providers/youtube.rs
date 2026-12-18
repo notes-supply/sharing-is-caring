@@ -49,7 +49,8 @@ pub async fn fetch(client: &Client, id: &str) -> Result<Preview> {
 struct Player {
     #[serde(rename = "videoDetails")]
     details: Details,
-    microformat: Option<Microformat>,
+    #[serde(default)]
+    microformat: Value,
 }
 
 #[derive(Deserialize)]
@@ -62,32 +63,16 @@ struct Details {
     short_description: Value,
 }
 
-#[derive(Deserialize)]
-struct Microformat {
-    #[serde(rename = "playerMicroformatRenderer")]
-    renderer: Option<Renderer>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Renderer {
-    like_count: Value,
-    view_count: Value,
-}
-
 fn public_details(json: &str, id: &str) -> Option<(Counts, String)> {
     let player = first_json::<Player>(json)?;
     let details = player.details;
     if details.video_id != id {
         return None;
     }
-    let metadata = player
-        .microformat
-        .and_then(|m| m.renderer)
-        .unwrap_or_default();
+    let metadata = &player.microformat["playerMicroformatRenderer"];
     let counts = Counts {
-        likes: count(&metadata.like_count),
-        views: count(&details.view_count).or_else(|| count(&metadata.view_count)),
+        likes: count(&metadata["likeCount"]),
+        views: count(&details.view_count).or_else(|| count(&metadata["viewCount"])),
         ..Counts::default()
     };
     let description = match details.short_description {
@@ -132,6 +117,8 @@ mod tests {
         for json in [
             r#"{"videoDetails":{"videoId":"id","viewCount":123,"shortDescription":null}}"#,
             r#"{"videoDetails":{"videoId":"id","viewCount":"123","shortDescription":42},"microformat":null}"#,
+            r#"{"videoDetails":{"videoId":"id","viewCount":"123"},"microformat":false}"#,
+            r#"{"videoDetails":{"videoId":"id","viewCount":"123"},"microformat":[]}"#,
         ] {
             let (counts, description) = public_details(json, "id").unwrap();
             assert_eq!(counts.views, Some(123));
