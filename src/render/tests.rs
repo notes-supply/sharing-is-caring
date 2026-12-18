@@ -514,7 +514,6 @@ fn full_caption_and_stats_can_use_the_entire_budget() {
         },
         ..Preview::default()
     };
-    // Fill the card to exactly 3,000 bytes with the plain-text footer.
     let baseline = component_from(&page(&link, &p, None)).to_string().len();
     p.text.push_str(&"a".repeat(3000 - baseline));
     let doc = component_from(&page(&link, &p, Some("https://s.test")));

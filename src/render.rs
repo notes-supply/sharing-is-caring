@@ -16,7 +16,6 @@ mod slack;
 
 pub(crate) use caption::translation_source;
 
-// Also part of the image URL revision, so Discord and the edge switch together.
 pub(crate) const REPOSITORY_CARDS: &str = "github-cards-repository-v3";
 
 pub(crate) const HUB_CARDS: &str = "huggingface-cards-v1";
@@ -82,9 +81,6 @@ pub fn card_link(path: &str) -> Option<CardRequest> {
         return None;
     }
     if link.share_path != canonical {
-        // Old GitHub previews advertised a PNG with the requested language.
-        // Link::parse has already validated the prefix. Require the exact
-        // canonical suffix so no other alias can enter the image cache.
         let prefix = canonical
             .strip_suffix(&link.share_path)?
             .strip_prefix('/')?;
@@ -99,7 +95,6 @@ pub fn card_link(path: &str) -> Option<CardRequest> {
     match &link.post {
         Post::GitHub(GitHub::Repository, _) => {}
         Post::GitHub(..) if version.is_none() => {}
-        // All selections in the same Hub revision use a single PNG.
         Post::HuggingFace(Hub::Blog | Hub::Post, _) => return None,
         Post::HuggingFace(kind, key) if canonical == format!("/hf/{}{key}", kind.prefix()) => {}
         _ => return None,
@@ -158,7 +153,6 @@ pub fn page(
             .unwrap_or_default(),
         None => &preview.media[..preview.media.len().min(10)],
     };
-    // Clients with one gallery can show the quoted media when the author added none.
     let og_media = match &preview.quote {
         Some(q) if media.is_empty() && link.media_index.is_none() => q.post.media.as_slice(),
         _ => media,
@@ -171,7 +165,6 @@ pub fn page(
         &preview.counts,
         if slack { compact } else { exact },
     );
-    // Keep room for counts even when the fallback preview crops a long caption.
     let caption = caption::Captions::new(preview, if youtube { &[] } else { &versions });
     let budget = if slack { 900usize } else { 350 }.saturating_sub(stats.len() + 2);
     let quoted = preview
@@ -213,7 +206,6 @@ pub fn page(
         .filter(|line| !line.is_empty())
         .map(|line| {
             if video_titles.len() == 2 {
-                // Add only the counts that fit after both titles, views first.
                 let mut shown = title.clone();
                 for count in line.split(" · ") {
                     if shown.len() + " · ".len() + count.len() > TITLE_BYTES {
@@ -369,7 +361,6 @@ fn document(link: &Link, crawler: Crawler, origin: Option<&str>, meta: Metadata<
         }
     }
 
-    // Keep an ordinary Open Graph preview even if the client ignores Discord components.
     if let Some(video) = video {
         tag(&mut html, "og:video", video);
         tag(&mut html, "og:video:type", "video/mp4");
@@ -377,7 +368,6 @@ fn document(link: &Link, crawler: Crawler, origin: Option<&str>, meta: Metadata<
             tag(&mut html, "og:video:secure_url", video);
         }
     } else if let Post::YouTube(id) = &link.post {
-        // Advertise the external player without declaring a direct video file.
         let mut player = format!("https://www.youtube.com/embed/{id}");
         if let Some(start) = link.start_seconds {
             write!(player, "?start={start}").unwrap();
@@ -429,7 +419,7 @@ fn document(link: &Link, crawler: Crawler, origin: Option<&str>, meta: Metadata<
 }
 
 fn card_title(name: &str, versions: &[(Language, &str)], budget: usize) -> String {
-    const LABEL_BYTES: usize = 3; // Two-letter language code and a space.
+    const LABEL_BYTES: usize = 3;
     fn labeled((lang, title): &(Language, &str), bytes: usize) -> String {
         format!(
             "{} {}",
@@ -497,7 +487,6 @@ pub(crate) fn compact(n: u64) -> String {
     if n < 1000 {
         return format!("{n}");
     }
-    // Round to one decimal place and carry 1000K into 1M.
     let mut unit = 1000;
     let mut suffix = "K";
     for next in ["M", "B", "T", "Q", "E"] {
@@ -516,8 +505,6 @@ pub(crate) fn compact(n: u64) -> String {
     }
 }
 
-// Limits are UTF-8 bytes. Prefer the last whole word, falling back to whole
-// graphemes for scripts without spaces, emoji and long unbroken words.
 pub(crate) fn excerpt(raw: &str, bytes: usize, lines: usize) -> String {
     let text = raw.trim();
     let end = text

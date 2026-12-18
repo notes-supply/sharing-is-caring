@@ -72,13 +72,11 @@ pub(super) fn component(
             avatar = None;
             continue;
         }
-        // A short redirect can save hundreds of bytes on a single Instagram CDN URL.
         if !short_urls && origin.is_some() && matches!(link.post, Post::Instagram(_)) {
             short_urls = true;
             items = gallery(link, media, origin);
             continue;
         }
-        // Keep useful alt text even for a long caption and a full gallery.
         if !compact_alt
             && items
                 .iter()
@@ -105,9 +103,8 @@ pub(super) fn component(
             }
             continue;
         }
-        // Give each post half the remaining space and pass unused space to the longer one.
         let reserved = if quote_truncated {
-            available / 2 // Leave room for the link to the full quoted note.
+            available / 2
         } else {
             quote_size.min(available / 2)
         };
@@ -135,7 +132,6 @@ pub(super) fn component(
 }
 
 pub(super) fn container(parts: Vec<Value>, accent: u32) -> String {
-    // Move the tree into the envelope instead of serializing it through json! again.
     let mut payload = json!({"component":{"type":17, "accent_color":accent}});
     payload["component"]["components"] = Value::Array(parts);
     payload.to_string().replace('<', "\\u003c")
@@ -169,7 +165,6 @@ fn byline(link: &Link, preview: &Preview, avatar: Option<&str>, text: Option<&st
         parts.push(display(content.into()));
     }
     if let Some(url) = avatar {
-        // Long text posts need the full width below the author.
         let count = if preview.text.len() > 150 {
             1
         } else {

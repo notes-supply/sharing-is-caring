@@ -36,15 +36,11 @@ mod runtime {
     };
     use worker::{Cache, Context, Method, Request, Response, ResponseBuilder, Result};
 
-    // Reserve a match and a put for metadata, plus another pair on a PNG
-    // request. The remaining budget includes any upstream redirects.
     const PREVIEW_REQUESTS: u8 = 9 - 2;
     const IMAGE_REQUESTS: u8 = PREVIEW_REQUESTS - 2;
 
     impl spelter_worker::Fetch for Sharing {
         async fn fetch(&self, mut req: Request, ctx: Context) -> Result<Response> {
-            // workerd has serialized the URL already. Keep the query for start
-            // times and gallery selections without parsing the whole URL again.
             let url = req.inner().url();
             let Some((_, rest)) = url.split_once("://") else {
                 return Response::error("Invalid URL.", 400);
@@ -75,8 +71,6 @@ mod runtime {
                 let Some(card) = render::card_link(path_and_query) else {
                     return Response::error("Unknown card.", 404);
                 };
-                // A repository revision refreshes chat clients. All revisions
-                // still render from the same authoritative metadata here.
                 let link = &card.link;
                 let key = card.key(origin);
                 let namespace = match link.post {
@@ -159,7 +153,6 @@ mod runtime {
         let Some(request) = translation::Request::new(link, preview) else {
             return vec![];
         };
-        // One cache read and write for the pair keeps both languages within the request budget.
         let key = format!("{origin}/translations/{:016x}", digest(&request));
         let cache = Cache::open("translations-v1".into()).await;
         if let Ok(Some(mut response)) = cache.get(&key, false).await
@@ -206,9 +199,7 @@ mod runtime {
             image_client: Option<&Client>,
         ) -> Option<Preview> {
             let extra = self.x.fxtwitter_counts;
-            // Store just the post. Each link keeps its own timestamp, gallery selection and target.
             let key = match post {
-                // Include comment IDs, even though GitHub uses URL fragments.
                 Post::GitHub(crate::link::GitHub::Repository, _) => {
                     format!("{origin}/repository-v2/{:016x}", digest(post))
                 }
@@ -235,9 +226,6 @@ mod runtime {
                 }
             };
             let entry = providers::fetch(client, post, &self.x).await.ok();
-            // A cold PNG at a different edge can need all three GitHub reads
-            // and three photos. Cache the finished PNG instead of writing
-            // metadata as well when that last request buys another portrait.
             if image_client.is_some()
                 && let Some(repo) = entry
                     .as_ref()

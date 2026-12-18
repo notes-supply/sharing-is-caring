@@ -17,8 +17,6 @@ mod highlight;
 mod image;
 use code::Snippet;
 
-// Activity counts live on the links below the image. Keep the image to
-// one row of project totals, even when GitHub supplies extra counters.
 fn highlights(stats: &Repository) -> impl Iterator<Item = (Metric, u64)> {
     stats
         .metrics()
@@ -256,8 +254,6 @@ impl Card<'_> {
             }
             format!("[{title}]({url})")
         } else {
-            // Keep user-written issue titles, branch names and emoji out of
-            // masked links. The stable number or a short noun links instead.
             if !self.context.is_empty() && self.link_context() {
                 top.push(format!("[{}]({url})", self.context));
             } else {
@@ -424,7 +420,6 @@ impl Card<'_> {
         {
             byline.push(markdown(user));
         }
-        // Summary images already include the publication date by the author.
         if (self.details.code.is_some() || self.post.handle.is_none())
             && let Some(day) = self.post.published.and_then(date)
         {
@@ -476,8 +471,6 @@ impl Card<'_> {
         let text = (!self.post.text.is_empty()).then(|| Captions::new(self.post, &[]));
         let code = &self.snippet.text;
         let body = if code.contains("```") {
-            // A Markdown example may contain its own fence. Preserve the
-            // literal backticks without closing a block around untrusted text.
             markdown(code)
         } else if !code.is_empty() {
             format!("```{}\n{code}\n```", self.snippet.syntax)
@@ -541,8 +534,6 @@ fn card_url(
 ) -> Option<String> {
     let mut url = layout.key(origin, link);
     if let Some(stats) = details.repository.as_deref() {
-        // Discord caches the PNG separately. Activity links can change
-        // without invalidating the artwork.
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut hash = DefaultHasher::new();
         super::REPOSITORY_CARDS.hash(&mut hash);

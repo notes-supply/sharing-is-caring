@@ -70,7 +70,6 @@ impl App {
                 .expect("HTTP client"),
             cache: Cache::builder()
                 .max_capacity(1024)
-                // A 128 KiB source file should not cost the same as a caption.
                 .weigher(|_: &Post, entry: &Entry| {
                     let code = entry
                         .as_ref()
@@ -119,7 +118,6 @@ impl App {
     }
 
     async fn lookup(&self, post: &Post) -> Entry {
-        // get_with lets simultaneous crawler requests for one post share a single fetch.
         self.cache
             .get_with(post.clone(), async {
                 let _slot = self.slots.try_acquire().ok()?;
@@ -187,7 +185,6 @@ async fn shutdown() {
 }
 
 fn router(app: Arc<App>) -> Router {
-    // Resolve public URLs once at startup. Never use a request's Host header in site metadata.
     macro_rules! text {
         ($path:literal, $mime:literal) => {
             ($path, $mime, include_str!(concat!("../assets", $path)))

@@ -65,7 +65,6 @@ async fn public_post(client: &Client, id: &str, tweet: &Value) -> Option<Value> 
 }
 
 fn embedded_post(page: &str, id: &str) -> Option<Value> {
-    // Read only the serialized data for this post, never replies or page scripts.
     page.match_indices(r#"value:"{\"data\":{"#)
         .take(4)
         .find_map(|(i, _)| {
@@ -191,7 +190,6 @@ fn caption(tweet: &Value, raw: &str, urls: &Value, quote: Option<&QuotedPost>) -
             text.push_str(url);
         }
     }
-    // Keep a link when X omitted the quoted content or the quote itself quotes another post.
     if quote.is_none()
         && let Some((_, link, _)) = referenced(tweet)
         && let Post::X(id) = &link.post
@@ -238,7 +236,6 @@ fn supplement(counts: &mut Counts, id: &str, tweet: &Value) {
 }
 
 fn parse(tweet: &Value) -> Option<Preview> {
-    // Syndication includes the quoted post. Parse one level without a second fetch.
     let quote = referenced(tweet).and_then(|(nested, link, repost)| {
         Some(Box::new(QuotedPost {
             url: link.original,
@@ -273,7 +270,6 @@ fn parse_post(tweet: &Value, quote: Option<Box<QuotedPost>>) -> Option<Preview> 
         };
         m.alt = item["ext_alt_text"].as_str().unwrap_or_default().into();
         m.dimensions = dimensions(&item["original_info"]);
-        // Prefer a small enough stream for chat over a high-bitrate original.
         m.video = array(&item["video_info"]["variants"])
             .filter(|v| v["content_type"] == "video/mp4")
             .filter_map(|v| {
@@ -301,7 +297,6 @@ fn parse_post(tweet: &Value, quote: Option<Box<QuotedPost>>) -> Option<Preview> 
         return None;
     }
     Some(Preview {
-        // The default 48px image blurs in Discord's section thumbnail.
         avatar: user["profile_image_url_https"].as_str().and_then(|url| {
             let image = if url.starts_with("https://pbs.twimg.com/profile_images/") {
                 url.replace("_normal.", "_200x200.")

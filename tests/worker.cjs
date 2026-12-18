@@ -1039,7 +1039,6 @@ test('one repository lookup feeds the compact image, activity links, alt text an
 
 test('only an uncached repository image asks for up to three contributor portraits', async t => {
   const cdn = 'https://avatars.githubusercontent.com/u/'
-  // Solid #13bf47, 84 by 84. The decoded color must reach the card palette.
   const avatar = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAFQAAABUCAMAAAArteDzAAAAA1BMVEUTv0cy/0a3AAAAHklEQVRYw+3BAQ0AAADCoPdPbQ43oAAAAAAAAIAnAxvkAAEeS6SYAAAAAElFTkSuQmCC', 'base64')
   const request = worker(t, ({ href }) => {
     if (href.startsWith(cdn + '1?')) return new Response(avatar)
@@ -1065,7 +1064,6 @@ test('only an uncached repository image asks for up to three contributor portrai
   assert.equal(parts[1].content, '[42 commits](https://github.com/o/r/commits)')
   assert.equal(request.calls.length, 3)
   for (const url of [card(parts).media.url, 'https://sharing.sh/card/v4/gh/o/cold.png']) {
-    // The second image arrives at an edge without cached metadata.
     request.calls.length = 0
     const png = await readCard(request, url)
     assert.ok(png.readUInt32BE(20) > 500)
@@ -1450,7 +1448,6 @@ test('card URLs accept only canonical GitHub paths and skip unsupported glyphs',
   assert.equal((await request('/card/v4' + file + '.png')).status, 404)
   const selected = card(discord(await (await request(file + '?L2')).text()))
   await readCard(request, selected.media.url)
-  // Previous previews advertised language-prefixed GitHub images. Their canonical path now omits it.
   for (const code of ['sv', 'de,es']) {
     const old = selected.media.url.replace('/discord/gh/', '/discord/' + code + '/gh/')
     await readCard(request, old)

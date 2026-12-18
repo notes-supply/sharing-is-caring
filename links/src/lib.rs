@@ -168,8 +168,6 @@ impl Link {
         {
             return None;
         }
-        // The language prefix belongs to the share link, never the source URL.
-        // Keep /sv/status/20 valid for an X account named "sv".
         if let Some((prefix, path)) = input.strip_prefix('/').and_then(|s| s.split_once('/'))
             && (prefix.len() == 2 || prefix.contains(','))
             && !matches!(prefix, "gh" | "hf")
@@ -179,8 +177,6 @@ impl Link {
         {
             let (prefix, source) = input.split_at(1 + prefix.len());
             let mut link = Self::source(source)?;
-            // Older clients could attach targets to repository pages. Keep the
-            // destination working without minting aliases for untranslated previews.
             if link.post.can_translate() {
                 link.share_path.insert_str(0, prefix);
                 link.share_path[..prefix.len()].make_ascii_lowercase();
@@ -198,8 +194,6 @@ impl Link {
             .split_once('#')
             .map_or((rest, None), |(p, f)| (p, Some(f)));
         let (path, params) = rest.split_once('?').unwrap_or((rest, ""));
-        // Keep the remaining repository file path in the last slot. Other
-        // platforms validate every component and reject embedded slashes.
         let mut parts = [""; 9];
         let mut len = 0;
         for part in path.trim_end_matches('/').splitn(parts.len(), '/') {
@@ -207,8 +201,6 @@ impl Link {
             len += 1;
         }
         let segments = &parts[..len];
-        // Every supported host is an ASCII literal. Match the entire authority,
-        // never a suffix, and construct the destination from validated fields.
         match segments {
             [scheme, "", host, tail @ ..] if scheme.eq_ignore_ascii_case("https:") => {
                 Self::platform(
@@ -443,8 +435,6 @@ impl Link {
     }
 }
 
-// /x/status/20 already means the X account "x", and /x/p/20 is an
-// Instagram permalink. Keep those existing replaced-domain URLs unambiguous.
 fn reserved_path(user: &str) -> bool {
     matches!(user, "status" | "statuses" | "p" | "tv" | "reel" | "reels")
 }

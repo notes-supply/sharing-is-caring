@@ -14,8 +14,6 @@ pub(super) struct Snippet {
 }
 
 impl Snippet {
-    // Both the editor and minimap need nearby lines. Walk back from the
-    // selection instead of scanning a large file from line one each time.
     pub fn nearby<'a>(
         &self,
         text: &'a str,
@@ -64,8 +62,6 @@ fn clip(text: &str, budget: usize) -> String {
     text[..end].to_owned()
 }
 
-// A leading copyright block can fill the whole preview. Inspect just the
-// opening lines and leave explicit selections untouched.
 fn opening_line(text: &str) -> usize {
     let mut license = false;
     for (i, line) in text.lines().take(48).enumerate() {
@@ -121,7 +117,6 @@ fn source(text: &str, total: Option<usize>, selection: Option<Lines>, mut room: 
         lines.push(line);
     }
     if selection.is_none() {
-        // Prefer a complete paragraph or function over the start of the next one.
         if total.is_none_or(|n| n >= first + lines.len())
             && let Some(stop) = lines.iter().rposition(|line| {
                 let line = line.trim_end();
@@ -152,8 +147,6 @@ fn source(text: &str, total: Option<usize>, selection: Option<Lines>, mut room: 
     snippet
 }
 
-// Discord uses the fence language for native highlighting. Blood is close
-// enough to Rust to share its grammar while keeping its own display name.
 pub(super) fn syntax(name: &str) -> (&'static str, &'static str) {
     let file = name.rsplit('/').next().unwrap_or(name);
     match file

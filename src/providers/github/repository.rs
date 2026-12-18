@@ -231,8 +231,6 @@ impl Repository {
     }
 }
 
-// Keep only the public account ID. Neither the host nor the query string
-// from a sidebar entry is forwarded to the image loader.
 fn avatar_id(url: &str) -> Option<u64> {
     let path = url.strip_prefix("https://avatars.githubusercontent.com/u/")?;
     let id = path.split('?').next()?;
@@ -253,8 +251,6 @@ pub async fn avatars(client: &Client, post: &Preview) -> Vec<Vec<u8>> {
     else {
         return Vec::new();
     };
-    // The REST author count includes anonymous authors and has no portraits.
-    // Ask for the three public accounts only if the image actually needs them.
     let recovered;
     let ids = if repo.avatar_ids.is_empty() && repo.authors.is_some_and(|n| n > 0) {
         #[cfg(target_arch = "wasm32")]
@@ -298,9 +294,6 @@ async fn sidebar(client: &Client, repo: &str, part: &str) -> Result<Value> {
 }
 
 pub(super) async fn fetch(client: &Client, repo: &str) -> Result<Preview> {
-    // The public page has separate issue and pull counters. The REST repo
-    // combines them and omits the commit count. GitHub lazy-loads the two
-    // small sidebar sections, so start all three reads together.
     let page = http::github_page(
         client,
         url(format!("https://github.com/{repo}"))?,
@@ -338,8 +331,6 @@ pub(super) async fn fetch(client: &Client, repo: &str) -> Result<Preview> {
                 (preview, stats, Value::Null, Some(data))
             }
             Err("rate limited" | "server error" | "request failed" | "invalid JSON") => {
-                // The public About panel is served separately. Without the
-                // page, require explicit public visibility and a matching name.
                 let about = sidebar(client, repo, "about").await?;
                 if !public_about(&about, repo) {
                     return Err("missing public repository");
@@ -358,8 +349,6 @@ pub(super) async fn fetch(client: &Client, repo: &str) -> Result<Preview> {
     let languages = sections["languages"] == true
         || fallback.as_ref().is_some_and(|d| d["language"].is_string());
     let contributors = sections["contributors"] == true || fallback.is_some();
-    // A busy edge can miss one or both sidebar requests. Stop at the first
-    // REST failure and keep whatever the page already gave us.
     let result = stats
         .recover(client, repo, languages, contributors, fallback.as_ref())
         .await;
@@ -390,8 +379,6 @@ impl Repository {
             self.languages = Language::from_bytes(&data).ok_or("invalid language sizes")?;
         }
         if let Some(data) = api {
-            // A single pull count also tells us how many issues are open.
-            // Prefer these and commits over an approximate author count.
             if let Some(total) = data["open_issues_count"].as_u64()
                 && total > 0
                 && data["has_pull_requests"] != false
@@ -435,7 +422,6 @@ fn parse(html: &str, repo: &str, canonical: &str, about: &Value) -> Option<(Prev
     if about["repo"]["isPrivate"] == true {
         return None;
     }
-    // A transfer can change both names while preserving the original link.
     let title = if canonical.split_once('/').is_some_and(|(owner, name)| {
         !owner.is_empty()
             && !name.is_empty()
@@ -530,7 +516,6 @@ fn api(data: &Value, repo: &str) -> Option<(Preview, Repository)> {
         &Value::Null,
     );
     preview.handle = None;
-    // Keep navigation usable even when pagination counters are unavailable.
     let has_issues = data["has_issues"] == true;
     let has_pulls = data["has_pull_requests"] == true;
     let empty = data["open_issues_count"].as_u64() == Some(0);

@@ -68,7 +68,6 @@ impl<'a> Captions<'a> {
         )
     }
 
-    // Reserve room for both languages even if the first translation alone would fill the card.
     pub fn open_graph(&self, budget: usize) -> String {
         let share = budget.saturating_sub(2 * (self.entries.len() - 1)) / self.entries.len();
         self.entries
@@ -208,7 +207,6 @@ impl<'a> Caption<'a> {
 }
 
 pub(super) fn encoded_len(text: &str) -> usize {
-    // The content of a JSON string inside the Discord script, excluding quotes.
     text.bytes()
         .map(|b| match b {
             b'"' | b'\\' | b'\n' | b'\r' | b'\t' | 8 | 12 => 2,

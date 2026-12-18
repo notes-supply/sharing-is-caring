@@ -89,8 +89,6 @@ pub(super) fn link(parts: &[&str], params: &str, fragment: Option<&str>) -> Opti
         }
         _ => return None,
     };
-    // A row, filename or heading changes where the reader lands. Only a
-    // different revision or discussion needs its own metadata lookup.
     let mut key = path.clone();
     let mut route = format!("{}{path}", kind.prefix());
     let mut search = String::new();
