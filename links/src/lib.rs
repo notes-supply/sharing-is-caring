@@ -231,7 +231,7 @@ impl Link {
             ["gh", path @ ..] => github::link(path, params, fragment, true),
             ["gist", path @ ..] => github::gist(path, params, fragment),
             ["x", id] => Self::x(&["status", id]),
-            ["x", user, id] if !reserved_path(user) => Self::x(&[user, "status", id]),
+            ["x", user, id] if !collides_with_domain_route(user) => Self::x(&[user, "status", id]),
             ["x", user, id, suffix] => {
                 let (kind, n) = suffix.split_at_checked(1)?;
                 let kind = match kind {
@@ -333,7 +333,9 @@ impl Link {
         let mut media_index = None;
         match rest {
             [] if user == "i" => share_path = format!("/x/{id}"),
-            [] if reserved_path(user) => share_path = format!("/x.com/{user}/status/{id}"),
+            [] if collides_with_domain_route(user) => {
+                share_path = format!("/x.com/{user}/status/{id}")
+            }
             [] => share_path = format!("/x/{user}/{id}"),
             [kind @ ("photo" | "video"), number] => {
                 let n = index(number, 4)?;
@@ -435,7 +437,7 @@ impl Link {
     }
 }
 
-fn reserved_path(user: &str) -> bool {
+fn collides_with_domain_route(user: &str) -> bool {
     matches!(user, "status" | "statuses" | "p" | "tv" | "reel" | "reels")
 }
 

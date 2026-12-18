@@ -1,4 +1,4 @@
-use super::caption::{Captions, encoded_len, markdown};
+use super::caption::{Captions, json_content_len, markdown};
 use super::{Link, Media, Post, Preview, compact, counts_line, excerpt};
 use crate::providers::QuotedPost;
 use serde_json::{Value, json};
@@ -23,13 +23,13 @@ pub(super) fn component(
         .map(|q| gallery(link, &q.post.media, None))
         .unwrap_or_default();
     let quote_body = quoted.map(Captions::full).unwrap_or_default();
-    let quote_size = encoded_len(&quote_body);
+    let quote_size = json_content_len(&quote_body);
     let quote_truncated = quoted.is_some_and(|c| c.truncated);
     let truncated = caption.truncated || quote_truncated;
     let stats = counts_line(&link.post, &preview.counts, compact);
     let body = caption.full();
     let full = body.as_ref();
-    let full_size = encoded_len(full) + quote_size;
+    let full_size = json_content_len(full) + quote_size;
     let mut compact_alt = false;
 
     loop {
@@ -95,7 +95,7 @@ pub(super) fn component(
             .iter()
             .chain(&quoted_items)
             .filter_map(|item| item["description"].as_str())
-            .map(|s| encoded_len(s) + ",\"description\":\"\"".len())
+            .map(|s| json_content_len(s) + ",\"description\":\"\"".len())
             .sum();
         if alt_bytes > 0 && (available < 512 || full_size <= available + alt_bytes) {
             for item in items.iter_mut().chain(&mut quoted_items) {
@@ -109,7 +109,7 @@ pub(super) fn component(
             quote_size.min(available / 2)
         };
         if let Some(text) = caption.fit(available - reserved, &link.original) {
-            let rest = available.saturating_sub(encoded_len(&text));
+            let rest = available.saturating_sub(json_content_len(&text));
             let inner = match (quoted, quote) {
                 (Some(c), Some(q)) => c.fit(rest, &q.url),
                 _ => Some(String::new()),

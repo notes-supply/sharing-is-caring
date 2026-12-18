@@ -445,13 +445,14 @@ impl Canvas {
         );
     }
 
-    pub fn text(&mut self, x: i32, y: i32, style: Style, s: &str) -> i32 {
+    pub fn text(&mut self, x: i32, cap_center_y: i32, style: Style, s: &str) -> i32 {
         let mut pen = x as f32;
-        let baseline = y + if style.face == Face::Icon {
-            style.px / 2
-        } else {
-            (style.px * 36 + 50) / 100
-        };
+        let baseline = cap_center_y
+            + if style.face == Face::Icon {
+                style.px / 2
+            } else {
+                (style.px * 36 + 50) / 100
+            };
         for c in s.chars() {
             let mask = self
                 .glyphs

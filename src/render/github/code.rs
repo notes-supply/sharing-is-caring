@@ -1,6 +1,6 @@
 use crate::link::github::Lines;
 use crate::providers::github::Code;
-use crate::render::caption::encoded_len;
+use crate::render::caption::json_content_len;
 
 #[derive(Default)]
 pub(super) struct Snippet {
@@ -53,7 +53,7 @@ impl Snippet {
 fn clip(text: &str, budget: usize) -> String {
     let mut end = text.floor_char_boundary(text.len().min(budget));
     loop {
-        let size = encoded_len(&text[..end]);
+        let size = json_content_len(&text[..end]);
         if size <= budget {
             break;
         }
@@ -105,7 +105,7 @@ fn source(text: &str, total: Option<usize>, selection: Option<Lines>, mut room: 
     }
     let mut lines = Vec::new();
     for line in selected {
-        let size = encoded_len(&line[..line.floor_char_boundary(room.min(line.len()))]);
+        let size = json_content_len(&line[..line.floor_char_boundary(room.min(line.len()))]);
         if line.len() > room || size > room {
             if lines.is_empty() {
                 snippet.text = clip(line, room);
@@ -246,7 +246,7 @@ mod tests {
     fn a_minified_or_unavailable_line_never_substitutes_another_line() {
         let text = format!("first\n{}\nlast", "🪸<".repeat(10000));
         let part = source(&text, None, Lines::parse("L2"), 1500);
-        assert!(part.text.starts_with("🪸<") && encoded_len(&part.text) <= 1500);
+        assert!(part.text.starts_with("🪸<") && json_content_len(&part.text) <= 1500);
         assert!(part.partial);
         let part = source(&text, None, Lines::parse("L4294967295"), 1500);
         assert!(part.text.is_empty() && part.location.contains("4294967295"));

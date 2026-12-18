@@ -6,6 +6,9 @@ pub struct Sharing {
     pub x: X,
 }
 
+#[cfg(any(target_arch = "wasm32", feature = "deploy"))]
+const SUBREQUEST_LIMIT: u8 = 9;
+
 #[cfg(all(feature = "deploy", not(target_arch = "wasm32")))]
 impl Sharing {
     pub fn site(self, stack: &str, domain: &str) -> spelter_cloudflare::Website {
@@ -16,13 +19,13 @@ impl Sharing {
             .assets("assets")
             .browser(BrowserWasm::new("sharing-links", "pkg/links").feature("browser"))
             .cpu_ms(20)
-            .subrequests(9)
+            .subrequests(u32::from(SUBREQUEST_LIMIT))
     }
 }
 
 #[cfg(target_arch = "wasm32")]
 mod runtime {
-    use super::Sharing;
+    use super::{SUBREQUEST_LIMIT, Sharing};
     use crate::{
         Crawler, LINK_LIMIT, MediaRequest,
         link::{Link, Post},
@@ -36,8 +39,9 @@ mod runtime {
     };
     use worker::{Cache, Context, Method, Request, Response, ResponseBuilder, Result};
 
-    const PREVIEW_REQUESTS: u8 = 9 - 2;
-    const IMAGE_REQUESTS: u8 = PREVIEW_REQUESTS - 2;
+    const CACHE_OPS_PER_ENTRY: u8 = 2;
+    const PREVIEW_REQUESTS: u8 = SUBREQUEST_LIMIT - CACHE_OPS_PER_ENTRY;
+    const IMAGE_REQUESTS: u8 = PREVIEW_REQUESTS - CACHE_OPS_PER_ENTRY;
 
     impl spelter_worker::Fetch for Sharing {
         async fn fetch(&self, mut req: Request, ctx: Context) -> Result<Response> {
