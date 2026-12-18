@@ -647,7 +647,7 @@ test('the README and API examples shorten and redirect without provider requests
   for (const [, input, path] of readme.matchAll(/^\| `(https:\/\/[^`]+)` \| \[.*?\]\(https:\/\/sharing\.sh(\/[^)]+)\)/gm)) {
     examples.push([input, path])
   }
-  assert.equal(examples.length, 15)
+  assert.equal(examples.length, 17)
   for (const [body, path] of examples) {
     const response = await request('/link', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body })
     assert.equal(response.status, 200)
