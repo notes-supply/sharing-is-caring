@@ -179,61 +179,31 @@ mod tests {
 
     #[test]
     fn short_links_keep_the_destination_but_drop_tracking() {
-        for (source, short, target) in [
-            (
-                "https://hf.co/Qwen/Qwen3-8B?utm_source=twitter",
-                "Qwen/Qwen3-8B",
-                "Qwen/Qwen3-8B",
-            ),
-            (
-                "http://WWW.HUGGINGFACE.CO/datasets/owner/repo/viewer/default/train?row=94&utm_id=track",
-                "datasets/owner/repo/viewer/default/train?row=94",
-                "datasets/owner/repo/viewer/default/train?row=94",
-            ),
-            (
-                "/https://huggingface.co/spaces/demo/hello_world/",
-                "spaces/demo/hello_world",
-                "spaces/demo/hello_world",
-            ),
-            ("/hf.co/datasets/squad", "datasets/squad", "datasets/squad"),
-            ("huggingface.co/org", "org", "org"),
-            (
-                "huggingface.co/org/a#model-details",
-                "org/a?section=model-details",
-                "org/a#model-details",
-            ),
-            (
-                "huggingface.co/org/a/blob/dev/foo%20bar/config.json#L5-L7",
-                "org/a/blob/dev/foo%20bar/config.json?L5-L7",
-                "org/a/blob/dev/foo%20bar/config.json#L5-L7",
-            ),
-            (
-                "huggingface.co/o/r/resolve/main/model.safetensors?token=drop&download=true",
-                "o/r/resolve/main/model.safetensors?download=true",
-                "o/r/resolve/main/model.safetensors?download=true",
-            ),
-            (
-                "huggingface.co/o/r/discussions/45#65cb",
-                "o/r/discussions/45?section=65cb",
-                "o/r/discussions/45#65cb",
-            ),
-            (
-                "huggingface.co/collections/Qwen/qwen3",
-                "collections/Qwen/qwen3",
-                "collections/Qwen/qwen3",
-            ),
-            (
-                "huggingface.co/papers/1706.03762",
-                "papers/1706.03762",
-                "papers/1706.03762",
-            ),
-            ("huggingface.co/posts/u/123", "posts/u/123", "posts/u/123"),
-            (
-                "huggingface.co/blog/smolagents",
-                "blog/smolagents",
-                "blog/smolagents",
-            ),
-        ] {
+        for [source, short, target] in [
+            "https://hf.co/Qwen/Qwen3-8B?utm_source=twitter | Qwen/Qwen3-8B | Qwen/Qwen3-8B",
+            "http://WWW.HUGGINGFACE.CO/datasets/owner/repo/viewer/default/train?row=94&utm_id=track
+             | datasets/owner/repo/viewer/default/train?row=94
+             | datasets/owner/repo/viewer/default/train?row=94",
+            "/https://huggingface.co/spaces/demo/hello_world/
+             | spaces/demo/hello_world
+             | spaces/demo/hello_world",
+            "/hf.co/datasets/squad | datasets/squad | datasets/squad",
+            "huggingface.co/org | org | org",
+            "huggingface.co/org/a#model-details | org/a?section=model-details | org/a#model-details",
+            "huggingface.co/org/a/blob/dev/foo%20bar/config.json#L5-L7
+             | org/a/blob/dev/foo%20bar/config.json?L5-L7
+             | org/a/blob/dev/foo%20bar/config.json#L5-L7",
+            "huggingface.co/o/r/resolve/main/model.safetensors?token=drop&download=true
+             | o/r/resolve/main/model.safetensors?download=true
+             | o/r/resolve/main/model.safetensors?download=true",
+            "huggingface.co/o/r/discussions/45#65cb | o/r/discussions/45?section=65cb | o/r/discussions/45#65cb",
+            "huggingface.co/collections/Qwen/qwen3 | collections/Qwen/qwen3 | collections/Qwen/qwen3",
+            "huggingface.co/papers/1706.03762 | papers/1706.03762 | papers/1706.03762",
+            "huggingface.co/posts/u/123 | posts/u/123 | posts/u/123",
+            "huggingface.co/blog/smolagents | blog/smolagents | blog/smolagents",
+        ]
+        .map(crate::fixture)
+        {
             let link = Link::parse(source).unwrap();
             assert_eq!(link.original, format!("https://huggingface.co/{target}"));
             assert_eq!(link.share_path, format!("/hf/{short}"));
