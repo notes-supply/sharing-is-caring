@@ -5,6 +5,7 @@ pub(super) struct Tag<'a> {
     name: &'a str,
     attrs: Vec<(&'a str, Cow<'a, str>)>,
     text: &'a str,
+    self_closing: bool,
     pub parent: Option<usize>,
     end: usize,
 }
@@ -38,9 +39,17 @@ fn word<'a>(input: &mut &'a str, stop: &str) -> Option<&'a str> {
     Some(value)
 }
 
-fn next_tag<'a>(input: &mut &'a str) -> Option<Tag<'a>> {
-    let (_, mut rest) = input.split_once('<')?;
+fn find_tag(input: &str) -> Option<usize> {
+    input.match_indices('<').find_map(|(i, _)| {
+        let b = *input.as_bytes().get(i + 1)?;
+        (b.is_ascii_alphabetic() || b"!/?".contains(&b)).then_some(i)
+    })
+}
+
+fn next_tag<'a>(input: &mut &'a str, keep: fn(&str, &str) -> bool) -> Option<Tag<'a>> {
+    let mut rest = &input[find_tag(input)? + 1..];
     let mut attrs = Vec::new();
+    let mut self_closing = false;
     let name = if let Some(comment) = rest.strip_prefix("!--") {
         rest = comment.split_once("-->")?.1;
         "!"
@@ -48,17 +57,25 @@ fn next_tag<'a>(input: &mut &'a str) -> Option<Tag<'a>> {
         rest = rest.split_once('>')?.1;
         "!"
     } else {
-        let name = word(&mut rest, ">")?.trim_end_matches('/');
+        let raw_name = word(&mut rest, ">")?;
+        self_closing = raw_name.ends_with('/');
+        let name = raw_name.trim_end_matches('/');
         loop {
             rest = rest.trim_ascii_start();
-            if let Some(tail) = rest.strip_prefix('>').or_else(|| rest.strip_prefix("/>")) {
+            if let Some(tail) = rest.strip_prefix('>') {
                 rest = tail;
                 break;
             }
-            let key = word(&mut rest, "=/>")?;
-            if key.is_empty() {
-                return None;
+            if let Some(tail) = rest.strip_prefix("/>") {
+                rest = tail;
+                self_closing = true;
+                break;
             }
+            if let Some(tail) = rest.strip_prefix('/').or_else(|| rest.strip_prefix('=')) {
+                rest = tail;
+                continue;
+            }
+            let key = word(&mut rest, "=/>")?;
             let value = if let Some(value) = rest.trim_ascii_start().strip_prefix('=') {
                 rest = value.trim_ascii_start();
                 match rest.as_bytes().first()? {
@@ -72,15 +89,16 @@ fn next_tag<'a>(input: &mut &'a str) -> Option<Tag<'a>> {
             } else {
                 ""
             };
-            if !name.starts_with('/') {
+            if !name.starts_with('/') && keep(name, key) {
                 attrs.push((key, decode_html_entities(value)));
             }
         }
         name
     };
-    let end = if ["script", "style", "title", "textarea"]
-        .iter()
-        .any(|s| name.eq_ignore_ascii_case(s))
+    let end = if !self_closing
+        && ["script", "style", "title", "textarea", "noscript", "iframe"]
+            .iter()
+            .any(|s| name.eq_ignore_ascii_case(s))
     {
         rest.match_indices("</").find_map(|(i, _)| {
             let tail = &rest[i + 2..];
@@ -89,10 +107,7 @@ fn next_tag<'a>(input: &mut &'a str) -> Option<Tag<'a>> {
                 .then_some(i)
         })
     } else {
-        rest.match_indices('<').find_map(|(i, _)| {
-            let b = *rest.as_bytes().get(i + 1)?;
-            (b.is_ascii_alphabetic() || b"!/?".contains(&b)).then_some(i)
-        })
+        find_tag(rest)
     };
     let (text, tail) = rest.split_at(end.unwrap_or(rest.len()));
     *input = tail;
@@ -100,6 +115,7 @@ fn next_tag<'a>(input: &mut &'a str) -> Option<Tag<'a>> {
         name,
         attrs,
         text,
+        self_closing,
         parent: None,
         end: 0,
     })
@@ -116,13 +132,16 @@ pub(super) fn metadata(mut input: &str, head_limit: Option<usize>) -> Head<'_> {
         input = &input[..input.floor_char_boundary(limit)];
     }
     let mut head = Head::default();
-    while let Some(tag) = next_tag(&mut input) {
+    while let Some(tag) = next_tag(&mut input, |name, _| name.eq_ignore_ascii_case("meta")) {
         if head_limit.is_some() && tag.name.eq_ignore_ascii_case("/head") {
             break;
         }
         if tag.name.eq_ignore_ascii_case("meta") {
             head.meta.push(tag);
-        } else if tag.name.eq_ignore_ascii_case("title") && head.title.is_none() {
+        } else if tag.name.eq_ignore_ascii_case("title")
+            && !tag.self_closing
+            && head.title.is_none()
+        {
             head.title = Some(decode_html_entities(tag.text));
         }
     }
@@ -131,9 +150,11 @@ pub(super) fn metadata(mut input: &str, head_limit: Option<usize>) -> Head<'_> {
 
 pub(super) fn div<'a>(mut input: &'a str, id: &str, limit: usize) -> Option<Vec<Tag<'a>>> {
     loop {
-        input = &input[input.find('<')?..];
+        input = &input[find_tag(input)?..];
         let source = input;
-        let tag = next_tag(&mut input)?;
+        let tag = next_tag(&mut input, |name, key| {
+            name.eq_ignore_ascii_case("div") && key.eq_ignore_ascii_case("id")
+        })?;
         if tag.name.eq_ignore_ascii_case("div") && tag.attr("id") == Some(id) {
             input = &source[..source.floor_char_boundary(limit)];
             break;
@@ -141,7 +162,7 @@ pub(super) fn div<'a>(mut input: &'a str, id: &str, limit: usize) -> Option<Vec<
     }
     let mut tags: Vec<Tag> = vec![];
     let mut stack: Vec<usize> = vec![];
-    while let Some(mut tag) = next_tag(&mut input) {
+    while let Some(mut tag) = next_tag(&mut input, |_, _| true) {
         tag.end = tags.len();
         if let Some(close) = tag.name.strip_prefix('/') {
             if let Some(pos) = stack
@@ -157,14 +178,19 @@ pub(super) fn div<'a>(mut input: &'a str, id: &str, limit: usize) -> Option<Vec<
             }
         } else if tag.name != "!" {
             tag.parent = stack.last().copied();
-            if ![
-                "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
-                "param", "source", "track", "wbr",
-            ]
-            .iter()
-            .any(|s| tag.name.eq_ignore_ascii_case(s))
+            if !tag.self_closing
+                && ![
+                    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+                    "param", "source", "track", "wbr",
+                ]
+                .iter()
+                .any(|s| tag.name.eq_ignore_ascii_case(s))
             {
                 stack.push(tags.len());
+            }
+            if stack.is_empty() && tags.is_empty() {
+                tags.push(tag);
+                break;
             }
         }
         tags.push(tag);
@@ -190,8 +216,11 @@ fn metadata_ignores_markup_in_comments_attributes_and_scripts() {
     let source = r#"<head>
         <!-- <meta property='og:title' content='https://example.org'> -->
         <SCRIPT>let fake = "<meta name='og:title' content='script'>"</SCRIPT>
+        <noscript><meta name="description" content="Enable JS"></noscript>
+        <iframe><meta name="description" content="Frame"></iframe>
+        <svg><title/></svg>
         <TiTle>Rock &amp; Roll &#x2665;</title>
-        <META disabled data-name='og:title' CONTENT = 'a > b &quot;yes&quot;' PrOPerty="og:title">
+        <META disabled / data-name='og:title' CONTENT = 'a > b &quot;yes&quot;' PrOPerty="og:title">
         <meta name=description content="Don’t &amp; won’t">
         </HEAD><meta property='og:title' content='body'>"#;
     let head = metadata(source, Some(source.len()));

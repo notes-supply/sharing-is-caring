@@ -301,7 +301,12 @@ fn pull_comment(html: &str, target: &str, anchor: &str) -> Option<Value> {
     if !tags.first()?.has_class("js-targetable-element") {
         return None;
     }
-    let with_class = |class: &str| tags.iter().position(|tag| tag.has_class(class));
+    let with_class = |class: &str| {
+        tags[1..]
+            .iter()
+            .position(|tag| tag.has_class(class))
+            .map(|i| i + 1)
+    };
     let author = &tags[with_class("author")?];
     let name = author.attr("href")?.strip_prefix('/')?;
     if name.is_empty() || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') {
@@ -338,6 +343,7 @@ fn pull_comment(html: &str, target: &str, anchor: &str) -> Option<Value> {
 #[test]
 fn pull_comment_stays_inside_the_verified_review() {
     let page = r#"
+        1 < 2 <br / ><svg><title/></svg>
         <div data-id="pullrequestreview-3" class="js-targetable-element"></div>
         <DIV CLASS='other js-targetable-element' ID='pullrequestreview-3'>
           <header><strong><a href='/Ada-B' class='author'>Ada</a></strong> requested changes
