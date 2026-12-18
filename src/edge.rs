@@ -211,6 +211,7 @@ mod runtime {
                 Post::HuggingFace(..) => format!("{origin}/hf/{:016x}", digest(post)),
                 Post::Shared(kind, id) => format!("{origin}{}", kind.path(id)),
                 Post::X(id) => format!("{origin}/x/{id}?extra={extra}"),
+                Post::SoundCloud(path) => format!("{origin}/sc/{path}"),
                 Post::YouTube(id) => format!("{origin}/{id}"),
                 Post::Instagram(code) => format!("{origin}/p/{code}"),
                 Post::Bluesky { actor, key } => format!("{origin}/b/{key}?actor={actor}"),

@@ -121,6 +121,26 @@ fn next_tag<'a>(input: &mut &'a str, keep: fn(&str, &str) -> bool) -> Option<Tag
     })
 }
 
+pub(super) fn plain_text(mut input: &str) -> String {
+    let mut text = input[..find_tag(input).unwrap_or(input.len())].to_owned();
+    while let Some(tag) = next_tag(&mut input, |_, _| false) {
+        if tag.name.eq_ignore_ascii_case("script") || tag.name.eq_ignore_ascii_case("style") {
+            continue;
+        }
+        if ["br", "p", "/p", "div", "/div", "li"]
+            .iter()
+            .any(|name| tag.name.eq_ignore_ascii_case(name))
+        {
+            text.push(' ');
+        }
+        text.push_str(tag.text);
+    }
+    decode_html_entities(&text)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[derive(Default)]
 pub(super) struct Head<'a> {
     pub meta: Vec<Tag<'a>>,
@@ -240,4 +260,14 @@ fn incomplete_tags_do_not_leak_partial_values() {
             .is_empty()
     );
     assert!(metadata(input, Some(input.len() - 1)).meta.is_empty());
+}
+
+#[test]
+fn plain_text_keeps_visible_words_and_decodes_entities() {
+    assert_eq!(
+        plain_text(
+            "  Intro<p>A&nbsp; &amp; <b>B</b><br/>C</p><script>hidden</script><style>x</style>D  "
+        ),
+        "Intro A & B C D"
+    );
 }

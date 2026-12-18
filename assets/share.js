@@ -1,6 +1,6 @@
 import { shorten } from './shorten.js'
 
-const prefix = /^\/(?!(?:gh|hf)\/)([a-z]{2}(?:,[a-z]{2})?)\/(?!status(?:es)?\/)/i
+const prefix = /^\/(?!(?:gh|hf|sc)\/)([a-z]{2}(?:,[a-z]{2})?)\/(?!status(?:es)?\/)/i
 
 function inputPath(raw, origin) {
   const url = raw.trim()
