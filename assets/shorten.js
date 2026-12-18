@@ -31,7 +31,9 @@ export async function shorten(input) {
   const body = module.resolve_input(input)
   if (!body) return
   const response = await fetch('/link', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body })
-  if (response.ok) return response.text()
+  if (response.status === 400 || response.status === 413) return
+  if (!response.ok) throw new Error('Link service unavailable')
+  return response.text()
 }
 
 if (canInstall && !navigator.connection?.saveData) getParser().catch(() => {})

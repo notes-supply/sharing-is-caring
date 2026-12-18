@@ -111,7 +111,11 @@ test('only clean SoundCloud app links leave the browser', async t => {
     assert.equal(await shorten(prefix + 'on.soundcloud.com/Token?utm_source=x'), path)
     assert.equal(post.mock.calls.at(-1).arguments[1].body, prefix + 'https://on.soundcloud.com/Token')
   }
-  assert.equal(post.mock.callCount(), 2)
+  post.mock.mockImplementationOnce(async () => new Response('Bad', { status: 400 }))
+  assert.equal(await shorten('on.soundcloud.com/Bad'), undefined)
+  post.mock.mockImplementationOnce(async () => new Response('Busy', { status: 503 }))
+  await assert.rejects(() => shorten('on.soundcloud.com/Busy'), /unavailable/i)
+  assert.equal(post.mock.callCount(), 4)
 })
 
 test('SoundCloud app links resolve once to a public track or playlist', async t => {
