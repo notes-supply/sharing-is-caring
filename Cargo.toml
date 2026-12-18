@@ -58,5 +58,5 @@ tower = { version = "0.5", features = ["util"] }
 inherits = "release"
 lto = true
 codegen-units = 1
-strip = "debuginfo"
+strip = "symbols"
 opt-level = "z"
