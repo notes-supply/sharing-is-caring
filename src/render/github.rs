@@ -8,7 +8,7 @@ use crate::{
     link::GitHub,
     providers::github::{Details, Metric, Repository, State},
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use std::fmt::Write;
 
 use super::canvas;
@@ -216,18 +216,41 @@ struct Card<'a> {
 }
 
 impl Card<'_> {
-    fn header(&self, url: &str) -> String {
+    fn repo_links(&self) -> Vec<String> {
         let repo = &self.details.repo;
-        let title = &self.post.title;
-        let mut top = Vec::new();
-        if !repo.is_empty() && self.kind != GitHub::Repository {
-            top.push(format!("[{repo}](https://github.com/{repo})"));
+        if repo.is_empty() || self.kind == GitHub::Repository {
+            vec![]
+        } else {
+            vec![format!("[{repo}](https://github.com/{repo})")]
         }
-        let heading = if matches!(
+    }
+
+    fn link_title(&self) -> bool {
+        matches!(
             self.kind,
             GitHub::File | GitHub::Directory | GitHub::Gist | GitHub::Repository | GitHub::Profile
-        ) && label(title)
-        {
+        ) && label(&self.post.title)
+    }
+
+    fn link_context(&self) -> bool {
+        self.context
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || " .#-_/·".contains(c))
+    }
+
+    fn heading(&self, header: String, show_avatar: bool) -> Value {
+        let heading = display(header);
+        if show_avatar && let Some(url) = &self.post.avatar {
+            json!({"type":9,"components":[heading],"accessory":{"type":11,"media":{"url":url}}})
+        } else {
+            heading
+        }
+    }
+
+    fn header(&self, url: &str) -> String {
+        let title = &self.post.title;
+        let mut top = self.repo_links();
+        let heading = if self.link_title() {
             if !self.context.is_empty() && self.kind != GitHub::Repository {
                 top.push(markdown(self.context));
             }
@@ -235,12 +258,7 @@ impl Card<'_> {
         } else {
             // Keep user-written issue titles, branch names and emoji out of
             // masked links. The stable number or a short noun links instead.
-            if !self.context.is_empty()
-                && self
-                    .context
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || " .#-_/·".contains(c))
-            {
+            if !self.context.is_empty() && self.link_context() {
                 top.push(format!("[{}]({url})", self.context));
             } else {
                 if !self.context.is_empty() {
@@ -330,20 +348,11 @@ impl Card<'_> {
                 if self.context != "GitHub" {
                     write!(header, " · {}", markdown(self.context)).unwrap();
                 }
-                let body = if compact {
-                    caption.fit(640, url)?
-                } else {
-                    caption.full().into_owned()
-                };
+                let body = caption.body(compact, 640, url)?;
                 if !body.is_empty() {
                     write!(header, "\n{body}").unwrap();
                 }
-                let heading = display(header);
-                parts.push(if !compact && !body.is_empty() && let Some(url) = &self.post.avatar {
-                    json!({"type":9,"components":[heading],"accessory":{"type":11,"media":{"url":url}}})
-                } else {
-                    heading
-                });
+                parts.push(self.heading(header, !compact && !body.is_empty()));
             }
             if let Some(image) = image {
                 let mut alt = format!("{title} · {}", self.footer);
@@ -399,30 +408,12 @@ impl Card<'_> {
 
     fn gallery(&self, link: &Link, image: &Media) -> Option<String> {
         let url = &link.original;
-        let repo = &self.details.repo;
-        let mut links = vec![];
-        if !repo.is_empty() && self.kind != GitHub::Repository {
-            links.push(format!("[{repo}](https://github.com/{repo})"));
-        }
+        let mut links = self.repo_links();
         let title = &self.post.title;
         let target = match self.kind {
-            GitHub::File
-            | GitHub::Gist
-            | GitHub::Directory
-            | GitHub::Repository
-            | GitHub::Profile
-                if label(title) =>
-            {
-                title
-            }
+            _ if self.link_title() => title,
             GitHub::File | GitHub::Directory | GitHub::Profile => "GitHub",
-            _ if self
-                .context
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || " .#-_/·".contains(c)) =>
-            {
-                self.context
-            }
+            _ if self.link_context() => self.context,
             _ => "GitHub",
         };
         links.push(format!("[{target}]({url})"));
@@ -455,12 +446,7 @@ impl Card<'_> {
                 parts.push(display(format!("**{}**", markdown(title))));
             }
             if let Some(text) = &caption {
-                let content = if compact {
-                    text.fit(660, url)?
-                } else {
-                    text.full().into_owned()
-                };
-                parts.push(display(content));
+                parts.push(display(text.body(compact, 660, url)?));
             }
             let actions = if compact {
                 &shortcuts[..shortcuts.len().min(1)]
@@ -499,19 +485,9 @@ impl Card<'_> {
             String::new()
         };
         for compact in [false, true] {
-            let heading = display(header.clone());
-            let mut parts = vec![if !compact && let Some(url) = &self.post.avatar {
-                json!({"type":9,"components":[heading],"accessory":{"type":11,"media":{"url":url}}})
-            } else {
-                heading
-            }];
+            let mut parts = vec![self.heading(header.clone(), !compact)];
             if let Some(text) = &text {
-                let content = if compact {
-                    text.fit(500, url)?
-                } else {
-                    text.full().into_owned()
-                };
-                parts.push(display(content));
+                parts.push(display(text.body(compact, 500, url)?));
             }
             if !body.is_empty() {
                 parts.push(display(body.clone()));

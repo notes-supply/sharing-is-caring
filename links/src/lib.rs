@@ -114,6 +114,19 @@ pub struct Link {
 }
 
 impl Link {
+    fn new(post: Post, original: String, share_path: String) -> Self {
+        Self {
+            post,
+            original,
+            share_path,
+            languages: Vec::new(),
+            file: None,
+            lines: None,
+            media_index: None,
+            start_seconds: None,
+        }
+    }
+
     /// A gist can display an existing selection but needs a filename to edit it.
     pub fn can_select_lines(&self) -> bool {
         self.file == Some(FileKind::Page)
@@ -342,14 +355,8 @@ impl Link {
             _ => return None,
         };
         Some(Self {
-            languages: Vec::new(),
-            file: None,
-            lines: None,
-            post: Post::X(id.into()),
-            original,
-            share_path,
             media_index,
-            start_seconds: None,
+            ..Self::new(Post::X(id.into()), original, share_path)
         })
     }
 
@@ -378,14 +385,8 @@ impl Link {
             share_path.push_str(&format!("?i={n}"));
         }
         Some(Self {
-            languages: Vec::new(),
-            file: None,
-            lines: None,
-            post: Post::Instagram(code.into()),
-            original,
-            share_path,
             media_index,
-            start_seconds: None,
+            ..Self::new(Post::Instagram(code.into()), original, share_path)
         })
     }
 
@@ -412,14 +413,8 @@ impl Link {
             share_path.push_str(&format!("?t={t}"));
         }
         Some(Self {
-            languages: Vec::new(),
-            file: None,
-            lines: None,
-            post: Post::YouTube(id),
-            original,
-            share_path,
-            media_index: None,
             start_seconds,
+            ..Self::new(Post::YouTube(id), original, share_path)
         })
     }
 
@@ -437,19 +432,14 @@ impl Link {
         }
         let original = format!("https://bsky.app/profile/{actor}/post/{key}");
         let share_path = format!("/b/{actor}/{key}");
-        Some(Self {
-            languages: Vec::new(),
-            file: None,
-            lines: None,
-            post: Post::Bluesky {
+        Some(Self::new(
+            Post::Bluesky {
                 actor,
                 key: key.to_string(),
             },
             original,
             share_path,
-            media_index: None,
-            start_seconds: None,
-        })
+        ))
     }
 }
 

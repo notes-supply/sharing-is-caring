@@ -47,6 +47,14 @@ impl<'a> Captions<'a> {
         Self { entries, truncated }
     }
 
+    pub fn body(&self, compact: bool, budget: usize, url: &str) -> Option<String> {
+        if compact {
+            self.fit(budget, url)
+        } else {
+            Some(self.full().into_owned())
+        }
+    }
+
     pub fn full(&self) -> Cow<'_, str> {
         if self.entries[0].0.is_empty() {
             return Cow::Borrowed(&self.entries[0].1.full);

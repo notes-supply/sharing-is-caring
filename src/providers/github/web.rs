@@ -1,5 +1,5 @@
 use super::{Client, Details, GitHub, Preview, Result, Value, http, ticket, url};
-use crate::providers::html;
+use crate::providers::{first_json, html};
 use serde_json::json;
 
 // Anonymous API limits are shared with other traffic from the same edge.
@@ -109,10 +109,7 @@ pub(super) fn embedded(html: &str, key: &str) -> Option<Value> {
 pub(super) fn field(data: &str, key: &str) -> Option<Value> {
     let value = data.split_once(key)?.1;
     // Read the one object we use. The rest of the page may be incomplete.
-    serde_json::Deserializer::from_str(value)
-        .into_iter()
-        .next()?
-        .ok()
+    first_json(value)
 }
 
 fn parse(html: &str, kind: GitHub, repo: &str, id: &str) -> Option<Preview> {

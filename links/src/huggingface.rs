@@ -167,14 +167,9 @@ pub(super) fn link(parts: &[&str], params: &str, fragment: Option<&str>) -> Opti
         share_path.push_str(anchor);
     }
     Some(Link {
-        post: Post::HuggingFace(kind, key),
-        original,
-        share_path,
-        languages: Vec::new(),
         file,
         lines,
-        media_index: None,
-        start_seconds: None,
+        ..Link::new(Post::HuggingFace(kind, key), original, share_path)
     })
 }
 

@@ -1,6 +1,6 @@
 use super::{
-    Client, Counts, Media, Preview, QuotedPost, Result, cdn_url, count, dimensions, get_json,
-    http::get_for, web_url,
+    Client, Counts, Media, Preview, QuotedPost, Result, array, cdn_url, count, dimensions,
+    first_json, get_json, http::get_for, web_url,
 };
 use crate::link::{Link, Post};
 use linkify::{LinkFinder, LinkKind};
@@ -69,10 +69,7 @@ fn embedded_post(page: &str, id: &str) -> Option<Value> {
     page.match_indices(r#"value:"{\"data\":{"#)
         .take(4)
         .find_map(|(i, _)| {
-            let json = serde_json::Deserializer::from_str(&page[i + "value:".len()..])
-                .into_iter::<String>()
-                .next()?
-                .ok()?;
+            let json = first_json::<String>(&page[i + "value:".len()..])?;
             let mut data: Value = serde_json::from_str(&json).ok()?;
             let mut post = data
                 .pointer_mut("/data/tweet_result_by_rest_id/result")?
@@ -138,10 +135,7 @@ fn caption(tweet: &Value, raw: &str, urls: &Value, quote: Option<&QuotedPost>) -
         return String::new();
     }
     let raw = html_escape::decode_html_entities(raw);
-    let attached: Vec<_> = tweet["mediaDetails"]
-        .as_array()
-        .into_iter()
-        .flatten()
+    let attached: Vec<_> = array(&tweet["mediaDetails"])
         .take(4)
         .filter_map(|item| {
             cdn_url(item["media_url_https"].as_str()?, &["pbs.twimg.com"])?;
@@ -150,10 +144,7 @@ fn caption(tweet: &Value, raw: &str, urls: &Value, quote: Option<&QuotedPost>) -
                 .filter(|s| s.starts_with("https://t.co/"))
         })
         .collect();
-    let expanded: Vec<_> = urls
-        .as_array()
-        .into_iter()
-        .flatten()
+    let expanded: Vec<_> = array(urls)
         .take(100)
         .filter_map(|item| {
             let short = item["url"].as_str()?.strip_prefix("https://t.co/")?;
@@ -273,38 +264,33 @@ fn parse_post(tweet: &Value, quote: Option<Box<QuotedPost>>) -> Option<Preview> 
         )
     };
     let mut media = Vec::new();
-    if let Some(items) = tweet["mediaDetails"].as_array() {
-        for item in items.iter().take(4) {
-            let Some(mut m) = item["media_url_https"]
-                .as_str()
-                .and_then(|url| Media::new(url, &["pbs.twimg.com"]))
-            else {
-                continue;
-            };
-            m.alt = item["ext_alt_text"].as_str().unwrap_or_default().into();
-            m.dimensions = dimensions(&item["original_info"]);
-            if let Some(variants) = item["video_info"]["variants"].as_array() {
-                // Prefer a small enough stream for chat over a high-bitrate original.
-                m.video = variants
-                    .iter()
-                    .filter(|v| v["content_type"] == "video/mp4")
-                    .filter_map(|v| {
-                        Some((
-                            v["bitrate"].as_u64().unwrap_or(0),
-                            cdn_url(v["url"].as_str()?, &["video.twimg.com"])?,
-                        ))
-                    })
-                    .max_by_key(|(rate, _)| {
-                        if *rate <= 4_000_000 {
-                            (true, *rate)
-                        } else {
-                            (false, u64::MAX - rate)
-                        }
-                    })
-                    .map(|(_, url)| url);
-            }
-            media.push(m);
-        }
+    for item in array(&tweet["mediaDetails"]).take(4) {
+        let Some(mut m) = item["media_url_https"]
+            .as_str()
+            .and_then(|url| Media::new(url, &["pbs.twimg.com"]))
+        else {
+            continue;
+        };
+        m.alt = item["ext_alt_text"].as_str().unwrap_or_default().into();
+        m.dimensions = dimensions(&item["original_info"]);
+        // Prefer a small enough stream for chat over a high-bitrate original.
+        m.video = array(&item["video_info"]["variants"])
+            .filter(|v| v["content_type"] == "video/mp4")
+            .filter_map(|v| {
+                Some((
+                    v["bitrate"].as_u64().unwrap_or(0),
+                    cdn_url(v["url"].as_str()?, &["video.twimg.com"])?,
+                ))
+            })
+            .max_by_key(|(rate, _)| {
+                if *rate <= 4_000_000 {
+                    (true, *rate)
+                } else {
+                    (false, u64::MAX - rate)
+                }
+            })
+            .map(|(_, url)| url);
+        media.push(m);
     }
     if let Some(card) = card_image(tweet)
         && !media.iter().any(|m| m.image == card.image)

@@ -1,5 +1,6 @@
 use super::{
-    Client, Counts, Media, Preview, Result, count, dimensions, get_json, http::get_for, size,
+    Client, Counts, Media, Preview, Result, count, dimensions, first_json, get_json, http::get_for,
+    size,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -49,10 +50,7 @@ struct Player {
 
 fn public_details(html: &str, id: &str) -> Option<(Counts, String)> {
     let (_, tail) = html.split_once("ytInitialPlayerResponse = ")?;
-    let player = serde_json::Deserializer::from_str(tail)
-        .into_iter::<Player>()
-        .next()?
-        .ok()?;
+    let player = first_json::<Player>(tail)?;
     let details = &player.details;
     if details["videoId"] != id {
         return None;

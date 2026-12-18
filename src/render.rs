@@ -288,6 +288,16 @@ struct Metadata<'a> {
     component: Option<String>,
 }
 
+fn tag(html: &mut String, key: &str, value: &str) {
+    let attribute = if key.starts_with("og:") {
+        "property"
+    } else {
+        "name"
+    };
+    let value = escape(value);
+    writeln!(html, r#"<meta {attribute}="{key}" content="{value}">"#).unwrap();
+}
+
 fn document(link: &Link, crawler: Crawler, origin: Option<&str>, meta: Metadata<'_>) -> String {
     let Metadata {
         site,
@@ -300,7 +310,6 @@ fn document(link: &Link, crawler: Crawler, origin: Option<&str>, meta: Metadata<
         avatar,
         component,
     } = meta;
-    let site = escape(site);
     let slack = crawler == Crawler::Slack;
     let video = og_media.first().and_then(|item| item.video.as_deref());
     let (kind, card) = if video.is_some() || matches!(link.post, Post::YouTube(_)) {
@@ -317,18 +326,20 @@ fn document(link: &Link, crawler: Crawler, origin: Option<&str>, meta: Metadata<
 <meta name="robots" content="noindex">
 <link rel="canonical" href="{original}">
 <title>{}</title>
-<meta property="og:site_name" content="{site}">
-<meta property="og:url" content="{original}">
-<meta property="og:title" content="{}">
-<meta property="og:description" content="{}">
-<meta property="og:type" content="{kind}">
-<meta name="twitter:card" content="{card}">
-<meta name="theme-color" content="#{accent:06x}">
 "##,
-        html_escape::encode_text(title),
-        escape(player_title.unwrap_or(title)),
-        escape(description)
+        html_escape::encode_text(title)
     );
+    tag(&mut html, "og:site_name", site);
+    tag(&mut html, "og:url", &link.original);
+    tag(&mut html, "og:title", player_title.unwrap_or(title));
+    tag(&mut html, "og:description", description);
+    tag(&mut html, "og:type", kind);
+    tag(&mut html, "twitter:card", card);
+    writeln!(
+        html,
+        r##"<meta name="theme-color" content="#{accent:06x}">"##
+    )
+    .unwrap();
 
     if slack
         || matches!(
@@ -336,63 +347,34 @@ fn document(link: &Link, crawler: Crawler, origin: Option<&str>, meta: Metadata<
             Post::Shared(..) | Post::GitHub(..) | Post::HuggingFace(..)
         )
     {
-        writeln!(
-            html,
-            r#"<meta name="twitter:title" content="{}">
-<meta name="twitter:description" content="{}">"#,
-            escape(title),
-            escape(description)
-        )
-        .unwrap();
+        tag(&mut html, "twitter:title", title);
+        tag(&mut html, "twitter:description", description);
         if let Some(image) = og_media.first() {
-            writeln!(
-                html,
-                r#"<meta name="twitter:image" content="{}">
-<meta name="twitter:image:alt" content="{}">"#,
-                escape(&image.image),
-                escape(&excerpt(&image.alt, 1024, 20))
-            )
-            .unwrap();
+            tag(&mut html, "twitter:image", &image.image);
+            tag(
+                &mut html,
+                "twitter:image:alt",
+                &excerpt(&image.alt, 1024, 20),
+            );
         } else if let Some((avatar, author)) = avatar {
             // Slack reserves a thumbnail even on text-only cards.
-            let avatar = escape(avatar);
-            let author = escape(author);
-            writeln!(
-                html,
-                r#"<meta property="og:image" content="{avatar}">
-<meta property="og:image:alt" content="{author}">
-<meta name="twitter:image" content="{avatar}">
-<meta name="twitter:image:alt" content="{author}">"#
-            )
-            .unwrap();
+            tag(&mut html, "og:image", avatar);
+            tag(&mut html, "og:image:alt", author);
+            tag(&mut html, "twitter:image", avatar);
+            tag(&mut html, "twitter:image:alt", author);
         } else if matches!(link.post, Post::Shared(..))
             && let Some(origin) = origin
         {
-            writeln!(
-                html,
-                r#"<meta name="twitter:image" content="{}/icon.png">"#,
-                escape(origin)
-            )
-            .unwrap();
+            tag(&mut html, "twitter:image", &format!("{origin}/icon.png"));
         }
     }
 
     // Keep an ordinary Open Graph preview even if the client ignores Discord components.
     if let Some(video) = video {
-        writeln!(
-            html,
-            r#"<meta property="og:video" content="{}">
-<meta property="og:video:type" content="video/mp4">"#,
-            escape(video)
-        )
-        .unwrap();
+        tag(&mut html, "og:video", video);
+        tag(&mut html, "og:video:type", "video/mp4");
         if slack {
-            writeln!(
-                html,
-                r#"<meta property="og:video:secure_url" content="{}">"#,
-                escape(video)
-            )
-            .unwrap();
+            tag(&mut html, "og:video:secure_url", video);
         }
     } else if let Post::YouTube(id) = &link.post {
         // Advertise the external player without declaring a direct video file.
@@ -416,12 +398,7 @@ fn document(link: &Link, crawler: Crawler, origin: Option<&str>, meta: Metadata<
         .unwrap();
     }
     for item in og_media.iter().take(if video.is_some() { 1 } else { 4 }) {
-        writeln!(
-            html,
-            r#"<meta property="og:image" content="{}">"#,
-            escape(&item.image)
-        )
-        .unwrap();
+        tag(&mut html, "og:image", &item.image);
         if let Some((w, h)) = item.dimensions {
             writeln!(
                 html,
@@ -431,12 +408,7 @@ fn document(link: &Link, crawler: Crawler, origin: Option<&str>, meta: Metadata<
             .unwrap();
         }
         if !item.alt.is_empty() {
-            writeln!(
-                html,
-                r#"<meta property="og:image:alt" content="{}">"#,
-                escape(&excerpt(&item.alt, 1024, 20))
-            )
-            .unwrap();
+            tag(&mut html, "og:image:alt", &excerpt(&item.alt, 1024, 20));
         }
     }
 

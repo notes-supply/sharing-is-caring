@@ -1,4 +1,5 @@
 use super::{Client, Details, Preview, Result, Value, http, url, web};
+use crate::providers::array;
 use futures_util::future::join3;
 use serde::{Deserialize, Serialize};
 
@@ -156,38 +157,34 @@ impl Repository {
 
     fn supplement(&mut self, contributors: &Value, languages: &Value) {
         self.contributors = contributors["contributorCount"].as_u64();
-        if let Some(people) = contributors["contributors"].as_array() {
-            for person in people.iter().take(3) {
-                if let Some(id) = person["avatarUrl"].as_str().and_then(avatar_id)
-                    && !self.avatar_ids.contains(&id)
-                {
-                    self.avatar_ids.push(id);
-                }
+        for person in array(&contributors["contributors"]).take(3) {
+            if let Some(id) = person["avatarUrl"].as_str().and_then(avatar_id)
+                && !self.avatar_ids.contains(&id)
+            {
+                self.avatar_ids.push(id);
             }
         }
-        let Some(items) = languages["languages"].as_array() else {
-            return;
-        };
+        if let Some(parsed) = Self::parse_languages(&languages["languages"]) {
+            self.languages = parsed;
+        }
+    }
+
+    fn parse_languages(value: &Value) -> Option<Vec<Language>> {
+        let items = value.as_array()?;
         // The sidebar returns rounded percentages, including an optional
         // Other slice. Never infer a distribution from just the primary language.
         if items.len() > 7 {
-            return;
+            return None;
         }
         let mut total = 0;
         let mut parsed = Vec::new();
         for item in items {
-            let Some(name) = item["name"]
+            let name = item["name"]
                 .as_str()
-                .filter(|s| !s.is_empty() && s.len() <= 60)
-            else {
-                return;
-            };
-            let Some(percent) = item["percentage"]
+                .filter(|s| !s.is_empty() && s.len() <= 60)?;
+            let percent = item["percentage"]
                 .as_f64()
-                .filter(|p| (0.0..=100.0).contains(p))
-            else {
-                return;
-            };
+                .filter(|p| (0.0..=100.0).contains(p))?;
             let tenths = (percent * 10.).round() as u16;
             let color = item["color"]
                 .as_str()
@@ -202,9 +199,7 @@ impl Repository {
                 color,
             });
         }
-        if (994..=1006).contains(&total) {
-            self.languages = parsed;
-        }
+        (994..=1006).contains(&total).then_some(parsed)
     }
 
     pub fn facts(&self) -> Vec<String> {
@@ -272,10 +267,7 @@ pub async fn avatars(client: &Client, post: &Preview) -> Vec<Vec<u8>> {
             return Vec::new();
         };
         let people = http::github_sidebar(client, src).await.unwrap_or_default();
-        recovered = people
-            .as_array()
-            .into_iter()
-            .flatten()
+        recovered = array(&people)
             .take(3)
             .filter_map(|p| avatar_id(p["avatar_url"].as_str()?))
             .collect::<Vec<_>>();
