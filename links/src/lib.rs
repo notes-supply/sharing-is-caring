@@ -602,13 +602,13 @@ fn reddit_host(host: &str) -> bool {
 }
 
 fn reddit_slug(slug: &str) -> bool {
-    slug.len() <= 255
-        && percent_decode_str(slug).decode_utf8().is_ok_and(|s| {
-            !matches!(s.as_ref(), "" | "." | "..")
-                && !s
-                    .bytes()
-                    .any(|b| b.is_ascii_control() || matches!(b, b'/' | b'\\'))
-        })
+    percent_decode_str(slug).decode_utf8().is_ok_and(|s| {
+        s.len() <= 255
+            && !matches!(s.as_ref(), "" | "." | "..")
+            && !s
+                .bytes()
+                .any(|b| b.is_ascii_control() || matches!(b, b'/' | b'\\'))
+    })
 }
 
 fn collides_with_domain_route(user: &str) -> bool {
@@ -720,6 +720,25 @@ mod tests {
                 Link::parse(&format!("/sv,es/{}", input.trim_start_matches('/'))).unwrap();
             assert_eq!(translated.share_path, "/sv,es/rd/ab12");
         }
+        let unicode = "日".repeat(40);
+        let encoded = "%E6%97%A5".repeat(40);
+        for slug in [unicode, encoded] {
+            assert_eq!(
+                Link::parse(&format!(
+                    "https://www.reddit.com/r/rust/comments/1mwoziq/{slug}/"
+                ))
+                .unwrap()
+                .share_path,
+                "/rd/1mwoziq"
+            );
+        }
+        assert!(
+            Link::parse(&format!(
+                "https://www.reddit.com/comments/1/{}",
+                "a".repeat(256)
+            ))
+            .is_none()
+        );
         assert!(targets("rd").is_none());
         for (input, path) in [
             ("/r/173399", "/r/173399"),
