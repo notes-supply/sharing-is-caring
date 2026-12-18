@@ -231,7 +231,7 @@ mod runtime {
             ctx: &Context,
             image_client: Option<&Client>,
         ) -> Option<Preview> {
-            let extra = self.x.fxtwitter_counts;
+            let extra = self.x.fxtwitter_counts && image_client.is_none_or(|c| c.remaining() >= 4);
             let key = match post {
                 Post::GitHub(crate::link::GitHub::Repository, _) => {
                     format!("{origin}/repository-v2/{:016x}", digest(post))

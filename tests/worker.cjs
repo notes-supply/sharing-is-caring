@@ -359,6 +359,11 @@ test('Discord plays X video from the public page when syndication fails', async 
     assert.match(html, /Himmel/)
     if (!expectExtra) assert.match(html, /Cielo/)
     assert.equal(request.calls.length, 5)
+    if (!expectExtra) {
+      const full = await request('/x/' + id)
+      assert.equal(full.status, 200)
+      assert.match(await full.text(), /321 views/)
+    }
   }
 })
 
