@@ -16,11 +16,13 @@ pub fn items(c: std.json.Cursor, path: [str], limit: u64) -> Vec<std.json.Cursor
     let list = at(c, path) ?? return found
     let bytes = list.raw() ?? return found
     let walk = std.json.Cursor.new(bytes)
-    let starts: Vec<u64> = []
-    while starts.len() < limit {
+    let spans: Vec<(u64, u64)> = []
+    while spans.len() < limit {
         let next = walk.next_elem() ?? break
-        if next is .Some(item) { starts.push(item.offset()) } else { break }
+        let size = if next is .Some(item) { (item.raw() ?? break).len() } else { break }
+        let end = walk.offset()
+        spans.push((end - size, end))
     }
-    for start in starts { found.push(std.json.Cursor.new(bytes[start..])) }
+    for (start, end) in spans { found.push(std.json.Cursor.new(bytes[start..end])) }
     found
 }
