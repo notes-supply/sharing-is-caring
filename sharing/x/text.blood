@@ -1,0 +1,29 @@
+namespace x
+
+pub fn is_author(user: str) -> bool { is_handle(user) && user != "i" && user != "I" }
+
+pub fn is_web_url(raw: str) -> bool {
+    if raw.len() > 4096 || std.text.skip_bytes(raw, 0, in_link) < raw.len() { return false }
+    let .Ok(url) = try std.url.parse(raw) else { return false }
+    (url.scheme == "https" || url.scheme == "http") && url.host != "" && url.userinfo == ""
+}
+
+priv fn in_link(b: u8) -> bool { b > ' ' && b != '<' && b != '>' && b != '"' }
+
+pub fn next_link(text: str, from: u64) -> Option<(u64, u64)> {
+    let at = std.num.min(text.find_from("https://", from) ?? std.u64.MAX, text.find_from("http://", from) ?? std.u64.MAX)
+    if at == std.u64.MAX { return .None }
+    let end = if text.matches_at(at, SHORT) {
+        std.text.skip_bytes(text, at + SHORT.len(), std.text.is_ascii_alnum)
+    } else {
+        std.text.rskip_bytes(text, std.text.skip_bytes(text, at, in_link), is_closing)
+    }
+    .Some((at, end))
+}
+
+priv fn is_closing(b: u8) -> bool {
+    match b {
+        '.' | ',' | ':' | ';' | '!' | '?' | '\'' | ')' | ']' | '}' => true,
+        _ => false,
+    }
+}

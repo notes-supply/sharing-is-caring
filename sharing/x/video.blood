@@ -1,0 +1,153 @@
+namespace x
+
+@derive(Copy)
+pub struct Unavailable {}
+
+pub service Cdn {
+    fn load(paths: Vec<str>) fails { Unavailable };
+}
+
+priv const HOST: str = "https://video.twimg.com"
+
+priv fn playlists_of(paths: Vec<str>) -> Vec<str> needs { web.Upstream } fails { Unavailable } {
+    let found: Vec<str> = []
+    let gets = [web.Get { url: "$HOST$path", read: .All(32_768) } for path in paths]
+    for reply in move web.Upstream.send_all(gets) {
+        let .Ok(page) = move reply else { fail Unavailable {} }
+        found.push(page.into_text() ?? fail Unavailable {})
+    }
+    found
+}
+
+pub const MAX_BYTES: u64 = 10 * 1024 * 1024
+priv const MAX_SECONDS: f64 = 91.0
+priv const MAX_SEGMENTS: u64 = 32
+
+pub struct Clip { root: str, key: str }
+
+pub fn Clip.parse(path: str) -> Option<Clip> {
+    let rest = path.strip_prefix("/media/x/") ?? return .None
+    let parts = (rest.strip_suffix(".mp4") ?? return .None).split("/")
+    if parts.len() != 3 { return .None }
+    let kind: view str = parts[0]
+    let id: view str = parts[1]
+    let key: view str = parts[2]
+    if !(kind == "amplify_video" || kind == "ext_tw_video") || !is_post_id(id) { return .None }
+    if key.len() != 16 || !only(key, is_token) { return .None }
+    .Some(Clip { root: "/$kind/$id/", key: key.to_owned() })
+}
+
+pub fn is_post_id(id: str) -> bool {
+    id.len() >= 1 && id.len() <= 20 && id.byte(0) != '0' && only(id, std.text.is_ascii_digit)
+}
+
+priv fn only(s: str, ok: u8 -> bool) -> bool { std.text.skip_bytes(s, 0, ok) == s.len() }
+
+priv fn is_token(b: u8) -> bool { std.text.is_ascii_alnum(b) || b == '_' || b == '-' }
+
+priv fn is_path(b: u8) -> bool { is_token(b) || b == '/' }
+
+priv fn within(path: str, folder: str, suffix: str) -> bool {
+    path.starts_with(folder) && path.ends_with(suffix) && only(path[..path.len() - suffix.len()], is_path)
+}
+
+priv fn attribute(line: str, name: str) -> Option<str> {
+    let from = (line.find(",$name=") ?? (line.find(":$name=") ?? return .None)) + name.len() + 2
+    let quoted = line[from..].starts_with("\"")
+    let start = if quoted { from + 1 } else { from }
+    let end = line.find_from(if quoted { "\"" } else { "," }, start) ?? line.len()
+    .Some(line[start..end].clone())
+}
+
+priv fn number(line: str, name: str) -> Option<u64> { (try std.num.parse_u64(attribute(line, name)?)).ok() }
+
+priv struct Rendition { short: u64, bandwidth: u64, video: str, audio: Option<str> }
+
+priv fn renditions(lines: Vec<str>) -> Vec<Rendition> {
+    let found: Vec<Rendition> = []
+    for i in 0..lines.len() {
+        let line: view str = lines[i]
+        if !line.starts_with("#EXT-X-STREAM-INF:") || !line.contains("avc1.") || i + 1 == lines.len() { continue }
+        let .Some(bandwidth) = number(line, "AVERAGE-BANDWIDTH") else { continue }
+        let .Some(size) = attribute(line, "RESOLUTION") else { continue }
+        let sides = [std.num.parse_u64(n) ?? 0 for n in size.split("x")]
+        if sides.len() != 2 || bandwidth == 0 { continue }
+        let audio = attribute(line, "AUDIO")
+        found.push(Rendition { short: std.num.min(sides[0], sides[1]), bandwidth, video: lines[i + 1].clone(), audio })
+    }
+    found.sort_by { a, b => rank(b.short).cmp(rank(a.short)) }
+    found
+}
+
+priv fn rank(short: u64) -> i64 { if short <= 720 { short.to_i64() } else { 0 - short.to_i64() } }
+
+priv struct Playlist { paths: Vec<str>, seconds: f64 }
+
+priv fn lines(text: str) -> Vec<str> fails { Unavailable } {
+    let refused = ["#EXT-X-SESSION-KEY", "#EXT-X-KEY", "#EXT-X-BYTERANGE", "#EXT-X-DISCONTINUITY"]
+    if !text.starts_with("#EXTM3U") || refused.any({ tag => text.contains(tag) }) { fail Unavailable {} }
+    text.trim_view().lines()
+}
+
+priv fn segments(text: str, folder: str) -> Playlist fails { Unavailable } {
+    let list = Playlist { paths: [], seconds: 0.0 }
+    let all = lines(text)?
+    let timed: u64 = 0
+    for line in all {
+        if line.starts_with("#EXT-X-MAP:") {
+            let init = attribute(line, "URI") ?? ""
+            if !list.paths.is_empty() || !within(init, folder, ".mp4") { fail Unavailable {} }
+            list.paths.push(init)
+        } else if line.starts_with("#EXTINF:") {
+            timed += 1
+            let length: view str = line[8..line.find(",") ?? line.len()]
+            list.seconds += std.num.parse_f64(length) ?? fail Unavailable {}
+        } else if !line.is_empty() && !line.starts_with("#") {
+            if list.paths.is_empty() || !within(line, folder, ".m4s") { fail Unavailable {} }
+            list.paths.push(line.clone())
+        }
+    }
+    let count = list.paths.len().saturating_sub(1)
+    let complete = all[all.len() - 1] == "#EXT-X-ENDLIST" && timed == count
+    if !complete || count == 0 || count > MAX_SEGMENTS { fail Unavailable {} }
+    if !(list.seconds > 0.0 && list.seconds <= MAX_SECONDS) { fail Unavailable {} }
+    list
+}
+
+pub fn Clip.movie(clip: Clip) -> mp4.Movie needs { web.Upstream, Cdn, mp4.Parts } fails { Unavailable, mp4.Unsupported } {
+    let playlists = "${clip.root}pl/"
+    let master = lines(playlists_of(["$playlists${clip.key}.m3u8"])?[0])?
+    let options = renditions(master)
+    for option in options.view_of()[..std.num.min(options.len(), 4)] {
+        let paths: Vec<str> = [option.video.clone()]
+        if option.audio is .Some(group) {
+            let line = master.find_index({ l => l.starts_with("#EXT-X-MEDIA:") && (attribute(l, "GROUP-ID") ?? "") == group })
+            paths.push(attribute(master[line ?? fail Unavailable {}], "URI") ?? fail Unavailable {})
+        }
+        if !paths.all({ p => within(p, playlists, ".m3u8") }) { fail Unavailable {} }
+        let texts = playlists_of(paths)?
+        let video = segments(texts[0], "${clip.root}vid/avc1/")?
+        if video.seconds * option.bandwidth.to_f64() / 8.0 > MAX_BYTES.to_f64() * 0.9 { continue }
+        let tracks: Vec<Vec<str>> = [move video.paths]
+        if texts.len() == 2 {
+            let audio = segments(texts[1], "${clip.root}aud/mp4a/")?
+            tracks.push(move audio.paths)
+        }
+        return assemble(move tracks)?
+    }
+    fail Unavailable {}
+}
+
+priv fn assemble(move tracks: Vec<Vec<str>>) -> mp4.Movie needs { Cdn, mp4.Parts } fails { Unavailable, mp4.Unsupported } {
+    let counts = [t.len() for t in tracks]
+    let all: Vec<str> = []
+    for t in move tracks { all.append_move(move t) }
+    Cdn.load(all)?
+    let part: u32 = 0
+    let ready: Vec<mp4.Track> = []
+    for count in counts {
+        ready.push(mp4.Track.load(part, count.to_u32())?)
+        part += count.to_u32()
+    }
+    mp4.join(move ready)?
+}

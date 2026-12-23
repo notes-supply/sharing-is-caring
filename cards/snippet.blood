@@ -1,0 +1,208 @@
+namespace cards
+
+pub struct Snippet {
+    pub text: str = ""
+    pub syntax: str = ""
+    pub language: str = ""
+    pub location: str = ""
+    pub partial: bool = false
+    pub first: u64 = 0
+    priv start: u64 = 0
+}
+
+@derive(Copy)
+pub struct Numbered { pub number: u64, pub text: view str }
+
+priv fn lines_from(text: view str, start: u64, count: u64) -> Vec<view str> {
+    let lines: Vec<view str> = []
+    let at = start
+    while at < text.len() && lines.len() < count {
+        let end = text.find_from("\n", at) ?? text.len()
+        let stop = if end > at && end < text.len() && text.byte(end - 1) == '\r' { end - 1 } else { end }
+        let line: view str = text[at..stop]
+        lines.push(move line)
+        at = end + 1
+    }
+    lines
+}
+
+pub fn Snippet.nearby(snippet: Snippet, text: view str, before: u64, count: u64) -> Vec<Numbered> {
+    let start = snippet.start
+    for _ in 0..before {
+        if start == 0 { break }
+        start = (try text[..start - 1].rfind("\n")).ok().map_or(0, { move i => i + 1 })
+    }
+    let number = std.num.max(snippet.first.saturating_sub(before), 1)
+    let lines = lines_from(text, start, count)
+    [Numbered { number: number + i, text: lines[i] } for i in 0..lines.len()]
+}
+
+pub fn json_len(text: [u8]) -> u64 {
+    let size: u64 = 0
+    for b in text {
+        size += match b {
+            '"' | '\\' | '\n' | '\r' | '\t' | 8 | 12 => 2,
+            '<' => 6,
+            _ => if b < 32 { 6 } else { 1 },
+        }
+    }
+    size
+}
+
+priv fn clip(text: str, budget: u64) -> str {
+    let end = text.floor_char_boundary(std.num.min(text.len(), budget))
+    loop {
+        let size = json_len(text[..end])
+        if size <= budget { return text[..end].clone() }
+        end = text.floor_char_boundary(end * budget / size)
+    }
+}
+
+priv fn opening_line(text: str) -> u64 {
+    let license = false
+    let lines = lines_from(text, 0, 48)
+    for i in 0..lines.len() {
+        let line: view str = lines[i].trim_view()
+        if line.is_empty() { continue }
+        if !["//", "/*", "*", "#", "--"].any({ prefix => line.starts_with(prefix) }) {
+            return if license { i + 1 } else { 1 }
+        }
+        license = license || line.contains("Copyright") || line.contains("SPDX-License-Identifier:")
+    }
+    1
+}
+
+priv fn line_start(text: str, line: u64) -> u64 {
+    let at: u64 = 0
+    for _ in 1..line {
+        let .Some(end) = (try text.find_from("\n", at)).ok() else { return text.len() }
+        at = end + 1
+    }
+    at
+}
+
+priv fn source(text: str, total: Option<u64>, selection: Option<links.Lines>, budget: u64) -> Snippet {
+    let first = if selection is .Some(s) { s.first } else { opening_line(text) }
+    let count: u64 = if selection is .Some(s) { std.num.min(s.last - s.first + 1, 18) } else { 12 }
+    let snippet = Snippet { first, start: line_start(text, first) }
+    let selected = lines_from(text, snippet.start, count)
+    if selected.is_empty() {
+        snippet.location = match total {
+            .Some(0) => "Empty file",
+            .Some(_) => "Line $first is beyond the end of this file",
+            .None => "Open line $first on GitHub",
+        }
+        return snippet
+    }
+    let room = budget
+    let lines: Vec<view str> = []
+    for line in selected {
+        let size = json_len(line[..line.floor_char_boundary(std.num.min(room, line.len()))])
+        if line.len() > room || size > room {
+            if lines.is_empty() {
+                snippet.text = clip(line, room)
+                snippet.partial = true
+            }
+            break
+        }
+        room = room.saturating_sub(size + 2)
+        lines.push(line.clone())
+    }
+    if selection is .None {
+        if total is .None || (total ?? 0) >= first + lines.len() {
+            for i in 0..lines.len() {
+                let stop = lines.len() - i
+                if stop < 7 { break }
+                if lines[stop - 1].trim_end_view() is "" | "}" | "};" | "end" {
+                    lines.truncate(stop)
+                    break
+                }
+            }
+        }
+        while !lines.is_empty() && lines[lines.len() - 1].is_empty() { lines.truncate(lines.len() - 1) }
+    }
+    let last = first + lines.len().saturating_sub(1)
+    for i in 0..lines.len() {
+        if i > 0 { snippet.text.push("\n") }
+        snippet.text.push(lines[i])
+    }
+    snippet.location = if last == first { "Line $first" } else { "Lines $first–$last" }
+    if total is .Some(n) { snippet.location.push(" of $n") }
+    if selection is .Some(s) && s.last > last { snippet.partial = true }
+    snippet
+}
+
+pub fn Snippet.of(code: Option<Code>, name: str, target: Target) -> Snippet {
+    let budget = std.num.clamp(2200u64.saturating_sub(target.url_len), 320, 1500)
+    match code {
+        .None => Snippet {},
+        .Some(.Source { text, total }) => {
+            let (syntax, language) = language_of(name)
+            Snippet { syntax, language, ..source(text, total, target.lines, budget) }
+        },
+        .Some(.Patch { path, text, .. }) => Snippet {
+            text: clip(text, std.num.min(budget, 1100)),
+            syntax: "diff",
+            location: path.clone(),
+        },
+        .Some(.Directory { names }) => Snippet { text: clip(names, std.num.min(budget, 1100)) },
+    }
+}
+
+pub fn after_last(s: str, separator: str) -> str {
+    let .Some(at) = (try s.rfind(separator)).ok() else { return s.clone() }
+    s[at + separator.len()..].clone()
+}
+
+pub fn language_of(name: str) -> (str, str) {
+    match after_last(after_last(name, "/"), ".").ascii_lower_str() {
+        "blood" => ("rust", "Blood"),
+        "rs" => ("rust", "Rust"),
+        "tsx" | "ts" | "mts" | "cts" => ("ts", "TypeScript"),
+        "js" | "jsx" | "mjs" | "cjs" => ("js", "JavaScript"),
+        "py" | "pyi" => ("py", "Python"),
+        "go" => ("go", "Go"),
+        "java" => ("java", "Java"),
+        "cs" => ("cs", "C#"),
+        "c" | "h" => ("c", "C"),
+        "cc" | "cpp" | "hpp" | "cxx" => ("cpp", "C++"),
+        "rb" => ("ruby", "Ruby"),
+        "ex" | "exs" => ("elixir", "Elixir"),
+        "php" => ("php", "PHP"),
+        "swift" => ("swift", "Swift"),
+        "kt" | "kts" => ("kotlin", "Kotlin"),
+        "lua" => ("lua", "Lua"),
+        "zig" => ("zig", "Zig"),
+        "sh" | "bash" | "zsh" => ("bash", "Shell"),
+        "json" | "jsonc" => ("json", "JSON"),
+        "toml" => ("toml", "TOML"),
+        "yml" | "yaml" => ("yaml", "YAML"),
+        "sql" => ("sql", "SQL"),
+        "html" | "htm" => ("html", "HTML"),
+        "css" => ("css", "CSS"),
+        "md" | "mdx" | "markdown" => ("md", "Markdown"),
+        "xml" | "svg" => ("xml", "XML"),
+        "diff" | "patch" => ("diff", "Diff"),
+        "vue" => ("html", "Vue"),
+        "svelte" => ("html", "Svelte"),
+        "scala" => ("scala", "Scala"),
+        "dart" => ("dart", "Dart"),
+        "fs" | "fsx" => ("fsharp", "F#"),
+        "hs" => ("haskell", "Haskell"),
+        "nix" => ("nix", "Nix"),
+        "r" => ("r", "R"),
+        "pl" | "pm" => ("perl", "Perl"),
+        "ps1" | "psm1" => ("powershell", "PowerShell"),
+        "coffee" => ("coffeescript", "CoffeeScript"),
+        "cmake" => ("cmake", "CMake"),
+        "graphql" | "gql" => ("graphql", "GraphQL"),
+        "jl" => ("julia", "Julia"),
+        "scss" => ("scss", "SCSS"),
+        "ml" | "mli" => ("ocaml", "OCaml"),
+        "astro" => ("html", "Astro"),
+        "clj" | "cljs" => ("clojure", "Clojure"),
+        "gd" => ("", "GDScript"),
+        "dockerfile" => ("dockerfile", "Dockerfile"),
+        _ => ("", ""),
+    }
+}

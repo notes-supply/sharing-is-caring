@@ -1,0 +1,77 @@
+namespace server
+
+const WORKERS: u64 = 32
+const HOST_TTL: u64 = 300_000_000_000
+
+struct Stop { why: str }
+
+layer Pages(pages: Site): http.Exchange {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } { routes(mut b)? }
+    fn handle(_meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome { .Reply(pages.direct(req)) }
+}
+
+layer Visits(origin: str): http.WorkerHandler needs { web.Upstream, web.Cache, x.Posts, std.sys.Clock } {
+    fn handle(_meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        let seen = visit(origin, req)
+        reply(provide { web.Incoming.Body(req.body_bytes().to_vec()) } { sharing.answer(seen) })
+    }
+}
+
+fn setting(name: str, fallback: str) -> str needs { std.sys.Env } {
+    let value = std.sys.Env.var(name) ?? ""
+    if value.is_empty() { fallback.clone() } else { value }
+}
+
+fn listen(bind: str) -> (http.BoundServer, http.ServerHandle) needs { std.sys.Net } fails { Stop, std.sys.IoError } {
+    let at = std.sys.SocketAddr.parse(bind) catch { std.Malformed { .. } => fail Stop { why: "BIND must be an address and a port, got $bind" } }
+    let socket = std.sys.Net.listen(at, std.sys.ListenOptions { backlog: 1_024 })?
+    let config = http.ServerConfig { config: http.Config { queue_at_cap: true }, max_conns: 10_000 }
+    http.BoundServer.from_listener(move socket, .Tcp { addr: 0, port: at.port() }, config)
+}
+
+fn serve(move server: http.BoundServer, signals: std.sys.SignalWatcher, pool: http.WorkerPool, pages: Site)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals } fails { std.sys.IoError, http.RouteConflict }
+{
+    let origin = pages.origin ?? ""
+    provide { http.SseHub.None, http.Ticker.None, http.PipeLane.None, Pages(pages) } {
+        provide { http.WorkerLane.FromPool(pool) } {
+            provide { Clicks(origin) } { server.run_on_signals(signals)? }
+        }
+    }
+}
+
+fn run() needs { std.sys.Host, std.tasks.Tasks, http.HostLookup }
+    fails { Stop, std.sys.IoError, http.RouteConflict, cache.Error, http.WorkerLimitExceeded }
+{
+    let raw = setting("PUBLIC_ORIGIN", "")
+    let place = origin(raw)
+    if place is .None && !raw.is_empty() { fail Stop { why: "PUBLIC_ORIGIN must be an HTTP(S) origin with no path" } }
+    let pages = Site.load(setting("ASSETS", "assets"), place.clone())?
+    let bind = setting("BIND", "127.0.0.1:8080")
+    let signals = std.sys.Signals.open([.Int, .Term])?
+    defer signals.close() ?? ()
+    let pool = http.WorkerPool.new(http.WorkerConfig { workers: WORKERS, offload: http.OffloadOptions { max_in_flight: 256 } })?
+    defer pool.release()
+    provide { http.HostLookup.Cached(HOST_TTL), http.Client.Reactor(http.ClientReactorConfig.default()), web.Cache.Memory } {
+        let (server, handle) = listen(bind)?
+        defer handle.release()
+        std.sys.Stdio.eprintln("Sharing is Caring listening on $bind")
+        scope {
+            let work = fork {
+                provide { http.SseHub.None, web.Upstream.Http, x.Posts.Pages, Visits(place ?? "") } { pool.run() }
+            }
+            defer { pool.close(); work.join_ok() }
+            serve(move server, signals, pool, pages)?
+        }
+    }
+}
+
+pub fn main() -> u8 fails { http.RouteConflict, cache.Error, http.WorkerLimitExceeded } {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup } {
+        try { run()?; 0 } catch {
+            Stop { why } => { std.sys.Stdio.eprintln(why); 1 },
+            std.sys.IoError { kind, path } => { std.sys.Stdio.eprintln("cannot start: ${"$path $kind".trim()}"); 1 },
+            _ => ?
+        }
+    }
+}

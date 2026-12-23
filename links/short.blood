@@ -1,0 +1,49 @@
+namespace links
+
+@derive(Copy, Eq, Hash, Show)
+pub enum ShortKind {
+    SoundCloud
+    Reddit
+}
+
+@derive(Eq, Hash, Show)
+pub struct Short {
+    pub kind: ShortKind
+    pub url: str
+    pub languages: Vec<Language>
+    pub start_seconds: Option<u64> = .None
+}
+
+pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
+    let (text, languages) = parse_input(input)?
+    let address = without_slash(text)
+    let parts = split(path_of(address, 1), '/')
+    let (host, path) = Url.new(address, path_of(address, 1), parts).host()
+    match host {
+        "reddit.com" | "www.reddit.com" | "old.reddit.com" | "np.reddit.com" | "m.reddit.com" => {
+            let (sub, token) = (path.at(1), path.at(3))
+            require(path.len() == 4 && path.at(0) == "r" && path.at(2) == "s" && handle(sub, 24, "_") && handle(token, 32, "-_"))?
+            Short { kind: .Reddit, url: "https://www.reddit.com/r/$sub/s/$token", languages }
+        }
+        "on.soundcloud.com" => {
+            require(handle(path.path, 64, "-_") && !secret_token(path.params))?
+            Short {
+                kind: .SoundCloud
+                url: "https://on.soundcloud.com/${path.path}"
+                languages
+                start_seconds: (try soundcloud_time(path)).ok()
+            }
+        }
+        _ => fail NotFound {},
+    }
+}
+
+pub fn Short.apply(short: Short, mut link: Link) {
+    if short.start_seconds is .Some(seconds) { start_track(mut link, seconds) }
+    translate(mut link, short.languages.clone())
+}
+
+pub fn Short.input(short: Short) -> str {
+    let url = if short.start_seconds is .Some(seconds) { "${short.url}?t=$seconds" } else { short.url.clone() }
+    if short.languages.is_empty() { url } else { "${language_prefix(short.languages)}/$url" }
+}

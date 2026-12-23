@@ -1,0 +1,50 @@
+namespace words
+
+pub fn trimmed(raw: view str) -> view str {
+    let from: u64 = 0
+    while from < raw.len() && is_blank(raw, from) { from += raw.decode_char(from).len }
+    let to = raw.len()
+    while to > from && is_blank(raw, raw.char_start_before(to)) { to = raw.char_start_before(to) }
+    raw[from..to]
+}
+
+pub fn excerpt(raw: str, bytes: u64, lines: u64) -> str {
+    let text = trimmed(raw)
+    let end = line_end(text, lines)
+    if end == text.len() && end <= bytes { return "$text" }
+    let kept = trimmed(text[..end]).len()
+    if kept + 3 > bytes { kept = word_end(text[..kept], bytes.saturating_sub(3)) }
+    while kept >= 3 && text[..kept].ends_with("…") { kept -= 3 }
+    "${text[..kept]}…"
+}
+
+priv fn is_blank(text: view str, at: u64) -> bool { std.text.is_whitespace(text.decode_char(at).c) }
+
+priv fn line_end(text: str, lines: u64) -> u64 {
+    let from: u64 = 0
+    for i in 0..lines {
+        let end = text.find_from("\n", from) ?? return text.len()
+        if i + 1 == lines { return end }
+        from = end + 1
+    }
+    text.len()
+}
+
+priv fn word_end(text: str, budget: u64) -> u64 {
+    let cut: u64 = 0
+    while cut < text.len() {
+        let after = text.next_grapheme(cut)
+        if after > budget { break }
+        cut = after
+    }
+    let left: view str = text[..cut]
+    let mid_word = cut < text.len() && !is_blank(text, cut)
+    let space = left.len()
+    while space > 0 && !is_blank(left, left.char_start_before(space)) { space = left.char_start_before(space) }
+    let last: view str = left[space..]
+    let is_url = last.starts_with("https://") || last.starts_with("http://")
+    if mid_word && space > 0 && (left.char_start_before(space) >= budget / 2 || is_url) {
+        cut = left.char_start_before(space)
+    }
+    trimmed(text[..cut]).len()
+}

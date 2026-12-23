@@ -1,0 +1,179 @@
+namespace cards
+
+@derive(Copy, Eq, bind.Pack, std.Json)
+pub enum State { Open, Closed, Merged, Draft, Completed }
+
+pub fn State.label(state: State) -> str {
+    match state {
+        .Open => "Open",
+        .Closed => "Closed",
+        .Merged => "Merged",
+        .Draft => "Draft",
+        .Completed => "Completed",
+    }
+}
+
+@derive(Copy, bind.Pack, std.Json)
+pub struct Start { pub old: u64, pub new: u64 }
+
+@derive(Copy, bind.Pack, std.Json)
+pub struct Changes { pub added: u64, pub removed: u64 }
+
+@derive(bind.Pack, std.Json)
+pub struct Branches { pub base: str, pub head: str }
+
+@derive(bind.Pack, std.Json)
+pub struct Stat { pub label: str, pub value: str }
+
+@derive(bind.Pack, std.Json)
+pub enum Code {
+    Source { text: str, total: Option<u64> }
+    Patch { path: str, text: str, start: Option<Start> }
+    Directory { names: str }
+}
+
+@derive(bind.Pack, std.Json)
+pub struct Language {
+    pub name: str
+    pub tenths: u16
+    pub color: u32
+}
+
+@derive(bind.Pack, std.Json)
+pub struct Repository {
+    pub partial: bool = false
+    pub stars: Option<u64> = .None
+    pub forks: Option<u64> = .None
+    pub contributors: Option<u64> = .None
+    pub avatar_ids: Vec<u64> = []
+    pub authors: Option<u64> = .None
+    pub commits: Option<u64> = .None
+    pub issues: Option<u64> = .None
+    pub pulls: Option<u64> = .None
+    pub releases: Option<u64> = .None
+    pub watchers: Option<u64> = .None
+    pub tags: Option<u64> = .None
+    pub branch: Option<str> = .None
+    pub license: Option<str> = .None
+    pub readme: bool = false
+    pub readme_sections: Vec<Stat> = []
+    pub has_commits: bool = false
+    pub has_issues: bool = false
+    pub has_pulls: bool = false
+    pub primary_color: Option<u32> = .None
+    pub languages: Vec<Language> = []
+}
+
+@derive(bind.Pack, std.Json)
+pub struct Details {
+    pub repo: str
+    pub context: str
+    pub state: Option<State> = .None
+    pub facts: Vec<str> = []
+    pub code: Option<Code> = .None
+    pub repository: Option<Repository> = .None
+    pub changes: Option<Changes> = .None
+    pub branches: Option<Branches> = .None
+}
+
+@derive(bind.Pack, std.Json)
+pub struct Hub {
+    pub kind: HubKind
+    pub owner: str
+    pub facts: Vec<str> = []
+    pub stats: Vec<Stat> = []
+    pub base_model: Option<str> = .None
+}
+
+@derive(Copy, Eq, bind.Pack, std.Json)
+pub enum HubKind {
+    Model
+    Dataset
+    Space
+    Profile
+    Organization
+    Paper
+    Collection
+    Discussion
+    PullRequest
+}
+
+pub struct Subject {
+    pub title: str
+    pub text: str = ""
+    pub handle: Option<str> = .None
+    pub published: Option<i64> = .None
+    pub pictured: bool = false
+}
+
+pub struct Target {
+    pub layout: Layout
+    pub kind: links.GitHub
+    pub anchor: str = ""
+    pub lines: Option<links.Lines> = .None
+    pub url_len: u64 = 0
+}
+
+pub struct Avatars {
+    pub owner: Vec<u8> = []
+    pub contributors: Vec<Vec<u8>> = []
+}
+
+@derive(Copy, Eq)
+pub enum Metric { Stars, Forks, Contributors, Authors, Commits, Issues, Pulls, Watchers, Tags }
+
+pub fn Metric.label(metric: Metric, n: u64) -> str {
+    let (one, many) = match metric {
+        .Stars => ("Star", "Stars"),
+        .Forks => ("Fork", "Forks"),
+        .Contributors => ("Contributor", "Contributors"),
+        .Authors => ("Author", "Authors"),
+        .Commits => ("Commit", "Commits"),
+        .Issues => ("Open issue", "Open issues"),
+        .Pulls => ("Open PR", "Open PRs"),
+        .Watchers => ("Watcher", "Watchers"),
+        .Tags => ("Tag", "Tags"),
+    }
+    if n == 1 { one } else { many }
+}
+
+pub fn Repository.metrics(repo: Repository) -> Vec<(Metric, u64)> {
+    let out: Vec<(Metric, u64)> = []
+    for (metric, count) in [
+        (Metric.Stars, repo.stars),
+        (Metric.Forks, repo.forks),
+        (Metric.Contributors, repo.contributors),
+        (Metric.Authors, repo.authors),
+        (Metric.Commits, repo.commits),
+        (Metric.Issues, repo.issues),
+        (Metric.Pulls, repo.pulls),
+        (Metric.Watchers, repo.watchers),
+        (Metric.Tags, repo.tags.filter { n => n > 0 }),
+    ] {
+        if count is .Some(n) && out.len() < 6 { out.push((metric, n)) }
+    }
+    out
+}
+
+pub fn Repository.highlights(repo: Repository) -> Vec<(Metric, u64)> {
+    let out = repo.metrics()
+    out.retain { m => !(m.0 is .Commits | .Issues | .Pulls) }
+    out.truncate(3)
+    out
+}
+
+pub fn Repository.color(repo: Repository) -> Option<u32> {
+    let best: Option<u64> = .None
+    for i in 0..repo.languages.len() {
+        let lang = repo.languages[i]
+        if lang.name == "Other" { continue }
+        if best is .Some(b) && repo.languages[b].tenths >= lang.tenths { continue }
+        best = .Some(i)
+    }
+    if best is .Some(i) { .Some(repo.languages[i].color) } else { repo.primary_color }
+}
+
+pub fn Language.percentage(lang: Language) -> str {
+    let n = lang.tenths
+    if n == 0 { "<0.1%" } else if n % 10 == 0 { "${n / 10}%" } else { "${n / 10}.${n % 10}%" }
+}

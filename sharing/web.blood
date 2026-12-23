@@ -1,0 +1,167 @@
+namespace web
+
+pub const BODY_LIMIT: u64 = 2 * 1024 * 1024
+priv const MILLISECOND: u64 = 1_000_000
+
+@derive(Eq, Show)
+pub enum Read {
+    All { limit: u64 }
+    First { bytes: u64 }
+    Between { start: str, end: str, limit: u64 }
+}
+
+pub struct Get {
+    pub url: str
+    pub header: Option<(str, str)> = .None
+    pub ms: u64 = 3_000
+    pub read: Read = .All(BODY_LIMIT)
+}
+
+pub struct Reply {
+    pub status: u16
+    pub headers: str = ""
+    pub body: Vec<u8> = []
+}
+
+pub struct Saved {
+    pub body: Vec<u8>
+    pub ttl_s: u64
+}
+
+@derive(Copy, Eq, Show)
+pub enum Refused {
+    Budget
+    Timeout
+    Offline
+    TooLarge
+    Status { code: u16 }
+    Invalid
+    Missing
+}
+
+pub fn Get.agent(get: Get) -> str {
+    if get.url.starts_with("https://claude.ai/") {
+        "SharingIsCaring/0.1 (+https://sharing.sh; link preview compatible with Twitterbot/1.0)"
+    } else if get.url.starts_with("https://x.com/") {
+        "SharingIsCaring/0.1 (+https://sharing.sh; link preview compatible with Discordbot/2.0)"
+    } else {
+        "SharingIsCaring/0.1 (link preview)"
+    }
+}
+
+pub shareable service Upstream {
+    fn send_all(gets: [Get]) -> Vec<Result<Reply, Refused>>;
+}
+
+pub shareable service Cache {
+    fn get(name: str, key: str) -> Option<Saved>;
+    fn put(name: str, key: str, value: [u8], ttl_s: u64);
+}
+
+pub service Incoming {
+    fn body(limit: u64) -> str fails { Refused };
+}
+
+pub fn send(move get: Get) -> Reply needs { Upstream } fails { Refused } {
+    let replies = Upstream.send_all([get])
+    match move (replies.pop() ?? .Err(.Offline)) {
+        .Ok(reply) => reply,
+        .Err(why) => fail why,
+    }
+}
+
+pub fn text(move get: Get) -> str needs { Upstream } fails { Refused } { send(move get)?.into_text()? }
+
+pub fn Reply.into_text(move r: Reply) -> str fails { Refused } {
+    if r.status < 200 || r.status > 299 { fail .Status(r.status) }
+    let bytes = std.bytes.Bytes.from_vec(std.mem.take(mut r.body))
+    std.bytes.Bytes.into_str(move bytes) ?? fail .Invalid
+}
+
+pub fn Reply.header(r: Reply, name: str) -> Option<view str> {
+    for line in r.headers.lines_views() {
+        let colon = line.find(": ") ?? continue
+        if line[..colon].eq_ignore_ascii_case(name) { return .Some(line[colon + 2..]) }
+    }
+    .None
+}
+
+pub fn Reply.max_age(r: Reply) -> u64 {
+    let value = r.header("Cache-Control") ?? return 0
+    let at = value.find("max-age=") ?? return 0
+    std.num.parse_u64(value[at + 8..]) ?? 0
+}
+
+pub struct Reader {
+    read: Read
+    held: std.bytes.Bytes
+    seen: u64 = 0
+    searched: u64 = 0
+    inside: bool = false
+}
+
+pub fn Reader.new(read: Read) -> Reader { Reader { read: read.clone(), held: std.bytes.Bytes.new() } }
+
+pub fn Reader.push(mut r: Reader, chunk: [u8]) -> bool fails { Refused } {
+    match r.read {
+        .All(limit) => {
+            if chunk.len() > limit - r.held.len() { fail .TooLarge }
+            r.held.push_bytes(chunk)
+            false
+        }
+        .First(bytes) => {
+            r.held.push_bytes(chunk[..std.num.min(chunk.len(), bytes - r.held.len())])
+            r.held.len() == bytes
+        }
+        .Between { start, end, limit } => {
+            r.seen += chunk.len()
+            if r.seen > BODY_LIMIT { fail .TooLarge }
+            r.held.push_bytes(chunk)
+            if !r.inside {
+                let at = std.bytes.find(r.held, 0, r.held.len(), start)
+                r.inside = at < r.held.len()
+                r.held.consume(if r.inside { at + start.len() } else { r.held.len().saturating_sub(start.len()) })
+            }
+            if !r.inside { return false }
+            let at = find_folded(r.held, r.searched, end)
+            let found = at < r.held.len()
+            if (if found { at } else { r.held.len().saturating_sub(end.len()) }) > limit { fail .TooLarge }
+            r.searched = r.held.len().saturating_sub(end.len())
+            if found { r.held.truncate(at) }
+            found
+        }
+    }
+}
+
+pub fn Reader.finish(move r: Reader) -> Vec<u8> fails { Refused } {
+    if r.read is .Between { limit, .. } {
+        if !r.inside { fail .Missing }
+        if r.held.len() > limit { fail .TooLarge }
+    }
+    std.bytes.Bytes.into_vec(move r.held)
+}
+
+priv fn find_folded(bytes: [u8], from: u64, mark: str) -> u64 {
+    let last = (bytes.len() + 1).saturating_sub(mark.len())
+    for at in from..last {
+        if std.bytes.eq_ignore_ascii_case(bytes, at, at + mark.len(), mark) { return at }
+    }
+    bytes.len()
+}
+
+pub layer Upstream.Budget(requests: u64, ms: u64): Upstream needs { Upstream, std.sys.Clock } {
+    let left: std.sync.Atomic<u64> = std.sync.Atomic.new(requests)
+    let deadline: u64 = after(ms)
+
+    fn send_all(gets: [Get]) -> Vec<Result<Reply, Refused>> {
+        let remaining = deadline.saturating_sub(std.sys.Clock.now()) / MILLISECOND
+        let allowed = std.num.min(left.load(.Relaxed), if remaining == 0 { 0 } else { gets.len() })
+        left.store(left.load(.Relaxed) - allowed, .Relaxed)
+        let capped = [Get { ms: std.num.min(gets[i].ms, remaining), ..gets[i].clone() } for i in 0..allowed]
+        let replies = Upstream.send_all(capped)
+        for _ in allowed..gets.len() { replies.push(.Err(if remaining == 0 { .Timeout } else { .Budget })) }
+        replies
+    }
+}
+
+priv fn after(ms: u64) -> u64 needs { std.sys.Clock } { std.sys.Clock.now() + ms * MILLISECOND }

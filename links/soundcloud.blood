@@ -1,0 +1,81 @@
+namespace links
+
+priv const TIME_LIMIT: u64 = 4_294_967_295
+
+priv fn soundcloud(url: Url) -> Link fails { NotFound } {
+    let path = lower(url.path)
+    let (artist, item) = cut(path, '/')
+    require(url.len() == 2 || url.len() == 3 && item.starts_with("sets/"))?
+    for i in 0..url.len() { require(handle(url.at(i), 255, "-_"))? }
+    require(!secret_token(url.params))?
+    require(!(artist is "discover" | "stream" | "upload" | "search" | "charts" | "you" | "settings" | "messages"
+        | "notifications" | "people" | "tags" | "stations" | "pages" | "signin" | "signup" | "logout" | "apps"
+        | "mobile" | "go" | "creators" | "pro" | "oembed" | "popular" | "feed" | "stats" | "jobs" | "imprint"
+        | "terms-of-use" | "for" | "sets"))?
+    require(!(item is "tracks" | "sets" | "albums" | "reposts" | "likes" | "following" | "followers" | "comments"
+        | "popular-tracks" | "spotlight" | "recommended"))?
+    let link = Link {
+        original: "https://soundcloud.com/$path"
+        share_path: if is_route(artist) { "/soundcloud.com/$path" } else { "/sc/$path" }
+        post: .SoundCloud(path)
+    }
+    if (try soundcloud_time(url)) is .Ok(seconds) { start_track(mut link, seconds) }
+    link
+}
+
+priv fn start_track(mut link: Link, seconds: u64) {
+    if link.post is .SoundCloud(path) && !path.contains("/sets/") {
+        link.original = "${cut(link.original, '#').0}#t=${playback_time(seconds)}"
+        link.share_path = "${cut(link.share_path, '?').0}?t=$seconds"
+        link.start_seconds = .Some(seconds)
+    }
+}
+
+priv fn secret_token(params: view str) -> bool {
+    split(params, '&').any { pair => lower(form(cut(pair, '=').0)) == "secret_token" }
+}
+
+pub fn playback_time(seconds: u64) -> str {
+    let time = ""
+    if seconds >= 3600 { time.push("${seconds / 3600}:") }
+    if seconds >= 3600 && seconds / 60 % 60 < 10 { time.push("0") }
+    time.push("${seconds / 60 % 60}:")
+    if seconds % 60 < 10 { time.push("0") }
+    time.push_u64(seconds % 60)
+    time
+}
+
+priv fn soundcloud_time(url: Url) -> u64 fails { NotFound } {
+    let text = query(cut(url.fragment, '#').1, "t") ?? query(url.params, "t")?
+    let seconds = if text.contains(":") { clock(text)? } else { timestamp(text)? }
+    require(seconds > 0)?
+    seconds
+}
+
+priv fn clock(text: view str) -> u64 fails { NotFound } {
+    let fields = split(text, ':')
+    require(fields.len() <= 3)?
+    let total: u64 = 0
+    for i in 0..fields.len() {
+        let n = number(fields[i], TIME_LIMIT)?
+        require(i == 0 || fields[i].len() == 2 && n < 60)?
+        total = total * 60 + n
+    }
+    require(total <= TIME_LIMIT)?
+    total
+}
+
+priv fn timestamp(text: view str) -> u64 fails { NotFound } {
+    let (hours, after_hours) = unit(text, 'h')?
+    let (minutes, rest) = unit(after_hours, 'm')?
+    let seconds: view str = if rest.ends_with("s") { rest[..rest.len() - 1] } else { rest }
+    let total = hours * 3600 + minutes * 60 + (if rest.is_empty() { 0 } else { number(seconds, TIME_LIMIT)? })
+    require(total <= TIME_LIMIT)?
+    total
+}
+
+priv fn unit(text: view str, name: u8) -> (u64, view str) fails { NotFound } {
+    let (count, rest) = cut(text, name)
+    if count.len() == text.len() { return (0, text) };
+    (number(count, TIME_LIMIT)?, rest)
+}

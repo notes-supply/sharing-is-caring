@@ -1,0 +1,62 @@
+namespace server
+
+struct Sent { conns: Vec<http.ConnId> = [], full: bool = false }
+
+layer FakePool(log: std.sync.Shared<std.sync.Mutex<Sent>>): http.WorkerLane {
+    fn is_active() -> bool { true }
+    fn is_closed() -> bool { false }
+    fn max_response_bytes() -> u64 { 1_024 }
+    fn claim_reactor(_id: u64, move wake: http.OffloadWake) -> bool { wake.release(); true }
+    fn release_reactor(_id: u64) {}
+    fn try_submit(_id: u64, conn: http.ConnId, _meta: http.RequestMeta, move req: http.Request, move _body: http.CompletedBody) -> Result<(), (http.Overloaded, http.Request)> {
+        let full = log.with_mutex { mut l =>
+            if !l.full { l.conns.push(conn) }
+            l.full
+        }
+        if full { .Err((http.Overloaded { in_flight: 1, max_in_flight: 1, retry_after_secs: .None }, req)) } else { .Ok(()) }
+    }
+    fn drain_into(_id: u64, mut out: Vec<http.OffloadResult<http.Outcome>>) -> u64 {
+        let done: Vec<http.ConnId> = log.with_mutex { mut l => std.mem.take(mut l.conns) }
+        for conn in done { out.push(http.OffloadResult { conn, value: .Reply(http.Response.empty(200)) }) }
+        done.len()
+    }
+    fn in_flight() -> u64 { log.with_mutex { mut l => l.conns.len() } }
+}
+
+fn asked(path: str, agent: str) -> http.Request fails { std.NotFound } {
+    let wire = std.bytes.of_str("GET $path HTTP/1.1\r\nHost: s.test\r\nUser-Agent: $agent\r\n\r\n")
+    let scan: u64 = 0
+    let .Whole(found) = http.next_request(wire, mut scan, 0) else { fail std.NotFound {} }
+    http.Request.from_wire(found, std.bytes.Bytes.from_vec(move wire))
+}
+
+fn submit(slot: u32, path: str, agent: str = "Discordbot/2.0") needs { http.WorkerLane } fails { std.NotFound } {
+    let _ = http.WorkerLane.try_submit(1, http.ConnId { slot, gen: 1 }, http.RequestMeta {}, asked(path, agent)?, .Empty)
+}
+
+fn statuses() -> Vec<u16> needs { http.WorkerLane } {
+    let out: Vec<http.OffloadResult<http.Outcome>> = []
+    let _ = http.WorkerLane.drain_into(1, mut out)
+    [if item.value is .Reply(r) { r.status } else { 0 } for item in out]
+}
+
+fn share_lookup(log: std.sync.Shared<std.sync.Mutex<Sent>>) -> Vec<u64> fails { std.NotFound } {
+    provide { FakePool(log) } {
+        provide { Clicks("https://s.test") } {
+            submit(1, "/jNQXAC9IVRw", "Mozilla/5.0")?
+            let click = statuses()
+            for i in 2u32..=21 { submit(i, "/jNQXAC9IVRw")? }
+            let started = log.with_mutex { mut l => l.conns.len() }
+            let waiting = http.WorkerLane.in_flight()
+            let first = statuses()
+            let rest = statuses()
+            [click[0].to_u64(), started, waiting, first.len(), rest.len(), http.WorkerLane.in_flight()]
+        }
+    }
+}
+
+test "clicks are answered at once and crawlers of one post share a lookup" {
+    let log = std.sync.Shared.new_mutex(Sent {})
+    defer log.release_mutex()
+    assert share_lookup(log)? == [307, 1, 20, 1, 19, 0]
+}

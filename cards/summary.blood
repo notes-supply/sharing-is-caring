@@ -1,0 +1,184 @@
+namespace cards
+
+priv const ART_GAP: i32 = 36
+
+priv fn heading(kind: links.GitHub, state: Option<State>, anchor: str, title: str) -> (Icon, str) {
+    if anchor.starts_with("pullrequestreview-") {
+        return (if title == "Approved" { .Approved } else { .Comment }, "Review")
+    }
+    if anchor.starts_with("issuecomment-") { return (.Comment, "Reply") }
+    if state is .Some(s) {
+        let icon: Icon = match s {
+            .Open => if kind == .Pull { .Pull } else { .Issue },
+            .Draft => .Draft,
+            .Completed => .Completed,
+            .Closed => if kind == .Issue { .Issue } else { .Closed },
+            .Merged => .Merge,
+        }
+        return (icon, s.label())
+    }
+    match kind {
+        .Profile => (.Person, "Profile"),
+        .Discussion => (.Discussion, "Discussion"),
+        .Release => (.Tag, "Release"),
+        .Compare => (.Compare, "Compare"),
+        .Commit => (.Commit, "Commit"),
+        .Issue => (.Issue, "Issue"),
+        .Pull => (.Pull, "Pull request"),
+        .Repository | .File | .Directory | .Files | .Gist => (.Code, "Code"),
+    }
+}
+
+priv fn Canvas.illustrate(mut c: Canvas, kind: links.GitHub, state: Option<State>, icon: Icon, badge: Badge, bottom: i32) {
+    match kind {
+        .Profile => c.illustration(badge, bottom, PROFILE),
+        .Release => c.illustration(badge, bottom, RELEASE),
+        .Pull if state is .Some(.Merged) => c.illustration(badge, bottom, MERGE),
+        .Pull if state is .Some(_) => c.illustration(badge, bottom, PULL),
+        .Issue | .Discussion | .Pull => {
+            c.illustration(badge, bottom, CONVERSATION)
+            let x = badge.center - 36
+            let y = (bottom + 107) / 2 - 18
+            if icon is .Issue | .Completed | .Approved {
+                c.icon(x - 30, y, 60, ACCENT, icon)
+            } else {
+                for dx in [-26i32, 0, 26] { c.dot(x + dx, y, 7, ACCENT) }
+            }
+        },
+        .Repository | .File | .Directory | .Files | .Commit | .Compare | .Gist => {},
+    }
+}
+
+priv fn Canvas.facts(mut c: Canvas, details: Details) {
+    let y = c.height - FOOTER / 2
+    let x = PAD
+    if details.changes is .Some(delta) { x = c.changes(x, y, delta) }
+    let label = sans(29, LIGHT)
+    for fact in details.facts {
+        let unit = (try fact.split_once(" ")).ok().map_or("", { move p => p.after })
+        let (icon, ink): (Icon, u8) = match unit {
+            "file" | "files" | "asset" | "assets" => (.File, LIGHT),
+            "commit" | "commits" => (.Commit, LIGHT),
+            "comment" | "comments" => (.Comment, LIGHT),
+            "star" | "stars" => (.Star, GOLD),
+            "fork" | "forks" => (.Fork, LIGHT),
+            "public repo" | "public repos" => (.Repo, LIGHT),
+            "follower" | "followers" => (.People, LIGHT),
+            "entry" | "entries" => (.Folder, LIGHT),
+            _ => (.Tag, ACCENT),
+        }
+        let gap: i32 = if x == PAD { 0 } else { 72 }
+        let room = c.right - x - gap - 46
+        if room < 86 { break }
+        if gap > 0 { c.rect(x + 35, y - 16, 2, 32, RULE) }
+        c.icon(x + gap, y, 30, ink, icon)
+        x = c.text(x + gap + 46, y, label, label.fit(fact, room, false))
+    }
+}
+
+priv fn draw_directory(layout: Layout, post: Subject, details: Details, names: str) -> Canvas {
+    let files = names.lines()
+    let columns: u64 = if files.len() > 6 { 2 } else { 1 }
+    let rows = std.num.max((files.len() + columns - 1) / columns, 1)
+    let c = Canvas.new(layout, HEADER + FOOTER + 60 + rows.to_i32() * 68, 0x7dbaff)
+    c.file_header(details, post.title, Snippet {})
+    let width = (c.right - PAD) / columns.to_i32()
+    let label = mono(32, WHITE)
+    for i in 0..files.len() {
+        let x = PAD + (i / rows).to_i32() * width
+        let y = HEADER + 64 + (i % rows).to_i32() * 68
+        let folder = files[i].ends_with("/")
+        if folder {
+            c.icon(x, y, 38, BLUE, .Folder)
+        } else if !c.language(x, y, language_of(files[i]).1) {
+            c.icon(x, y, 38, GREY, .CodeFile)
+        }
+        let _ = c.text(x + 60, y, label, label.fit(files[i], width - 82, true))
+    }
+    c.rect(0, c.height - FOOTER, WIDTH, 2, RULE)
+    c.facts(details)
+    c
+}
+
+pub fn draw_summary(target: Target, kind: links.GitHub, post: Subject, details: Details) -> Canvas {
+    let layout = target.layout
+    if details.code is .Some(.Directory { names }) { return draw_directory(layout, post, details, names) }
+    let width = layout.right(0) - PAD
+    let (icon, label) = heading(kind, details.state, target.anchor, post.title)
+    let name = sans(if post.title.char_count() > 40 { 56 } else { 64 }, WHITE)
+    let title = wrap(post.title, name, width, 3)
+    let beside = width - ART_WIDTH - ART_GAP
+    if title.len() == 1 && name.width(post.title) > beside && post.title.contains(" ") {
+        let short = wrap(post.title, name, beside, 2)
+        if short.len() == 2 && std.text.join(short, " ") == post.title { title = short }
+    }
+    let line = name.px + 11
+    let y = 185 + name.px / 3
+    let title_end = y + (title.len().to_i32() - 1) * line
+    let text = sans(34, LIGHT)
+    let body = if kind == .Profile { wrap(post.text, text, width, 3) } else { [] }
+    let footer: i32 = if details.changes.is_some() || !details.facts.is_empty() { FOOTER } else { 0 }
+    let content = title_end + name.px / 2
+    if post.handle.is_some() { content += 64 }
+    if details.branches.is_some() {
+        content += 106
+    } else if !body.is_empty() {
+        content += 24 + body.len().to_i32() * 50
+    }
+    let height = std.num.max(content + 60, 396) + footer
+    let c = Canvas.new(layout, height, theme(kind, details, post.title))
+    c.glow(820, std.num.min(height, 420))
+    let badge = c.badge(label, .Some(icon))
+    let caption = sans(31, GREY)
+    let plain = details.context is "GitHub" | "Release" | "Compare" | "Commit"
+    let context = if plain { "" } else { caption.fit(details.context, 420, false) }
+    let owner = if details.repo.is_empty() { "GitHub" } else { details.repo.clone() }
+    let x = c.repo(owner, 73, badge.left - PAD - 95 - caption.width(context))
+    if !context.is_empty() {
+        let _ = c.text(x + 24, 73, caption, "·  $context")
+    }
+    let right = PAD
+    for row in title {
+        right = std.num.max(right, c.text(PAD, y, name, row))
+        y += line
+    }
+    let lower = title_end + name.px / 2
+    if post.handle is .Some(handle) {
+        let style = sans(33, GREY)
+        lower += 62
+        c.icon(PAD, lower, 32, GREY, .Person)
+        let end = c.text(PAD + 47, lower, style, style.fit(handle, width - 48, false))
+        if post.published is .Some(seconds) {
+            let day = "  ·  ${date(seconds)}"
+            if end + style.width(day) <= c.right { end = c.text(end, lower, style, day) }
+        }
+        right = std.num.max(right, end)
+    }
+    if details.branches is .Some(branches) {
+        let style = mono(29, ACCENT)
+        let base = style.fit(branches.base, 420, true)
+        let head = style.fit(branches.head, width - 152 - style.width(base), true)
+        c.icon(PAD, lower + 88, 32, ACCENT, .Branch)
+        let end = c.text(PAD + 46, lower + 88, style, base)
+        c.icon(end + 24, lower + 88, 34, GREY, .ArrowLeft)
+        right = std.num.max(right, c.text(end + 82, lower + 88, mono(29, LIGHT), head))
+    } else {
+        for i in 0..body.len() {
+            right = std.num.max(right, c.text(PAD, lower + 79 + 50 * i.to_i32(), text, body[i]))
+        }
+    }
+    if right + ART_GAP <= badge.center - ART_WIDTH / 2 {
+        c.illustrate(kind, details.state, icon, badge, height - footer)
+    }
+    if footer > 0 {
+        c.rect(0, height - FOOTER, WIDTH, 2, RULE)
+        c.facts(details)
+    }
+    c
+}
+
+pub fn date(seconds: i64) -> str {
+    let day = std.time.civil_from_days(seconds / 86_400)
+    let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    "${day.day.to_u64()} ${months[(day.month - 1).to_u64()]} ${day.year}"
+}

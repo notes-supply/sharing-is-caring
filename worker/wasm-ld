@@ -1,0 +1,2 @@
+#!/bin/sh
+exec wasm-ld "$@" -z stack-size=${EDGE_STACK:-131072}

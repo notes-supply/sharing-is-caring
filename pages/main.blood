@@ -1,0 +1,49 @@
+namespace pages
+
+@derive(std.Json)
+struct Row {
+    area: str
+    input: str
+    agent: Option<str>
+    translations: Vec<Option<str>>
+    preview: sharing.Preview
+    page: str
+}
+
+struct Tally { area: str, seen: u64 = 0, same: u64 = 0 }
+
+fn render(row: Row) -> Option<str> {
+    let crawler: sharing.Crawler = if row.agent is .Some(agent) { sharing.Crawler.from_agent(agent)? } else { .Preview }
+    let link = links.Link.parse(row.input) ?? return .None
+    let reading = page.Reading { link, origin: "https://sharing.sh", crawler, translations: row.translations.clone() }
+    .Some(page.render(reading, row.preview))
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let args = std.os.args()
+    let wanted = if args.len() > 1 { args[1].clone() } else { "" }
+    let tallies: Vec<Tally> = []
+    let shown = false
+    for line in std.sys.Fs.read_text(args[0])?.lines() {
+        let row = std.json.decode<Row>(line)?
+        if !row.area.starts_with(wanted) { continue }
+        if tallies.is_empty() || tallies[tallies.len() - 1].area != row.area { tallies.push(Tally { area: row.area.clone() }) }
+        let last = tallies.len() - 1
+        tallies[last].seen += 1
+        let got = render(row) ?? "no page"
+        if got == row.page { tallies[last].same += 1 }
+        if got != row.page && wanted != "" && !shown {
+            shown = true
+            std.sys.Stdio.write_out("${row.input} as ${row.agent ?? "preview"}\n--- expected\n${row.page}\n--- got\n$got\n")?
+        }
+    }
+    let same: u64 = 0
+    let seen: u64 = 0
+    for t in tallies {
+        std.sys.Stdio.write_out("${t.same}/${t.seen} ${t.area}\n")?
+        same += t.same
+        seen += t.seen
+    }
+    std.sys.Stdio.write_out("$same of $seen pages match\n")?
+    if same == seen { 0 } else { 1 }
+}

@@ -1,0 +1,56 @@
+namespace card
+
+pub const ROOT: str = "/card/v5"
+
+pub struct Request {
+    pub link: links.Link
+    pub layout: cards.Layout
+}
+
+pub fn Request.parse(path: str) -> Option<Request> {
+    let rest = (try path.strip_prefix(ROOT)).ok() ?? (try path.strip_prefix("/card/v4")).ok()?
+    let gallery = rest.starts_with("/discord/")
+    let shown: view str = if gallery { rest[8..] } else { rest[..] }
+    let cut = shown.find("?") ?? shown.len()
+    let tag = (try shown[cut..].strip_prefix("?r=")).ok()
+    if tag is .Some(hex) && (hex.len() != 16 || hex.skip_bytes(0, std.text.is_ascii_hexdigit) != 16) { return .None }
+    let query: view str = if tag.is_some() { "" } else { shown[cut..] }
+    let wanted = "${(try shown[..cut].strip_suffix(".png")).ok()?}$query"
+    let link = (try links.Link.parse(wanted)).ok()?
+    if wanted.contains("#") || !drawable(link, wanted, tag.is_some()) { return .None }
+    .Some(Request { link, layout: if gallery { .Gallery } else { .Full } })
+}
+
+priv fn drawable(link: links.Link, wanted: str, tagged: bool) -> bool {
+    match link.post {
+        .GitHub(kind, _) => (kind is .Repository || !tagged) && (link.share_path == wanted || translated(link, wanted)),
+        .HuggingFace(hub, key) => !(hub is .Blog | .Post) && wanted == "/hf/${hub.prefix()}$key",
+        _ => false,
+    }
+}
+
+priv fn translated(link: links.Link, wanted: str) -> bool {
+    let prefix = (try wanted.strip_suffix(link.share_path)).ok() ?? ""
+    let codes = (try prefix.strip_prefix("/")).ok() ?? return false
+    codes.split(",").all({ code => is_code(code) })
+}
+
+priv fn is_code(text: str) -> bool {
+    let language = links.Language.parse(text) ?? return false
+    language.code == text
+}
+
+pub fn Request.key(r: Request, origin: str) -> str {
+    let path: view str = r.link.share_path[..r.link.share_path.find("#") ?? r.link.share_path.len()]
+    let cut = path.find("?") ?? path.len()
+    "$origin$ROOT${if r.layout is .Gallery { "/discord" } else { "" }}${path[..cut]}.png${path[cut..]}"
+}
+
+pub fn Request.draw(r: Request, preview: sharing.Preview, avatars: cards.Avatars) -> Option<Vec<u8>> {
+    let subject = preview.subject()
+    if preview.hub is .Some(hub) { return cards.draw_hub(r.layout, subject, hub) }
+    let .GitHub(kind, path) = r.link.post else { return .None }
+    let anchor = (try path.split_once("#")).ok().map_or("", { move p => p.after })
+    let target = cards.Target { layout: r.layout, kind, anchor, lines: r.link.lines, url_len: r.link.original.len() }
+    cards.draw(target, subject, preview.github?, avatars)
+}

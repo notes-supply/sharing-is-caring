@@ -1,0 +1,216 @@
+namespace links
+
+test "Reddit posts use only the lowercase id" {
+    for input in [
+        "https://Reddit.com:443/comments/Ab12"
+        "www.reddit.com/comments/Ab12/slug"
+        "old.reddit.com/r/Ask_1/comments/Ab12"
+        "np.reddit.com/r/rust/comments/Ab12/%E6%97%A5"
+        "http://m.reddit.com:80/r/rust/comments/Ab12/title"
+        "REDD.IT/Ab12"
+        "/rd/Ab12"
+    ] {
+        let link = Link.parse("$input/?utm_source=x&share_id=y#frag")?
+        assert link.post == .Reddit("ab12")
+        assert link.share_path == "/rd/ab12"
+        assert link.original == "https://www.reddit.com/comments/ab12"
+        assert Link.parse("/sv,es/${without_slash(input)}")?.share_path == "/sv,es/rd/ab12"
+    }
+    for slug in ["日", "%E6%97%A5"] {
+        assert Link.parse("https://www.reddit.com/r/rust/comments/1mwoziq/${slug.repeat(40)}/")?.share_path == "/rd/1mwoziq"
+    }
+    for (input, path) in [("/r/173399", "/r/173399"), ("/rd/status/20", "/x/rd/20"), ("/rd/p/abc", "/p/abc")] {
+        assert Link.parse(input)?.share_path == path
+    }
+}
+
+test "Reddit comments keep their own post key and public permalink" {
+    for input in [
+        "https://www.reddit.com/r/rust/comments/173399/comment/AbC1234/?utm_source=app"
+        "reddit.com/r/rust/comments/173399/slug/abc1234"
+        "old.reddit.com/comments/173399/_/abc1234/"
+        "/rd/173399/comment/abc1234"
+    ] {
+        let link = Link.parse(input)?
+        assert link.post == .Reddit("173399/comment/abc1234")
+        assert link.share_path == "/rd/173399/comment/abc1234"
+        assert link.original == "https://www.reddit.com/comments/173399/comment/abc1234"
+        assert Link.parse(link.original)? == link
+    }
+}
+
+test "Reddit rejects invalid post and comment paths" {
+    for input in [
+        "reddit.com/r/rust/comments/173399/slug/a-b"
+        "reddit.com/r/rust/comments/173399/slug/abc/def"
+        "reddit.com/comments/173399/../abc123"
+        "/rd/173399/comment/aa%2fbb"
+        "reddit.com/r/rust"
+        "reddit.com/u/spez"
+        "reddit.com/r/rust/wiki/index"
+        "reddit.com/comments/"
+        "reddit.com/comments/12345678901234567"
+        "reddit.com/comments/a-b"
+        "reddit.com/r/bad-sub/comments/1"
+        "reddit.com/comments/1/."
+        "reddit.com/comments/1/.."
+        "reddit.com/comments/1/a%2Fb"
+        "reddit.com/comments/1/%5c"
+        "reddit.com/comments/1/%00"
+        "redd.it/"
+        "redd.it/id/slug"
+        "www.redd.it/123"
+    ] {
+        assert (try Link.parse(input)).is_err()
+    }
+    assert (try Link.parse("https://www.reddit.com/comments/1/${"a".repeat(256)}")).is_err()
+}
+
+test "Reddit app links need server resolution" {
+    for (host, translated) in [
+        ("www.reddit.com", false)
+        ("/Reddit.com", false)
+        ("http://old.reddit.com:80", false)
+        ("https://np.reddit.com:443", false)
+        ("/sv,es/m.reddit.com", true)
+    ] {
+        let input = "$host/r/Comics/s/TjDGhcl22d/?share_id=x&utm_source=y#frag"
+        let short = Short.parse(input)?
+        assert short.kind == .Reddit
+        assert short.url == "https://www.reddit.com/r/Comics/s/TjDGhcl22d"
+        assert short.languages.is_empty() != translated
+        assert (try Link.parse(input)).is_err()
+    }
+    for input in [
+        "reddit.com/r/rust/s/"
+        "reddit.com/r/rust/s/a.b"
+        "reddit.com/r/rust/s/123456789012345678901234567890123"
+        "reddit.com/r/rust/s/a/b"
+        "reddit.com/r/bad-sub/s/a"
+        "evil.test/r/rust/s/a"
+        "https://reddit.com:80/r/rust/s/a"
+    ] {
+        assert (try Short.parse(input)).is_err()
+    }
+}
+
+test "SoundCloud links round trip without tracking" {
+    for host in ["https://SoundCloud.com:443", "www.soundcloud.com", "m.soundcloud.com", "/sc"] {
+        for (name, path) in [("Forss/FlickerMood", "forss/flickermood"), ("ArTist/SETS/Mix_1-2", "artist/sets/mix_1-2")] {
+            let link = Link.parse("$host/$name/?utm_source=x&si=1#fragment")?
+            assert link.post == .SoundCloud(path.clone())
+            assert link.original == "https://soundcloud.com/$path"
+            assert link.share_path == "/sc/$path"
+            let translated = Link.parse("/sv,es${link.share_path}")?
+            assert translated.share_path == "/sv,es/sc/$path"
+            assert translated.post == link.post
+        }
+    }
+    for route in ["status", "statuses"] { assert Link.parse("/sc/$route/20")?.post == .X("20") }
+    for route in ["p", "reel"] { assert Link.parse("/sc/$route/abc")?.post == .Instagram("abc") }
+    let link = Link.parse("https://soundcloud.com/status/track")?
+    assert link.share_path == "/soundcloud.com/status/track"
+    assert Link.parse(link.share_path)? == link
+}
+
+test "SoundCloud moments survive shortening and app resolution" {
+    for input in [
+        "https://soundcloud.com/Forss/Flickermood?si=discard#t=1:23"
+        "m.soundcloud.com/forss/flickermood?t=1%3A23"
+        "/sc/forss/flickermood?t=83"
+    ] {
+        let link = Link.parse(input)?
+        assert link.original == "https://soundcloud.com/forss/flickermood#t=1:23"
+        assert link.share_path == "/sc/forss/flickermood?t=83"
+        assert link.post == .SoundCloud("forss/flickermood")
+        assert link.start_seconds == .Some(83)
+    }
+    let short = Short.parse("/sv/on.soundcloud.com/AbC?si=ignored#t=1:02:03")?
+    assert short.url == "https://on.soundcloud.com/AbC"
+    assert short.input() == "/sv/https://on.soundcloud.com/AbC?t=3723"
+    let track = Link.parse("/sc/forss/flickermood?t=5")?
+    short.apply(mut track)
+    assert track.share_path == "/sv/sc/forss/flickermood?t=3723"
+    assert track.original.ends_with("#t=1:02:03")
+    let set = Link.parse("/sc/forss/sets/soulhack")?
+    short.apply(mut set)
+    assert set.share_path == "/sv/sc/forss/sets/soulhack"
+    for bad in ["0", "-1", "1:60", "1:2:3:4", "4294967295:59", "1:02javascript:foo"] {
+        assert Link.parse("/sc/a/b?t=$bad")?.share_path == "/sc/a/b"
+    }
+}
+
+test "SoundCloud rejects secret links, profiles and invalid paths" {
+    for path in [
+        "artist/track/s-abc"
+        "artist/sets/name/s-abc"
+        "artist/track?secret_token=abc"
+        "artist/track?secret_token="
+        "artist/track?secret_token"
+        "artist/sets/name?utm_source=x&SECRET_TOKEN=1"
+        "artist/track?secret%5ftoken=1&secret_token="
+        "forss"
+        "forss/tracks"
+        "forss/Sets"
+        "forss/likes"
+        "discover/sets"
+        "sets/foo"
+        "search/song"
+        "a/b/c"
+        "a/b%2Fc"
+        "a/%5C"
+        "a/b%00"
+        "a/."
+        "../b"
+        "a//b"
+    ] {
+        for host in ["https://soundcloud.com", "/sc"] { assert (try Link.parse("$host/$path")).is_err() }
+    }
+}
+
+test "SoundCloud short links need server resolution" {
+    for (input, translated) in [
+        ("on.soundcloud.com/Ab_-1", false)
+        ("/on.soundcloud.com/Ab_-1", false)
+        ("http://on.soundcloud.com:80/Ab_-1", false)
+        (" https://ON.Soundcloud.com:443/Ab_-1/?utm_source=x#fragment ", false)
+        ("/SV,es/https://on.soundcloud.com/Ab_-1?si=x", true)
+    ] {
+        let short = Short.parse(input)?
+        assert short.url == "https://on.soundcloud.com/Ab_-1"
+        assert short.languages.is_empty() != translated
+        assert (try Link.parse(input)).is_err()
+    }
+    for input in [
+        "on.soundcloud.com/"
+        "on.soundcloud.com/a.b"
+        "on.soundcloud.com/a/b"
+        "on.soundcloud.com/a?secret_token=1"
+        "on.soundcloud.com/a?x&%53ecret_token"
+        "https://on.soundcloud.com:80/a"
+        "evil.on.soundcloud.com/a"
+        "/sv,sv/on.soundcloud.com/a"
+    ] {
+        assert (try Short.parse(input)).is_err()
+    }
+    assert (try Short.parse("on.soundcloud.com/${"a".repeat(65)}")).is_err()
+}
+
+test "YouTube keeps the playlist and linked comment without splitting the video key" {
+    let video = Link.parse("youtu.be/jNQXAC9IVRw?si=x&list=PLabc-1_&t=1m5s&index=03&lc=Ugj-xyz.123")?
+    assert video.share_path == "/jNQXAC9IVRw?t=65&list=PLabc-1_&index=3&lc=Ugj-xyz.123"
+    assert video.post == .YouTube("jNQXAC9IVRw")
+    assert Link.parse(video.share_path)? == video
+    assert video.into_destination("iPhone") == "https://m.youtube.com/watch?v=jNQXAC9IVRw&t=65s&list=PLabc-1_&index=3&lc=Ugj-xyz.123"
+    assert Link.parse("/jNQXAC9IVRw?list=abc%26si%3Dx&index=2&lc=xyz%22")?.share_path == "/jNQXAC9IVRw"
+}
+
+test "an ID-only X link gains its author once the preview arrives" {
+    let link = Link.parse("/sv/x/20")?
+    let direct = link.with_x_author("@jack")?
+    assert direct.original == "https://x.com/jack/status/20"
+    assert direct.languages == link.languages
+    assert (try link.with_x_author("jack")).is_err()
+    assert (try Link.parse("/x/i/20/p1")?.with_x_author("@jack")).is_err()
+    assert (try Link.parse("/x/sam/20")?.with_x_author("@jack")).is_err()
+}

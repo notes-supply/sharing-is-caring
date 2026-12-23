@@ -1,0 +1,110 @@
+namespace server
+
+const ASSETS: [(str, str, str); 17] = [
+    ("/", "index.html", "text/html; charset=utf-8"),
+    ("/index.md", "index.md", "text/markdown; charset=utf-8"),
+    ("/llms.txt", "llms.txt", "text/plain; charset=utf-8"),
+    ("/languages.txt", "languages.txt", "text/plain; charset=utf-8"),
+    ("/openapi.json", "openapi.json", "application/json"),
+    ("/robots.txt", "robots.txt", "text/plain; charset=utf-8"),
+    ("/sitemap.xml", "sitemap.xml", "application/xml"),
+    ("/icon.svg", "icon.svg", "image/svg+xml"),
+    ("/icon.png", "icon.png", "image/png"),
+    ("/icon-192.png", "icon-192.png", "image/png"),
+    ("/social.png", "social.png", "image/png"),
+    ("/share.js", "share.js", "text/javascript"),
+    ("/preview.js", "preview.js", "text/javascript"),
+    ("/redirect.js", "receive.js", "text/javascript"),
+    ("/shorten.js", "shorten.js", "text/javascript"),
+    ("/app.webmanifest", "app.webmanifest", "application/manifest+json"),
+    ("/right-click.zip", "right-click.zip", "application/zip"),
+]
+const LOCALIZED: u64 = 7
+
+const HEALTH: u32 = 100
+const RECEIVE: u32 = 101
+const VISIT: u32 = 102
+
+struct Site {
+    pub origin: Option<str>,
+    pub files: Vec<Vec<u8>>,
+}
+
+fn Site.load(dir: str, move origin: Option<str>) -> Site needs { std.sys.Fs } fails { std.sys.IoError } {
+    let files: Vec<Vec<u8>> = []
+    for (_, file, _) in ASSETS { files.push(std.sys.Fs.read(std.path.join(dir, file))?) }
+    if origin is .Some(base) {
+        let (_, host) = split_once(base, "://")
+        for i in 0..LOCALIZED {
+            let page = std.text.from_utf8_lossy(files[i])
+                .replace("https://sharing.sh", base)
+                .replace("`sharing.sh/`", "`$host/`")
+                .replace(">sharing.sh/<", ">$host/<")
+            files[i] = std.bytes.of_str(page)
+        }
+    }
+    Site { origin, files }
+}
+
+fn origin(raw: str) -> Option<str> {
+    let bare = (try raw.strip_suffix("/")).ok() ?? raw.clone()
+    let (scheme, host) = split_once(bare, "://")
+    if scheme != "https" && scheme != "http" { return .None }
+    if host.is_empty() || host.contains("/") || host.contains("@") || host.contains("?") || host.contains("#") { return .None }
+    .Some(bare)
+}
+
+fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+    let work = http.BodyPlan.Worker { max_bytes: .Some(links.LIMIT) }
+    for i in 0..ASSETS.len() { b.add(.Get, ASSETS[i].0, i.to_u32())? }
+    b.add(.Get, "/healthz", HEALTH)?
+    b.add_with_plan(.Post, "/receive", RECEIVE, .Buffer { max_bytes: .Some(1_048_576) })?
+    b.add_with_plan(.Post, "/link", VISIT, work)?
+    b.add_with_plan(.Post, "/preview", VISIT + 1, work)?
+    let id = VISIT + 1
+    for scheme in ["", "/https:/", "/http:/"] {
+        let pattern = scheme.clone()
+        for depth in 0..16 {
+            id += 1
+            pattern.push("/{p$depth}")
+            b.add(.Get, pattern, id, http.RoutePolicy { encoding: .Encoded, body_plan: work })?
+        }
+    }
+    b.add_with_plan(.Get, "/*link", id + 1, work)?
+}
+
+fn Site.direct(s: Site, req: http.Request) -> http.Response {
+    if req.match_status == 404 { return http.Response.text(404, "Unsupported post URL.") }
+    if http.unmatched_response(req) is .Some(answer) { return answer }
+    match req.route_id {
+        HEALTH => http.Response.ok("ok\n").with_content_type("text/plain; charset=utf-8"),
+        RECEIVE => {
+            let form = if req.body_bytes().len() > sharing.FORM_LIMIT { "" } else { std.text.from_utf8_lossy(req.body_bytes()) }
+            http.Response.empty(303).with_header("Location", received(form))
+        },
+        id if id.to_u64() < s.files.len() => http.Response.bytes(200, s.files[id.to_u64()].clone()).with_content_type(ASSETS[id.to_u64()].2),
+        _ => http.Response.empty(404),
+    }
+}
+
+fn received(form: str) -> str {
+    let fields = http.Form.parse(form)
+    for key in ["url", "text", "title"] {
+        let value = http.Form.get_cloned(fields, key) ?? ""
+        for word in value.replace("\n", " ").replace("\t", " ").replace("\r", " ").split(" ") {
+            let (scheme, rest) = split_once(word, "://")
+            let web = scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http")
+            if web && !rest.is_empty() && word.len() <= links.LIMIT {
+                let out = "/#share="
+                std.enc.push_percent(mut out, word, .Component)
+                return out
+            }
+        }
+    }
+    "/#share="
+}
+
+fn split_once(text: str, mark: str) -> (str, str) {
+    let at = text.find(mark) ?? return (text.clone(), "")
+    (text[..at].clone(), text[at + mark.len()..].clone())
+}

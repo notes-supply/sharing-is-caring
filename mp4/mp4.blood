@@ -1,0 +1,368 @@
+namespace mp4
+
+@derive(Copy)
+pub struct Unsupported {}
+
+pub service Parts {
+    fn len(part: u32) -> u64;
+    fn read(part: u32, at: u64, mut into: [u8]);
+}
+
+@derive(Copy, Eq, Show)
+pub struct Slice {
+    pub part: u32
+    pub at: u64
+    pub len: u64
+}
+
+pub struct Movie {
+    pub head: std.bytes.Bytes
+    pub media: Vec<Slice>
+}
+
+@derive(Copy)
+priv struct Sample {
+    ticks: u32
+    len: u32
+    shift: i32
+    sync: bool
+}
+
+@derive(Copy)
+priv struct Chunk {
+    from: Slice
+    time: u64
+    samples: u32
+    out: u64 = 0
+}
+
+pub struct Track {
+    priv trak: Vec<u8>
+    priv mvhd: Vec<u8>
+    priv scale: u64
+    priv default: Sample
+    priv delay: u64
+    priv skip: u64
+    priv first: u64 = 0
+    priv ticks: u64 = 0
+    priv samples: Vec<Sample> = []
+    priv chunks: Vec<Chunk> = []
+}
+
+priv const HEADER: u64 = 16
+
+priv struct Atom { kind: str, head: u64, body: u64 }
+
+priv fn read_atom(mut r: std.bytes.Reader) -> Option<Atom> {
+    let len = r.u32_be()?.to_u64()
+    let kind = std.text.from_utf8_lossy(r.take(4)?)
+    let (head, total) = if len == 1 { (16u64, r.u64_be()?) } else { (8u64, len) }
+    if total < head { .None } else { .Some(Atom { kind, head, body: total - head }) }
+}
+
+priv fn child(body: [u8], kind: str) -> Option<[u8]> {
+    let r = std.bytes.Reader.new(body)
+    loop {
+        let atom = read_atom(mut r)?
+        let from = r.pos()
+        r.skip(atom.body)?
+        if atom.kind == kind { return .Some(body[from..r.pos()]) }
+    }
+}
+
+priv fn full(body: [u8]) -> Option<(u8, u32, std.bytes.Reader)> {
+    let r = std.bytes.Reader.new(body)
+    let word = r.u32_be()?
+    .Some(((word >> 24).to_u8(), word & 0xff_ffff, r))
+}
+
+priv fn Track.open(init: [u8]) -> Option<Track> {
+    let moov = child(init, "moov")?
+    let trak = child(moov, "trak")?
+    let mvhd = child(moov, "mvhd")?
+    let (_, _, trex) = full(child(child(moov, "mvex")?, "trex")?)?
+    trex.skip(8)?
+    let default = Sample { ticks: trex.u32_be()?, len: trex.u32_be()?, shift: 0, sync: is_sync(trex.u32_be()?) }
+    let scale = timescale(child(child(trak, "mdia")?, "mdhd")?)?
+    let (empty, skip) = edits(trak)?
+    .Some(Track { trak: trak.to_vec(), mvhd: mvhd.to_vec(), scale, default, delay: empty * scale / timescale(mvhd)?, skip })
+}
+
+priv fn timescale(header: [u8]) -> Option<u64> {
+    let (version, _, r) = full(header)?
+    r.skip(if version == 1 { 16 } else { 8 })?
+    let scale = r.u32_be()?.to_u64()
+    if scale == 0 { .None } else { .Some(scale) }
+}
+
+priv fn edits(trak: [u8]) -> Option<(u64, u64)> {
+    let .Some(edts) = child(trak, "edts") else { return .Some((0, 0)) }
+    let (version, _, r) = full(child(edts, "elst")?)?
+    let empty: u64 = 0
+    let skip: u64 = 0
+    for _ in 0..r.u32_be()? {
+        let length = if version == 1 { r.u64_be()? } else { r.u32_be()?.to_u64() }
+        let from = if version == 1 { r.i64_be()? } else { r.i32_be()?.to_i64() }
+        r.skip(4)?
+        if from < 0 { empty += length } else { skip = from.to_u64() }
+    }
+    .Some((empty, skip))
+}
+
+priv fn is_sync(flags: u32) -> bool { flags & 0x1_0000 == 0 }
+
+pub fn Track.load(init: u32, parts: u32) -> Track needs { Parts } fails { Unsupported } {
+    let head = std.bytes.Bytes.zeroed(Parts.len(init))
+    Parts.read(init, 0, mut head.slice_mut(0, head.len()))
+    let .Some(track) = Track.open(head) else { fail Unsupported {} }
+    for part in init + 1..init + parts { track.add(part)? }
+    track
+}
+
+priv fn Track.add(mut t: Track, part: u32) -> () needs { Parts } fails { Unsupported } {
+    let len = Parts.len(part)
+    let at: u64 = 0
+    let head: [u8; 16] = [0; 16]
+    while at + HEADER <= len {
+        Parts.read(part, at, mut head)
+        let r = std.bytes.Reader.new(head)
+        let .Some(atom) = read_atom(mut r) else { fail Unsupported {} }
+        if atom.body > len - at - atom.head { fail Unsupported {} }
+        if atom.kind == "moof" {
+            let moof = std.bytes.Bytes.zeroed(atom.body)
+            Parts.read(part, at + atom.head, mut moof.slice_mut(0, atom.body))
+            if t.fragment(moof, Slice { part, at, len }) is .None { fail Unsupported {} }
+        }
+        at += atom.head + atom.body
+    }
+}
+
+priv fn Track.fragment(mut t: Track, moof: [u8], from: Slice) -> Option<()> {
+    let traf = child(moof, "traf")?
+    let (_, flags, r) = full(child(traf, "tfhd")?)?
+    r.skip(4)?
+    if flags & 1 != 0 { return .None }
+    if flags & 2 != 0 { r.skip(4)? }
+    let default = t.default
+    if flags & 0x08 != 0 { default.ticks = r.u32_be()? }
+    if flags & 0x10 != 0 { default.len = r.u32_be()? }
+    if flags & 0x20 != 0 { default.sync = is_sync(r.u32_be()?) }
+
+    let (version, _, times) = full(child(traf, "tfdt")?)?
+    let time = if version == 1 { times.u64_be()? } else { times.u32_be()?.to_u64() }
+    if t.samples.is_empty() {
+        t.delay += time
+        t.first = time
+    } else if time != t.first + t.ticks {
+        return .None
+    }
+
+    let atoms = std.bytes.Reader.new(traf)
+    while read_atom(mut atoms) is .Some(atom) {
+        let at = atoms.pos()
+        atoms.skip(atom.body)?
+        if atom.kind == "trun" { t.run(traf[at..atoms.pos()], default, from)? }
+    }
+    .Some(())
+}
+
+priv fn Track.run(mut t: Track, trun: [u8], default: Sample, from: Slice) -> Option<()> {
+    let (_, shape, r) = full(trun)?
+    let count = r.u32_be()?
+    if shape & 1 == 0 { return .None }
+    let at = from.at + r.u32_be()?.to_u64()
+    let first = if shape & 4 != 0 { is_sync(r.u32_be()?) } else { default.sync }
+    let time = t.first + t.ticks
+    let len: u64 = 0
+    for i in 0..count {
+        let sample = Sample { sync: if i == 0 { first } else { default.sync }, ..default }
+        if shape & 0x100 != 0 { sample.ticks = r.u32_be()? }
+        if shape & 0x200 != 0 { sample.len = r.u32_be()? }
+        if shape & 0x400 != 0 { sample.sync = is_sync(r.u32_be()?) }
+        if shape & 0x800 != 0 { sample.shift = r.i32_be()? }
+        len += sample.len.to_u64()
+        t.ticks += sample.ticks.to_u64()
+        t.samples.push(sample)
+    }
+    if count == 0 || at + len > from.len { return .None }
+    t.chunks.push(Chunk { from: Slice { part: from.part, at, len }, time, samples: count })
+    .Some(())
+}
+
+priv fn boxed(mut out: std.bytes.Bytes, kind: str, body: (mut std.bytes.Bytes) -> () fails E) fails E {
+    let at = out.len()
+    out.push_u32_be(0)
+    out.push_str(kind)
+    body(mut out)?
+    out.put_u32_be(at, (out.len() - at).to_u32())
+}
+
+priv fn runs(mut out: std.bytes.Bytes, kind: str, values: Vec<u32>) {
+    boxed(mut out, kind) { mut b =>
+        let version: u32 = if kind == "ctts" { 1 << 24 } else { 0 }
+        b.push_u32_be(version)
+        let count = b.len()
+        b.push_u32_be(0)
+        let i: u64 = 0
+        let groups: u32 = 0
+        while i < values.len() {
+            let from = i
+            while i < values.len() && values[i] == values[from] { i += 1 }
+            b.push_u32_be((i - from).to_u32())
+            b.push_u32_be(values[from])
+            groups += 1
+        }
+        b.put_u32_be(count, groups)
+    }
+}
+
+priv fn set_time(mut out: std.bytes.Bytes, at: u64, wide: bool, time: u64) {
+    if wide { out.put_u64_be(at, time) } else { out.put_u32_be(at, time.to_u32()) }
+}
+
+priv const MOVIE_SCALE: u64 = 1000
+
+priv fn Track.millis(t: Track, ticks: u64) -> u64 { ticks * MOVIE_SCALE / t.scale }
+
+priv fn Track.length(t: Track) -> u64 { t.millis(t.delay + t.ticks.saturating_sub(t.skip)) }
+
+priv fn Track.write(
+    t: Track, kind: str, body: [u8], id: u32, base: u64, mut out: std.bytes.Bytes,
+) fails { Unsupported } {
+    let at = out.len() + 8
+    boxed(mut out, kind) { mut b =>
+        match kind {
+            "trak" | "mdia" | "minf" => {
+                let r = std.bytes.Reader.new(body)
+                while read_atom(mut r) is .Some(atom) {
+                    let from = r.pos()
+                    let .Some(_) = r.skip(atom.body) else { fail Unsupported {} }
+                    if atom.kind == "edts" { continue }
+                    t.write(atom.kind, body[from..r.pos()], id, base, mut b)?
+                }
+            }
+            "stbl" => {
+                let .Some(stsd) = child(body, "stsd") else { fail Unsupported {} }
+                t.tables(stsd, base, mut b)
+            }
+            _ => b.push_bytes(body),
+        }
+    }?
+    let wide = kind != "stsd" && body.len() > 0 && body[0] == 1
+    match kind {
+        "tkhd" => {
+            let ids = at + (if wide { 20 } else { 12 })
+            out.put_u32_be(ids, id)
+            set_time(mut out, ids + 8, wide, t.length())
+            if t.delay + t.skip > 0 { t.edit(mut out) }
+        }
+        "mdhd" => set_time(mut out, at + (if wide { 24 } else { 16 }), wide, t.ticks),
+        _ => {}
+    }
+}
+
+priv fn Track.edit(t: Track, mut out: std.bytes.Bytes) {
+    boxed(mut out, "edts") { mut b =>
+        boxed(mut b, "elst") { mut b =>
+            b.push_u64_be(if t.delay > 0 { 2 } else { 1 })
+            if t.delay > 0 {
+                b.push_u32_be(t.millis(t.delay).to_u32())
+                b.push_u32_be(std.u32.MAX)
+                b.push_u32_be(1 << 16)
+            }
+            b.push_u32_be(t.millis(t.ticks.saturating_sub(t.skip)).to_u32())
+            b.push_u32_be(t.skip.to_u32())
+            b.push_u32_be(1 << 16)
+        }
+    }
+}
+
+priv fn Track.tables(t: Track, stsd: [u8], base: u64, mut out: std.bytes.Bytes) {
+    boxed(mut out, "stsd") { mut b => b.push_bytes(stsd) }
+    runs(mut out, "stts", [s.ticks for s in t.samples])
+    if t.samples.any({ s => s.shift != 0 }) { runs(mut out, "ctts", [s.shift.to_u32() for s in t.samples]) }
+    if t.samples.any({ s => !s.sync }) {
+        table(mut out, "stss", [(i + 1).to_u32() for i in 0..t.samples.len() if t.samples[i].sync])
+    }
+    boxed(mut out, "stsc") { mut b =>
+        b.push_u32_be(0)
+        b.push_u32_be(t.chunks.len().to_u32())
+        for i in 0..t.chunks.len() {
+            b.push_u32_be((i + 1).to_u32())
+            b.push_u32_be(t.chunks[i].samples)
+            b.push_u32_be(1)
+        }
+    }
+    boxed(mut out, "stsz") { mut b =>
+        b.push_u64_be(0)
+        b.push_u32_be(t.samples.len().to_u32())
+        for s in t.samples { b.push_u32_be(s.len) }
+    }
+    table(mut out, "stco", [(base + c.out).to_u32() for c in t.chunks])
+}
+
+priv fn table(mut out: std.bytes.Bytes, kind: str, values: Vec<u32>) {
+    boxed(mut out, kind) { mut b =>
+        b.push_u32_be(0)
+        b.push_u32_be(values.len().to_u32())
+        for v in values { b.push_u32_be(v) }
+    }
+}
+
+priv fn head(tracks: Vec<Track>, media: u64, base: u64) -> std.bytes.Bytes fails { Unsupported } {
+    let out = std.bytes.Bytes.new()
+    boxed(mut out, "ftyp") { mut b =>
+        b.push_str("isom")
+        b.push_u32_be(512)
+        b.push_str("isomiso2avc1mp41")
+    }
+    boxed(mut out, "moov") { mut b =>
+        let mvhd = tracks[0].mvhd.view_of()
+        let wide = mvhd[0] == 1
+        let scale = b.len() + 8 + (if wide { 20 } else { 12 })
+        boxed(mut b, "mvhd") { mut b => b.push_bytes(mvhd) }
+        let longest: u64 = 0
+        for t in tracks { longest = std.num.max(longest, t.length()) }
+        b.put_u32_be(scale, MOVIE_SCALE.to_u32())
+        set_time(mut b, scale + 4, wide, longest)
+        let next = b.len() - 4
+        b.put_u32_be(next, tracks.len().to_u32() + 1)
+        for i in 0..tracks.len() {
+            tracks[i].write("trak", tracks[i].trak, (i + 1).to_u32(), base, mut b)?
+        }
+    }?
+    out.push_u32_be((media + 8).to_u32())
+    out.push_str("mdat")
+    out
+}
+
+pub fn join(move tracks: Vec<Track>) -> Movie fails { Unsupported } {
+    let media: Vec<Slice> = []
+    let next = [0u64 for _ in tracks]
+    let len: u64 = 0
+    loop {
+        let best: Option<(u64, u64)> = .None
+        for i in 0..tracks.len() {
+            if next[i] == tracks[i].chunks.len() { continue }
+            let time = tracks[i].chunks[next[i]].time * 1_000_000 / tracks[i].scale
+            if best is .Some(b) && b.0 < time { continue }
+            best = .Some((time, i))
+        }
+        let .Some((_, i)) = best else { break }
+        let chunk = tracks[i].chunks[next[i]]
+        tracks[i].chunks[next[i]].out = len
+        media.push(chunk.from)
+        len += chunk.from.len
+        next[i] += 1
+    }
+    if len == 0 || len >= 1 << 31 { fail Unsupported {} }
+    let base = head(tracks, len, 0)?.len()
+    Movie { head: head(tracks, len, base)?, media }
+}
+
+pub layer Parts.Memory(parts: view Vec<Vec<u8>>): Parts {
+    fn len(part: u32) -> u64 { parts[part.to_u64()].len() }
+    fn read(part: u32, at: u64, mut into: [u8]) {
+        let _ = into.copy_from(parts[part.to_u64()].view_of()[at..at + into.len()])
+    }
+}

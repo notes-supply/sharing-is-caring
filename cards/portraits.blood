@@ -1,0 +1,114 @@
+namespace cards
+
+priv const SIZE: i32 = 84
+priv const FIRST: u8 = GREY + 1
+priv const COLORS: u64 = 112
+
+@derive(Copy)
+priv struct Bin { key: u64, count: u32, sum: [u32; 3] }
+
+priv fn photo(data: [u8]) -> Option<Vec<u8>> {
+    let caps = image.Caps { max_pixels: (SIZE * SIZE).to_u64() }
+    let decoded = (try {
+        if data.starts_with(b"\xff\xd8") {
+            image.jpeg_decode_with(data, caps, image.JpegOptions {})?
+        } else {
+            image.png_decode(data, caps, .Libpng)?
+        }
+    }).ok()?
+    if decoded.w.to_i32() != SIZE || decoded.h.to_i32() != SIZE { return .None }
+    let rgba = decoded.pixels
+    let under: [u32; 3] = [16, 18, 27]
+    for i in 0..rgba.len() / 4 {
+        let alpha = rgba[i * 4 + 3].to_u32()
+        for j in 0..3u64 {
+            let c = rgba[i * 4 + j].to_u32()
+            rgba[i * 4 + j] = ((c * alpha + under[j] * (255 - alpha)) / 255).to_u8()
+        }
+    }
+    .Some(rgba)
+}
+
+priv fn key(rgba: [u8], pixel: u64) -> u64 {
+    let at = pixel * 4
+    (rgba[at] >> 4).to_u64() << 8 | (rgba[at + 1] >> 4).to_u64() << 4 | (rgba[at + 2] >> 4).to_u64()
+}
+
+priv fn partition(mut bins: [Bin], mut colors: [u8], start: u8, mut inks: [u8]) {
+    if colors.len() == 3 || bins.len() == 1 {
+        let count: u32 = 0
+        let sum: [u32; 3] = [0; 3]
+        for bin in bins {
+            inks[bin.key] = start
+            count += bin.count
+            for j in 0..3u64 { sum[j] += bin.sum[j] }
+        }
+        for i in 0..colors.len() { colors[i] = (sum[i % 3] / count).to_u8() }
+        return
+    }
+    let shift: u64 = 0
+    let widest: u64 = 0
+    for axis in [8u64, 4, 0] {
+        let low: u64 = 15
+        let high: u64 = 0
+        for bin in bins {
+            low = std.num.min(low, bin.key >> axis & 15)
+            high = std.num.max(high, bin.key >> axis & 15)
+        }
+        if high - low >= widest {
+            shift = axis
+            widest = high - low
+        }
+    }
+    bins.sort_by { a, b => (a.key >> shift & 15).cmp(b.key >> shift & 15) }
+    let half = bins.len() / 2
+    let n = colors.len() / 6
+    partition(mut bins[..half], mut colors[..3 * n], start, mut inks)
+    partition(mut bins[half..], mut colors[3 * n..], start + n.to_u8(), mut inks)
+}
+
+pub fn Canvas.portraits(mut c: Canvas, avatars: Avatars, covered: bool, center: i32) -> bool {
+    let owner = if covered { photo(avatars.owner) } else { Option<Vec<u8>>.None }
+    let photos: Vec<Vec<u8>> = []
+    for i in 0..std.num.min(avatars.contributors.len(), 3) {
+        if photo(avatars.contributors[i]) is .Some(p) { photos.push(p) }
+    }
+    let has_owner = owner.is_some()
+    if move owner is .Some(p) { photos.push(p) }
+    if photos.is_empty() { return false }
+    let bins: Vec<Bin> = Vec.filled(4096, Bin { key: 0, count: 0, sum: [0; 3] })
+    for rgba in photos {
+        for i in 0..rgba.len() / 4 {
+            let k = key(rgba, i)
+            bins[k].key = k
+            bins[k].count += 1
+            for j in 0..3u64 { bins[k].sum[j] += rgba[i * 4 + j].to_u32() }
+        }
+    }
+    bins.retain { b => b.count > 0 }
+    let inks: Vec<u8> = Vec.filled(4096, 0)
+    let start = FIRST.to_u64() * 3
+    partition(mut bins, mut c.palette.slice_mut(start, start + COLORS * 3), FIRST, mut inks)
+    let radius = SIZE / 2
+    let people = photos.len() - (if has_owner { 1 } else { 0 })
+    if has_owner {
+        c.round(PAD - 2, 73 - radius - 2, SIZE + 4, SIZE + 4, 20, RULE)
+        for i in 0..(SIZE * SIZE) {
+            let dx = std.num.max((2 * (i % SIZE) + 1 - SIZE).abs() - SIZE + 36, 0)
+            let dy = std.num.max((2 * (i / SIZE) + 1 - SIZE).abs() - SIZE + 36, 0)
+            if dx * dx + dy * dy > 36 * 36 { continue }
+            c.rows[at(PAD + i % SIZE, 73 - radius + i / SIZE)] = inks[key(photos[people], i.to_u64())]
+        }
+    }
+    for n in 0..people {
+        let x = c.right - radius - n.to_i32() * 60
+        c.dot(x, center, radius + 4, BG)
+        for i in 0..(SIZE * SIZE) {
+            let dx = i % SIZE - radius
+            let dy = i / SIZE - radius
+            if (2 * dx + 1) * (2 * dx + 1) + (2 * dy + 1) * (2 * dy + 1) > SIZE * SIZE { continue }
+            c.rows[at(x + dx, center + dy)] = inks[key(photos[people - 1 - n], i.to_u64())]
+        }
+    }
+    has_owner
+}

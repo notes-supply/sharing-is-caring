@@ -1,0 +1,110 @@
+namespace sharing
+
+pub struct Visit {
+    pub method: str
+    pub url: str
+    pub agent: str
+}
+
+pub struct Answer {
+    pub status: u16
+    pub headers: str = ""
+    pub body: Vec<u8> = []
+}
+
+pub const FORM_LIMIT: u64 = 4 * links.LIMIT
+priv const FORGET: str = "Vary: User-Agent\nCache-Control: no-store"
+priv const REMEMBER: str = "Vary: User-Agent\nCache-Control: private, max-age=86400"
+priv const PLAIN: str = "Content-Type: text/plain; charset=utf-8"
+priv const TELEGRAM_VIDEO_LIMIT: u64 = 15 * 1024 * 1024
+
+pub fn Answer.plain(status: u16, text: str) -> Answer { Answer { status, body: std.bytes.of_str(text) } }
+
+priv fn go(target: str, headers: str = FORGET) -> Answer { Answer { status: 307, headers: "$headers\nLocation: $target" } }
+
+priv fn hand_over(file: str) -> Answer { Answer { status: 307, headers: "Location: $file" } }
+
+priv fn origin_end(url: str) -> u64 {
+    if url.starts_with("/") { return 0 }
+    let start = url.find("://") ?? return url.len()
+    url.find_from("/", start + 3) ?? url.len()
+}
+
+pub fn redirect(v: Visit) -> Option<Answer> {
+    if (v.method != "GET" && v.method != "HEAD") || Crawler.from_agent(v.agent).is_some() { return .None }
+    let link = links.Link.parse(v.url[origin_end(v.url)..]) ?? return .None
+    .Some(go(link.into_destination(v.agent), REMEMBER))
+}
+
+pub fn without_preview(v: Visit) -> Answer {
+    let link = links.Link.parse(v.url[origin_end(v.url)..]) ?? return Answer.plain(503, "Unavailable.")
+    go(link.into_destination(v.agent))
+}
+
+pub fn answer(v: Visit) -> Answer needs { web.Upstream, web.Cache, web.Incoming, x.Posts, std.sys.Clock } {
+    let split = origin_end(v.url)
+    let origin: view str = v.url[..split]
+    let path: view str = v.url[split..]
+    let posted = path == "/link" || path == "/preview"
+    if posted && v.method != "POST" { return Answer.plain(405, "Use POST.") }
+    if !posted && v.method != "GET" && v.method != "HEAD" { return Answer.plain(405, "Use GET or HEAD.") }
+    if path.starts_with("/card/") { return picture(path, origin) }
+    if path.starts_with("/media/instagram/") { return attachment(path[17..], origin) ?? Answer.plain(404, "Media unavailable.") }
+    let input = if !posted { path.to_owned() } else {
+        match (try web.Incoming.body(links.LIMIT)) {
+            .Ok(text) => text,
+            .Err(why) => return Answer.plain(if why is .TooLarge { 413 } else { 400 }, "Invalid request body."),
+        }
+    }
+    let link = links.Link.parse(input) ?? return Answer.plain(if posted { 400 } else { 404 }, "Unsupported post URL.")
+    if path == "/link" { return Answer { status: 200, headers: PLAIN, body: std.bytes.of_str(link.share_path) } }
+    let crawler = if posted { Option.Some(Crawler.Preview) } else { Crawler.from_agent(v.agent) }
+    let .Some(reader) = crawler else { return go(link.into_destination(v.agent), REMEMBER) }
+    let .Some(preview) = lookup(link.post, origin) else {
+        return if posted { Answer.plain(404, "Preview unavailable.") } else { go(link.into_destination(v.agent)) }
+    }
+    if reader is .Telegram && playable(link, preview) is .Some(video) { return go(video) }
+    let kind = if posted { "application/json" } else { "text/html; charset=utf-8" }
+    let translations = translate.versions(link, preview.story)
+    let shown = page.render(page.Reading { link, origin: "$origin", crawler: reader, translations }, preview)
+    Answer { status: 200, headers: "$FORGET\nContent-Type: $kind", body: std.bytes.of_str(shown) }
+}
+
+priv fn picture(path: str, origin: str) -> Answer needs { web.Upstream, web.Cache, x.Posts, std.sys.Clock } {
+    let .Some(request) = card.Request.parse(path) else { return Answer.plain(404, "Unknown card.") }
+    let key = request.key(origin)
+    let saved = if web.Cache.get("cards-v1", key) is .Some(kept) { kept } else {
+        let .Some(preview) = lookup(request.link.post, origin) else { return Answer.plain(404, "Post unavailable.") }
+        let ttl_s = preview.keep_s
+        let .Some(body) = request.draw(preview, cards.Avatars {}) else { return Answer.plain(404, "Image unavailable.") }
+        web.Cache.put("cards-v1", key, body, ttl_s)
+        web.Saved { body, ttl_s }
+    }
+    let headers = "Content-Type: image/png\nX-Content-Type-Options: nosniff\nCache-Control: public, max-age=${saved.ttl_s}"
+    Answer { status: 200, headers, body: saved.body }
+}
+
+priv fn playable(link: links.Link, preview: Preview) -> Option<str> needs { web.Upstream } {
+    if !link.languages.is_empty() || !(link.post is .Instagram(_)) { return .None }
+    let video = preview.story.attachment(link.media_index ?? 0)?.video.clone()?
+    let probe = web.Get { url: video.clone(), header: .Some(("Range", "bytes=0-0")), ms: 2_000, read: .First(1) }
+    let reply = (try web.send(probe)).ok()?
+    let range = reply.header("Content-Range")?
+    let total: view str = range[(try range.rfind("/")).ok()? + 1..]
+    let size = (try std.num.parse_u64(total)).ok()?
+    if reply.status == 206 && size <= TELEGRAM_VIDEO_LIMIT { .Some(video) } else { .None }
+}
+
+priv fn attachment(path: str, origin: str) -> Option<Answer> needs { web.Upstream, web.Cache, x.Posts, std.sys.Clock } {
+    let slash = (try path.find("/")).ok()?
+    let dot = (try path.find_from(".", slash)).ok()?
+    let link = (try links.Link.parse("/p/${path[..slash]}")).ok()?
+    if link.post != links.Post.Instagram("${path[..slash]}") { return .None }
+    let i = (try std.num.parse_u64(path[slash + 1..dot])).ok()?
+    let item = lookup(link.post, origin)?.story.media.get_cloned(i)?
+    match path[dot..] {
+        ".jpg" => .Some(hand_over(item.image)),
+        ".mp4" => .Some(hand_over(item.video?)),
+        _ => .None,
+    }
+}

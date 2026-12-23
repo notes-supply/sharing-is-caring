@@ -1,0 +1,194 @@
+namespace cards
+
+@derive(Copy)
+priv struct Point { x: f32, y: f32, on: bool = true }
+
+priv struct Contours { points: Vec<Point>, ends: Vec<u64> }
+
+pub struct Mask {
+    pub left: i32 = 0
+    pub top: i32 = 0
+    pub width: u64 = 0
+    pub alpha: Vec<u8> = []
+}
+
+priv fn varint(data: [u8], mut at: u64) -> u32 {
+    let value: u32 = 0
+    let shift: u32 = 0
+    loop {
+        let byte = data[at].to_u32()
+        at += 1
+        value |= (byte & 127) << shift
+        if byte < 128 { return value }
+        shift += 7
+    }
+}
+
+priv fn zigzag(n: u32) -> i32 { (n >> 1).to_i32() ^ -(n & 1).to_i32() }
+
+priv fn decode(data: [u8], start: u64) -> Contours {
+    let at = start
+    let shape = Contours { points: [], ends: [] }
+    let x: i32 = 0
+    let y: i32 = 0
+    for _ in 0..varint(data, mut at) {
+        for _ in 0..varint(data, mut at) {
+            let dx = varint(data, mut at)
+            x += zigzag(dx >> 1)
+            y += zigzag(varint(data, mut at))
+            shape.points.push(Point { x: x.to_f32(), y: y.to_f32(), on: dx & 1 == 1 })
+        }
+        shape.ends.push(shape.points.len())
+    }
+    shape
+}
+
+priv fn Face.contours(face: Face, glyph: u64) -> Contours {
+    match face {
+        .Sans => decode(SANS_OUTLINES, SANS_STARTS[glyph].to_u64()),
+        .Mono => decode(MONO_OUTLINES, MONO_STARTS[glyph].to_u64()),
+        .Icon => decode(ICON_OUTLINES, ICON_STARTS[glyph].to_u64()),
+    }
+}
+
+priv fn mix(a: Point, b: Point, t: f32) -> Point {
+    Point { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }
+}
+
+priv struct Raster {
+    width: i32
+    height: i32
+    cover: Vec<f32>
+    scale: f32
+    left: f32
+    top: f32
+}
+
+priv fn Raster.add(mut r: Raster, at: i32, value: f32) {
+    if at.to_u64() < r.cover.len() { r.cover[at.to_u64()] += value }
+}
+
+priv fn Raster.place(r: Raster, p: Point) -> Point {
+    Point { x: p.x * r.scale + (0.0 - r.left), y: p.y * -r.scale + (0.0 - r.top) }
+}
+
+// https://docs.rs/ab_glyph_rasterizer/0.1.10/src/ab_glyph_rasterizer/raster.rs.html
+priv fn Raster.line(mut r: Raster, from: Point, to: Point) {
+    if (from.y - to.y).abs() <= std.f32.EPSILON { return }
+    let down = from.y < to.y
+    let (a, b) = if down { (from, to) } else { (to, from) }
+    let slope = (b.x - a.x) / (b.y - a.y)
+    let x = if a.y < 0.0 { a.x - a.y * slope } else { a.x }
+    for row in std.num.max(a.y.to_i32(), 0)..std.num.min(r.height, b.y.ceil().to_i32()) {
+        let y = row.to_f32()
+        let dy = (y + 1.0).min(b.y) - y.max(a.y)
+        let next = x + slope * dy
+        let d = if down { dy } else { -dy }
+        let (x0, x1) = if x < next { (x, next) } else { (next, x) }
+        let first = x0.floor()
+        let last = x1.ceil()
+        let at = row * r.width + first.to_i32()
+        let cols = last.to_i32() - first.to_i32()
+        if at < 0 { continue }
+        if cols <= 1 {
+            let part = 0.5 * (x + next) - first
+            r.add(at, d - d * part)
+            r.add(at + 1, d * part)
+        } else {
+            let s = 1.0 / (x1 - x0)
+            let head = x0 - first
+            let tail = x1 - last + 1.0
+            let a0 = 0.5 * s * (1.0 - head) * (1.0 - head)
+            let am = 0.5 * s * tail * tail
+            r.add(at, d * a0)
+            if cols == 2 {
+                r.add(at + 1, d * (1.0 - a0 - am))
+            } else {
+                let a1 = s * (1.5 - head)
+                r.add(at + 1, d * (a1 - a0))
+                for i in 2..cols - 1 { r.add(at + i, d * s) }
+                let a2 = a1 + (cols - 3).to_f32() * s
+                r.add(at + cols - 1, d * (1.0 - a2 - am))
+            }
+            r.add(at + cols, d * am)
+        }
+        x = next
+    }
+}
+
+priv fn Raster.curve(mut r: Raster, from: Point, control: Point, to: Point) {
+    let a = r.place(from)
+    let b = r.place(control)
+    let c = r.place(to)
+    let dx = a.x - 2.0 * b.x + c.x
+    let dy = a.y - 2.0 * b.y + c.y
+    let bend = dx * dx + dy * dy
+    let last = a
+    if bend >= 0.333 {
+        let steps = (3.0 * bend).sqrt().sqrt().floor().to_i32()
+        let step = 1.0 / (steps + 1).to_f32()
+        let t = 0.0f32
+        for _ in 0..steps {
+            t += step
+            let next = mix(mix(a, b, t), mix(b, c, t), t)
+            r.line(last, next)
+            last = next
+        }
+    }
+    r.line(last, c)
+}
+
+priv fn Raster.draw(mut r: Raster, shape: Contours) {
+    let start: u64 = 0
+    for end in shape.ends {
+        let first = shape.points[start]
+        let last = first
+        let control: Option<Point> = .None
+        for i in start + 1..=end {
+            let p = if i == end { first } else { shape.points[i] }
+            if control is .Some(c) {
+                let to = if p.on { p } else { mix(c, p, 0.5) }
+                r.curve(last, c, to)
+                last = to
+            } else if p.on {
+                r.line(r.place(last), r.place(p))
+                last = p
+            }
+            control = if p.on { .None } else { .Some(p) }
+        }
+        start = end
+    }
+}
+
+pub fn Mask.new(style: Style, ch: u32) -> Mask {
+    let shape = style.face.contours(style.face.glyph(ch))
+    if shape.points.is_empty() { return Mask {} }
+    let low = shape.points[0]
+    let high = low
+    for p in shape.points {
+        low = Point { x: low.x.min(p.x), y: low.y.min(p.y) }
+        high = Point { x: high.x.max(p.x), y: high.y.max(p.y) }
+    }
+    let em = style.face.height()
+    let scale = em * style.scale() / em
+    let left = (low.x * scale).floor()
+    let top = (high.y * -scale).floor()
+    let width = ((high.x * scale).ceil() - left).to_i32()
+    let height = ((low.y * -scale).ceil() - top).to_i32()
+    let size = (width * height).to_u64()
+    let r = Raster { width, height, cover: Vec.filled(size + 4, 0.0), scale, left, top }
+    r.draw(shape)
+    let sum = 0.0f32
+    let alpha = Vec.with_capacity(size)
+    for i in 0..size {
+        sum += r.cover[i]
+        alpha.push((sum.abs() * 15.0 + 0.5).min(15.0).to_u8())
+    }
+    let icon = style.face == .Icon
+    Mask {
+        left: if icon { (style.px - width) / 2 } else { left.to_i32() },
+        top: if icon { -height / 2 } else { top.to_i32() },
+        width: width.to_u64(),
+        alpha,
+    }
+}

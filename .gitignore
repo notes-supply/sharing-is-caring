@@ -1,10 +1,9 @@
-/target/
-/.spelter/
-.env
 /build/
+/.blood/
 /.wrangler/
 /.dev.vars*
 /node_modules/
+/node_modules
 /assets/pkg/
-/widget/.wrangler/
 /assets/version.txt
+.env

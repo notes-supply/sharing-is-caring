@@ -1,0 +1,241 @@
+namespace cards
+
+@derive(Copy, Eq)
+priv enum Line { Code, Selected, Context, Add, Delete }
+
+priv struct Row { number: Option<u64>, kind: Line, cells: Vec<Cell> }
+
+priv fn indent(cells: Vec<Cell>) -> Option<u64> { cells.find_index { c => c.ch != ' ' } }
+
+pub fn Canvas.minimap(mut c: Canvas, room: i32, text: str, snippet: Snippet) {
+    if room < 270 { return }
+    let width = std.num.min(room - PAD, 392)
+    let left = c.right - width
+    let count = snippet.text.count("\n") + 1
+    let start = std.num.max(snippet.first.saturating_sub(17u64.saturating_sub(count) / 2), 1)
+    let from = snippet.first - start
+    let rows = snippet.nearby(text, from, 17)
+    let top = (HEADER - rows.len().to_i32() * 8) / 2
+    let span = std.num.min(count, rows.len().saturating_sub(from)).to_i32() * 8
+    c.round(left, top + from.to_i32() * 8, width, span, 4, ACCENT - 13)
+    c.round(left, top + from.to_i32() * 8, 4, span, 2, ACCENT)
+    for i in 0..rows.len() {
+        let focused = i >= from && i < from + count
+        let color = if focused { ACCENT - 5 } else { GREY - 10 }
+        let line = rows[i].text
+        let x = left + 18
+        let cells = highlight(line[..line.floor_char_boundary(92)], snippet.syntax)
+        for j in 0..cells.len() {
+            let rest = c.right - 10 - x
+            if rest <= 0 { break }
+            let cell = cells[j]
+            let joined = rest > 4 && j + 1 < cells.len() && cells[j + 1].ink == cell.ink && cells[j + 1].ch != ' '
+            if cell.ch != ' ' {
+                let ink = if focused && cell.ink != WHITE { cell.ink - 5 } else { color }
+                c.rect(x, top + 2 + i.to_i32() * 8, if joined { 4 } else { std.num.min(4, rest) - 1 }, 4, ink)
+            }
+            x += 4
+        }
+    }
+}
+
+priv fn source_rows(snippet: Snippet, text: str, selected: bool) -> Vec<Row> {
+    let lines = snippet.text.split_views("\n")
+    let around: u64 = if selected && lines.len() <= 6 { 2 } else { 0 }
+    let last = snippet.first + lines.len()
+    let rows: Vec<Row> = []
+    let context: Vec<Row> = []
+    for line in snippet.nearby(text, around, around * 2 + lines.len()) {
+        let usable = line.text.len() <= 180 && mono(28, WHITE).supports(line.text)
+        if !usable || line.number >= snippet.first && line.number < last { continue }
+        let row = Row { number: .Some(line.number), kind: .Context, cells: highlight(line.text, snippet.syntax) }
+        if line.number < last { rows.push(row) } else if line.number < last + around { context.push(row) }
+    }
+    let kind: Line = if selected { .Selected } else { .Code }
+    for i in 0..lines.len() {
+        rows.push(Row { number: .Some(snippet.first + i), kind, cells: highlight(lines[i], snippet.syntax) })
+    }
+    rows.append_move(context)
+    rows
+}
+
+priv fn patch_rows(snippet: Snippet, start: Option<Start>) -> Vec<Row> {
+    let rows: Vec<Row> = []
+    let next = start ?? Start { old: 0, new: 0 }
+    for line in snippet.text.lines_views() {
+        let kind: Line = if line.starts_with("+") { .Add } else if line.starts_with("-") { .Delete } else { .Code }
+        let marked = kind != .Code || line.starts_with(" ")
+        let n = if kind == .Delete { next.old } else { next.new }
+        let cells = highlight(if marked { line[1..] } else { line[..] }, snippet.syntax)
+        rows.push(Row { number: if start.is_some() { .Some(n) } else { .None }, kind, cells })
+        if kind != .Add { next.old += 1 }
+        if kind != .Delete { next.new += 1 }
+    }
+    let margin = std.u64.MAX
+    for row in rows { margin = std.num.min(margin, indent(row.cells) ?? margin) }
+    if margin == std.u64.MAX { return rows }
+    for row in mut rows { row.cells.drop_front(std.num.min(margin, row.cells.len())) }
+    rows
+}
+
+priv fn shorten(mut cells: Vec<Cell>, columns: u64, ink: u8) {
+    if cells.len() <= columns { return }
+    cells.truncate(columns - 1)
+    cells.push(Cell { ch: 0x2026, ink })
+}
+
+priv fn reflow(move lines: Vec<Row>, columns: u64) -> Vec<Row> {
+    let rows: Vec<Row> = []
+    for line in move lines {
+        let kind = line.kind
+        let number = line.number
+        let rest = std.mem.take(mut line.cells)
+        if kind == .Context { shorten(mut rest, columns, DIM) }
+        let hang = std.num.min(indent(rest) ?? 0, 8) + 2
+        for _ in 0..2 {
+            if rest.len() <= columns { break }
+            let cut = columns
+            while cut > columns / 4 && !(std.text.is_whitespace(std.text.Char(rest[cut - 1].ch)) || rest[cut - 1].ch == ',') { cut -= 1 }
+            if cut <= columns / 4 { cut = columns }
+            let tail = Vec.filled(hang, Cell { ch: ' ', ink: WHITE })
+            tail.append_copy(rest.slice(cut, rest.len()))
+            rest.truncate(cut)
+            rows.push(Row { number, kind, cells: std.mem.replace(mut rest, tail) })
+            number = .None
+        }
+        shorten(mut rest, columns, GREY)
+        rows.push(Row { number, kind, cells: rest })
+    }
+    rows
+}
+
+@derive(Copy)
+priv struct Mark { old: bool, line: u64 }
+
+priv fn linked_line(anchor: str) -> Option<Mark> {
+    if !anchor.starts_with("diff-") || anchor.len() < 71 || !anchor.is_char_boundary(69) { return .None }
+    let part = anchor[69..]
+    let end = part.find("-") ?? part.len()
+    if end < 2 { return .None }
+    .Some(Mark { old: part.starts_with("L"), line: (try std.num.parse_u64(part[1..end])).ok()? })
+}
+
+pub fn draw_editor(target: Target, kind: links.GitHub, post: Subject, details: Details, snippet: Snippet) -> Canvas {
+    let selected = target.lines.is_some()
+    let patch = details.code is .Some(.Patch { .. })
+    let name = post.title.clone()
+    let location = snippet.location.clone()
+    if kind is .Commit | .Compare {
+        let parts = (try snippet.location.split_once(" · ")).ok()
+        name = if parts is .Some(p) { p.before.clone() } else { snippet.location.clone() }
+        location = if parts is .Some(p) { p.after.clone() } else { "" }
+    }
+    let lines = match details.code {
+        .Some(.Source { text, .. }) => source_rows(snippet, text, selected),
+        .Some(.Patch { start, .. }) => patch_rows(snippet, start),
+        _ => [],
+    }
+    let highest: u64 = 0
+    let longest: u64 = 1
+    for row in lines {
+        highest = std.num.max(highest, row.number ?? 0)
+        if row.kind != .Context { longest = std.num.max(longest, row.cells.len()) }
+    }
+    let gutter = 48 + std.num.max(std.text.decimal_len(highest), 2).to_i32() * 17
+    let start = gutter + (if patch { 70 } else { 30 })
+    let min: i32 = if selected { 27 } else { 30 }
+    let width = target.layout.right(HEADER + FOOTER + 60 + lines.len().to_i32() * (min * 3 / 2 + 3)) - start
+    let px: i32 = 37
+    while px > min && mono(px, WHITE).cell() * longest.to_i32() > width { px -= 1 }
+    let style = mono(px, WHITE)
+    let step = px * 3 / 2 + 3
+    let rows = reflow(lines, (width / style.cell()).to_u64())
+    let clipped = rows.len() > (850 / step).to_u64()
+    rows.truncate((850 / step).to_u64())
+    let padding: i32 = if rows.len() < 4 { 68 } else { 30 }
+    let height = HEADER + padding * 2 + step * rows.len().to_i32() + FOOTER
+    let c = Canvas.new(target.layout, height, theme(kind, details, post.title))
+    c.file_header(details, name, snippet)
+    let mark = linked_line(target.anchor)
+    let last = snippet.first
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let top = HEADER + padding + i.to_i32() * step
+        let y = top + step / 2
+        let (ink, sign) = match row.kind {
+            .Code | .Context => (DIM, ""),
+            .Selected => (ACCENT, ""),
+            .Add => (GREEN, "+"),
+            .Delete => (RED, "−"),
+        }
+        if ink != DIM {
+            c.rect(0, top, WIDTH, step, ink - 13)
+            c.rect(0, top, 7, step, ink)
+        }
+        if row.number is .Some(n) {
+            if row.kind != .Context { last = n }
+            if mark is .Some(m) && m.line == n && row.kind != (if m.old { .Add } else { .Delete }) { c.dot(24, y, 6, WHITE) }
+            let label = mono(25, ink)
+            let _ = c.text(gutter - label.width("$n"), y, label, "$n")
+        }
+        if !sign.is_empty() && (i == 0 || row.number.is_some() || rows[i - 1].kind != row.kind) {
+            let _ = c.text(start - 45, y, mono(28, ink), sign)
+        }
+        for j in 0..row.cells.len() {
+            let cell = row.cells[j]
+            let color = if row.kind == .Context { DIM } else { cell.ink }
+            c.glyph(start + j.to_i32() * style.cell(), style.baseline(y), mono(px, color), cell.ch)
+        }
+    }
+    c.rect(0, height - FOOTER, WIDTH, 2, RULE)
+    let y = height - FOOTER / 2
+    let x = c.editor_facts(kind, details, snippet, y)
+    let language = language_of(name).1
+    let right = if clipped || snippet.partial {
+        if patch { "Diff excerpt" } else { "Lines ${snippet.first}–$last   ·   Excerpt" }
+    } else if patch && location.is_empty() {
+        language.clone()
+    } else {
+        location
+    }
+    let label = sans(29, if selected { ACCENT } else { GREY })
+    let text = label.fit(right, c.right - x - 48, false)
+    let end = c.right - label.width(text)
+    if patch && end - x > MARK + 48 {
+        let _ = c.language(end - MARK - 16, y, language)
+    }
+    let _ = c.text(end, y, label, text)
+    if details.code is .Some(.Source { total, .. }) && (total ?? 0) > 0 && end - x > 240 {
+        let n = total ?? 1
+        let size = std.num.clamp((snippet.text.count("\n") + 1) * 180 / n, 10, 180)
+        let from = std.num.min((snippet.first - 1) * 180 / n, 180 - size)
+        c.round(end - 214, y - 5, 180, 10, 5, RULE)
+        c.round(end - 214 + from.to_i32(), y - 5, size.to_i32(), 10, 5, ACCENT)
+    }
+    c
+}
+
+priv fn Canvas.editor_facts(mut c: Canvas, kind: links.GitHub, details: Details, snippet: Snippet, y: i32) -> i32 {
+    let x = PAD
+    let style = sans(29, LIGHT)
+    if details.code is .Some(.Patch { .. }) {
+        if details.changes is .Some(delta) { x = c.changes(x, y, delta) }
+        if kind == .Compare && !details.facts.is_empty() {
+            if x != PAD { x += 38 }
+            c.icon(x, y, 32, LIGHT, .Commit)
+            x = c.text(x + 45, y, style, details.facts[0])
+        }
+        return x
+    }
+    if !snippet.language.is_empty() {
+        if !c.language(x, y, snippet.language) { c.icon(x, y, 38, ACCENT, .Code) }
+        x = c.text(x + MARK + 16, y, style, snippet.language)
+    }
+    if details.code is .Some(.Source { text, total }) && total.is_some() {
+        let n = text.len()
+        let size = if n < 1024 { "$n B" } else { "${std.text.fmt_f32_fixed_ties_even(n.to_f32() / 1024.0, 1)} KiB" }
+        if x != PAD { x = c.text(x, y, sans(29, DIM), "   ·   ") }
+        x = c.text(x, y, sans(29, GREY), size)
+    }
+    x
+}

@@ -1,0 +1,151 @@
+namespace x
+
+@derive(Copy, Eq, Show)
+pub enum Engine { Chromium, Kitesurf }
+
+pub struct Done {
+    pub job: u32
+    pub status: u16
+    pub location: str = ""
+    pub body: Vec<u8> = []
+}
+
+pub service Jobs {
+    fn widget(engine: Engine, id: str) -> u32;
+    fn get(url: str) -> u32;
+    fn next(by_ms: u64) -> Option<Done>;
+}
+
+pub shareable service Posts {
+    fn find(id: str) -> Option<sharing.Preview>;
+}
+
+pub enum Found { Shown(sharing.Preview), Refused(u16) }
+
+pub const RESCUE_MS: u64 = 400
+pub const BACKUP_MS: u64 = 1300
+pub const DEADLINE_MS: u64 = 4650
+pub const PAGE_MS: u64 = 1500
+
+priv struct Rescue {
+    id: str
+    embed_job: u32 = 0
+    author_job: u32 = 0
+    page_job: u32 = 0
+    link_job: u32 = 0
+    quote_job: u32 = 0
+    open: u32 = 0
+    embed: Option<Embed> = .None
+    address: Option<Address> = .None
+    story: Option<sharing.Story> = .None
+    quoted: Option<Address> = .None
+    quote: Option<sharing.Quote> = .None
+}
+
+priv fn Rescue.get(mut r: Rescue, url: str) -> u32 needs { Jobs } {
+    r.open += 1
+    Jobs.get(url)
+}
+
+priv fn Rescue.start(mut r: Rescue) needs { Jobs } {
+    r.embed_job = r.get("https://publish.x.com/oembed?url=https://x.com/i/status/${r.id}&omit_script=1")
+}
+
+priv fn Rescue.open_page(mut r: Rescue, address: Address) needs { Jobs } {
+    r.page_job = r.get(address.url())
+    r.address = .Some(address.clone())
+}
+
+priv fn Rescue.step(mut r: Rescue, done: Done) needs { Jobs } {
+    r.open -= 1
+    if done.job == r.embed_job {
+        let .Some(embed) = Embed.parse(done.body, r.id) else {
+            r.author_job = r.get("https://x.com/i/status/${r.id}")
+            return
+        }
+        r.open_page(embed.address)
+        if embed.link != "" && !embed.picture { r.link_job = r.get(embed.link) }
+        r.embed = .Some(embed)
+    } else if done.job == r.author_job && Address.parse(done.location) is .Some(address) && address.id == r.id {
+        r.open_page(address)
+    } else if done.job == r.page_job && r.address is .Some(address) {
+        r.story = record(std.text.from_utf8_lossy(done.body), address)
+    } else if done.job == r.link_job && Address.parse(done.location) is .Some(address) && address.id != r.id && address.media == "" {
+        r.quote_job = r.get(address.url())
+        r.quoted = .Some(address)
+    } else if done.job == r.quote_job && r.quoted is .Some(address) {
+        if record(std.text.from_utf8_lossy(done.body), address) is .Some(story) {
+            r.quote = .Some(sharing.Quote { url: address.url(), story, repost: false })
+        }
+    }
+}
+
+priv fn Rescue.preview(move r: Rescue) -> Option<sharing.Preview> {
+    let .Some(embed) = r.embed else { return .Some(sharing.Preview { story: r.story?, keep_s: 0 }) }
+    let story = if move r.story is .Some(full) { full } else {
+        let media: Vec<sharing.Media> = []
+        if embed.picture { media.push(sharing.Media { image: "https://jf.x.com/images/media-preview/${r.id}" }) }
+        let text = if embed.picture { embed.text.replace(embed.link, "") } else { embed.text.clone() }
+        sharing.Story {
+            text: text.trim(),
+            truncated: text.contains("…"), attachments: if embed.picture { .None } else { .Some([]) }, media,
+            ..sharing.Story.by(.Some(embed.name.clone()), embed.address.user)
+        }
+    }
+    story.language = embed.language.clone()
+    if !embed.picture && embed.link != "" {
+        story.text = story.text.replace(embed.link, "").trim()
+        if r.quote.is_none() {
+            story.text.push("\n\n")
+            story.text.push(embed.link)
+        }
+    }
+    .Some(sharing.Preview { story, quote: r.quote, keep_s: 0 })
+}
+
+pub fn lookup(id: str) -> Found needs { Jobs } {
+    let rescue = Rescue { id: "$id" }
+    let widgets: Vec<u32> = [Jobs.widget(.Chromium, id)]
+    let failed: u64 = 0
+    let rescuing = false
+    loop {
+        let missed = failed > 0
+        if missed && !rescuing {
+            rescuing = true
+            rescue.start()
+        }
+        if missed && widgets.len() == 1 { widgets.push(Jobs.widget(.Kitesurf, id)) }
+        if failed == 2 && rescue.open == 0 { break }
+        let until = if !rescuing { RESCUE_MS } else if widgets.len() == 1 { BACKUP_MS } else { DEADLINE_MS }
+        let .Some(done) = Jobs.next(until) else {
+            if until == DEADLINE_MS { break }
+            if rescuing { widgets.push(Jobs.widget(.Kitesurf, id)) } else {
+                rescuing = true
+                rescue.start()
+            }
+            continue
+        }
+        if !widgets.contains(done.job) {
+            rescue.step(done)
+        } else if done.status >= 400 && done.status < 500 {
+            return .Refused(done.status)
+        } else if done.status == 200 && is_private(done.body) {
+            return .Refused(404)
+        } else if done.status == 200 && parse(done.body, id, "") is .Some(preview) {
+            return .Shown(if preview.story.truncated { completed(done.body, id, preview) } else { preview })
+        } else {
+            failed += 1
+        }
+    }
+    if move rescue.preview() is .Some(preview) { .Shown(preview) } else { .Refused(502) }
+}
+
+priv fn completed(tweet: [u8], id: str, move short: sharing.Preview) -> sharing.Preview needs { Jobs } {
+    let user = json.text(std.json.Cursor.new(tweet), ["user", "screen_name"]) ?? return short
+    let job = Jobs.get("https://x.com/$user/status/$id")
+    while Jobs.next(DEADLINE_MS + PAGE_MS) is .Some(done) {
+        if done.job != job { continue }
+        return parse(tweet, id, std.text.from_utf8_lossy(done.body)) ?? short
+    }
+    short
+}

@@ -1,0 +1,158 @@
+namespace markup
+
+pub struct Tag {
+    pub name: str
+    pub attrs: Vec<(str, str)> = []
+}
+
+pub fn Tag.attr(t: Tag, key: str) -> Option<str> {
+    for pair in t.attrs { if pair.0.eq_ignore_ascii_case(key) { return .Some(pair.1.clone()) } }
+    .None
+}
+
+pub fn property(tags: [Tag], key: str) -> Option<str> {
+    for tag in tags {
+        if (tag.attr("property") ?? tag.attr("name") ?? "") == key { return tag.attr("content") }
+    }
+    .None
+}
+
+pub fn meta(html: str, limit: u64) -> Vec<Tag> {
+    let end = html.floor_char_boundary(std.num.min(limit, html.len()))
+    let tags: Vec<Tag> = []
+    let at: u64 = 0
+    while next_tag(html[..end], mut at) is .Some(tag) {
+        if tag.name.eq_ignore_ascii_case("/head") { break }
+        if tag.name.eq_ignore_ascii_case("meta") { tags.push(tag) }
+    }
+    tags
+}
+
+priv fn opens(html: str, at: u64) -> bool {
+    if at + 1 >= html.len() { return false }
+    let c = html.byte(at + 1)
+    std.text.is_ascii_alpha(c) || c == '!' || c == '?' || (c == '/' && at + 2 < html.len() && std.text.is_ascii_alpha(html.byte(at + 2)))
+}
+
+priv fn past(html: str, at: u64, mark: str) -> Option<u64> {
+    .Some((try html.find_from(mark, at)).ok()? + mark.len())
+}
+
+priv fn stop(html: str, from: u64, marks: str) -> Option<u64> {
+    html.find_byte_from(from) { c => std.text.is_ascii_space(c) || std.bytes.find_byte(marks, 0, marks.len(), c) < marks.len() }
+}
+
+priv fn next_tag(html: str, mut at: u64) -> Option<Tag> {
+    let open = at
+    loop {
+        open = (try html.find_from("<", open)).ok()?
+        if opens(html, open) { break }
+        open += 1
+    }
+    at = open + 1
+    if html.matches_at(at, "!--") {
+        at = past(html, at + 3, "-->")?
+        return .Some(Tag { name: "!" })
+    }
+    if html.byte(at) == '!' || html.byte(at) == '?' {
+        at = past(html, at, ">")?
+        return .Some(Tag { name: "!" })
+    }
+    let end = stop(html, at, ">")?
+    let slash = std.text.rskip_bytes(html, end) { c => c == '/' }
+    let tag = Tag { name: "${html[at..slash]}" }
+    let closed = slash < end
+    let keep = tag.name.eq_ignore_ascii_case("meta")
+    at = end
+    loop {
+        at = html.skip_bytes(at) { c => std.text.is_ascii_space(c) }
+        if at >= html.len() { return .None }
+        if html.byte(at) == '>' {
+            at += 1
+            break
+        }
+        if html.matches_at(at, "/>") {
+            at += 2
+            closed = true
+            break
+        }
+        if html.byte(at) == '/' || html.byte(at) == '=' {
+            at += 1
+            continue
+        }
+        let key = at
+        let key_end = stop(html, at, "=/>")?
+        let value = html.skip_bytes(key_end) { c => std.text.is_ascii_space(c) }
+        at = key_end
+        let text = ""
+        if value < html.len() && html.byte(value) == '=' {
+            let start = html.skip_bytes(value + 1) { c => std.text.is_ascii_space(c) }
+            if start >= html.len() { return .None }
+            let quote = html.byte(start)
+            let quoted = quote == '"' || quote == '\''
+            let from = if quoted { start + 1 } else { start }
+            let to = if quoted { html.find_byte_from(from) { c => c == quote }? } else { stop(html, from, ">")? }
+            if keep { text = decode_entities(html[from..to]) }
+            at = if quoted { to + 1 } else { to }
+        }
+        if keep { tag.attrs.push(("${html[key..key_end]}", text)) }
+    }
+    if !closed && is_raw(tag.name) {
+        while (try html.find_from("</", at)).ok() is .Some(close) {
+            at = close + 2
+            let after = at + tag.name.len()
+            if after <= html.len() && html.is_char_boundary(after) && tag.name.eq_ignore_ascii_case(html[at..after]) {
+                let gap = html.skip_bytes(after) { c => std.text.is_ascii_space(c) }
+                if gap < html.len() && html.byte(gap) == '>' {
+                    at = close
+                    return .Some(tag)
+                }
+            }
+        }
+        at = html.len()
+    }
+    .Some(tag)
+}
+
+priv fn is_raw(name: str) -> bool {
+    match std.text.ascii_lower_str(name) {
+        "script" | "style" | "title" | "textarea" | "noscript" | "iframe" => true,
+        _ => false,
+    }
+}
+
+pub fn decode_entities(raw: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while (try raw.find_from("&", at)).ok() is .Some(amp) {
+        out.push(raw[at..amp])
+        at = amp
+        let end = raw.find_from(";", amp) ?? raw.len()
+        let scalar = if end < raw.len() { entity(raw[amp + 1..end]) } else { 0 }
+        if scalar == 0 {
+            out.push("&")
+            at += 1
+        } else {
+            out.push_scalar(scalar)
+            at = end + 1
+        }
+    }
+    out.push(raw[at..])
+    out
+}
+
+priv fn entity(name: str) -> u32 {
+    match name {
+        "amp" => '&',
+        "lt" => '<',
+        "gt" => '>',
+        "quot" => '"',
+        "apos" => '\'',
+        "nbsp" => 160,
+        _ => {
+            if !name.starts_with("#") { return 0 }
+            let hex = name.starts_with("#x") || name.starts_with("#X")
+            (if hex { std.num.parse_u64_radix(name[2..], 16) ?? 0 } else { std.num.parse_u64(name[1..]) ?? 0 }).to_u32()
+        }
+    }
+}
