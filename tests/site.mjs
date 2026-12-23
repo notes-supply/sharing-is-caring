@@ -20,6 +20,15 @@ const fakes = {
   LAUNCHES: limiter('LAUNCHES'), STATELESS: limiter('STATELESS'), VIDEOS: limiter('VIDEOS')
 }
 
+const kept = []
+const open = caches.open.bind(caches)
+Object.defineProperty(caches, 'open', { value: async name => {
+  const cache = await open(name)
+  const put = cache.put.bind(cache)
+  Object.defineProperty(cache, 'put', { value: (key, response) => { kept.push([name, key]); return put(key, response) } })
+  return cache
+} })
+
 export class PublicPost extends Base {
   constructor(ctx, env) { super(ctx, { ...env, ...fakes }) }
 }
@@ -29,7 +38,8 @@ export default {
     const { hostname, pathname, searchParams } = new URL(request.url)
     if (hostname !== 'control.invalid') return Site.fetch(request, { ...env, ...fakes }, ctx)
     if (pathname === '/memory') return Response.json(inspect())
-    const cache = await caches.open(searchParams.get('cache'))
+    if (pathname === '/kept') return Response.json(kept)
+    const cache = await open(searchParams.get('cache'))
     if (request.method === 'GET') return await cache.match(searchParams.get('key')) ?? new Response(null, { status: 404 })
     await cache.put(searchParams.get('key'), new Response(request.body, { headers: { 'Cache-Control': 'public, max-age=3600' } }))
     return new Response(null, { status: 204 })
@@ -95,8 +105,9 @@ export async function site(t, { browser, web = () => new Response(null, { status
   }
   return {
     calls,
-    read: (path, headers = { 'User-Agent': 'WhatsApp/2' }, options) => send('https://sharing.sh' + path, { headers, ...options }),
+    read: (path, headers = { 'User-Agent': 'WhatsApp/2' }, options) => send(new URL(path, 'https://sharing.sh'), { headers, ...options }),
     memory: async () => JSON.parse((await send('https://control.invalid/memory')).body),
+    kept: async () => JSON.parse((await send('https://control.invalid/kept')).body),
     cached: (cache, key) => send('https://control.invalid/?' + new URLSearchParams({ cache, key })),
     keep: (cache, key, body) => send('https://control.invalid/?' + new URLSearchParams({ cache, key }), { method: 'PUT', body })
   }

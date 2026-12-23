@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { site, sleep, stalled } from './site.mjs'
+
+const code = 'CmUv48DLvxd'
+const page = `<html><head>
+<meta property="og:title" content="A post">
+<meta property="og:description" content="Text">
+<meta property="og:image" content="https://scontent.cdninstagram.com/a.jpg"></head></html>`
+const embed = url => url.pathname.endsWith('/embed/captioned/')
+
+test('an error answer counts as soon as its status is known', async t => {
+  for (const first of [() => stalled(429), () => new Response(new Uint8Array(3 << 20), { status: 404 })]) {
+    const { read } = await site(t, { web: url => embed(url) ? first() : new Response(page) })
+    const { status, ms } = await read('/p/' + code)
+    assert.equal(status, 200)
+    assert.ok(ms < 1000, ms + ' ms')
+  }
+})
+
+test('a stalled page ends at its time limit', async t => {
+  const { read } = await site(t, { web: () => stalled() })
+  const { status, ms } = await read('/p/' + code)
+  assert.equal(status, 307)
+  assert.ok(ms > 3500 && ms < 4600, ms + ' ms')
+})
+
+test('an entry that cannot be read is fetched again', async t => {
+  const { read, calls, kept, cached, keep } = await site(t, { web: url => embed(url) ? new Response('') : new Response(page) })
+  await read('/p/' + code)
+  await sleep(100)
+  const asked = calls.length
+  await read('/p/' + code)
+  assert.equal(calls.length, asked)
+  const [[name, key]] = await kept()
+  assert.match(name, /^previews-\d+$/)
+  const { body: saved } = await cached(name, key)
+  for (const body of [Buffer.concat([saved, Buffer.alloc(1)]), saved.subarray(0, -1), '{}', '']) {
+    await keep(name, key, body)
+    calls.length = 0
+    assert.equal((await read('/p/' + code)).status, 200)
+    assert.equal(calls.length, asked)
+    await sleep(50)
+  }
+})
+
+test('a trap gives the crawler the link and is not remembered', async t => {
+  const { read } = await site(t, { patch: { 'sandbox.js': source => source.replace('js_cached: (', "js_cached: () => { throw new WebAssembly.RuntimeError('trap') }, unused: (") } })
+  const { status, headers } = await read('/p/' + code)
+  assert.equal(status, 307)
+  assert.equal(headers.get('cache-control'), 'no-store')
+})
+
+test('idle instances stay within their share of memory', async t => {
+  const { read, memory } = await site(t, { web: async url => {
+    await sleep(200)
+    return embed(url) ? new Response('') : new Response(page + ' '.repeat(1.9e6))
+  } })
+  await Promise.all(Array.from({ length: 24 }, (_, i) => read('/p/CmUv48D' + String.fromCharCode(65 + i) + 'vxd')))
+  const kept = await memory()
+  assert.ok(kept.length > 0)
+  assert.ok(kept.reduce((sum, { memory }) => sum + memory, 0) <= 16 << 20)
+})
