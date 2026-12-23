@@ -1,0 +1,61 @@
+namespace page.social
+
+priv const TITLE_BYTES: u64 = 70
+priv const DESCRIPTION_BYTES: u64 = 350
+
+pub fn render(r: page.Reading, preview: content.Preview) -> str {
+    let story = preview.story
+    let name = story.title.clone()
+    if story.handle is .Some(handle) { name.push(" ($handle)") }
+    let stats = counts_line(r.link.post, story.counts)
+    let description = page.Captions.new(story).open_graph(DESCRIPTION_BYTES.saturating_sub(stats.len() + 2))
+    if stats != "" && description != "" { description.push("\n\n") }
+    description.push(stats)
+    let document = page.Document {
+        site: r.link.post.site()
+        title: words.excerpt(name, TITLE_BYTES, 1)
+        description
+        accent: accent(r.link.post)
+        media: attachments(r.link, story)
+    }
+    document.answer(r)
+}
+
+pub fn attachments(link: links.Link, story: content.Story) -> Vec<content.Media> {
+    match link.media_index {
+        .Some(i) => if story.attachment(i) is .Some(item) { [item.to_owned()] } else { [] },
+        .None => story.media.slice(0, std.num.min(story.media.len(), 10)),
+    }
+}
+
+priv fn accent(post: links.Post) -> u32 {
+    match post {
+        .GitHub(_, _) => 0x4493f8,
+        .HuggingFace(_, _) => 0xffcf55,
+        .Shared(.Artifact, _) | .Shared(.PublishedArtifact, _) => 0xd97757,
+        .Shared(_, _) => 0x10a37f,
+        .X(_) => 0x1d9bf0,
+        .YouTube(_) => 0xff0033,
+        .Instagram(_) => 0xe1306c,
+        .Bluesky { .. } => 0x1185fe,
+        .Reddit(_) => 0xff4500,
+        .SoundCloud(_) => 0xff5500,
+        .Research(_, _) => 0x3f82de,
+    }
+}
+
+priv fn counts_line(post: links.Post, counts: content.Counts) -> str {
+    let comments = post is .Instagram(_) | .YouTube(_)
+    let shown: Vec<str> = []
+    for (value, one, many) in [
+        (counts.likes, "like", "likes"),
+        (counts.replies, if comments { "comment" } else { "reply" }, if comments { "comments" } else { "replies" }),
+        (counts.reposts, "repost", "reposts"),
+        (counts.quotes, "quote", "quotes"),
+        (counts.bookmarks, "bookmark", "bookmarks"),
+        (counts.views, "view", "views"),
+    ] {
+        if value is .Some(n) { shown.push("${words.exact(n)} ${if n == 1 { one } else { many }}") }
+    }
+    std.text.join(shown, " · ")
+}

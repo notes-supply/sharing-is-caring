@@ -1,0 +1,40 @@
+namespace worker
+
+priv extern service Reel {
+    fn load(paths: [u8]) -> u32 = "js_load";
+    fn part_len(part: u32) -> u32 = "js_part_len";
+    fn part_read(part: u32, at: u32, mut into: [u8]) = "js_part_read";
+    fn movie(head: [u8], media: [u32]) = "js_movie";
+}
+
+priv layer x.Cdn.Edge: x.Cdn needs { Reel } {
+    fn load(paths: Vec<str>) fails { x.Unavailable } {
+        if Reel.load(std.text.join(paths, "\n")) == 0 { fail x.Unavailable {} }
+    }
+}
+
+priv layer mp4.Parts.Edge: mp4.Parts needs { Reel } {
+    fn len(part: u32) -> u64 { Reel.part_len(part).to_u64() }
+    fn read(part: u32, at: u64, mut into: [u8]) { Reel.part_read(part, at.to_u32(), mut into) }
+}
+
+@export("edge_video")
+pub fn on_video(path: [u8]) -> u32 needs { Js, Reel } {
+    let .Some(clip) = x.Clip.parse(std.text.from_utf8_lossy(path)) else { return 404 }
+    provide { Clock.Edge, web.Upstream.Edge, x.Cdn.Edge, mp4.Parts.Edge } {
+        try {
+            let movie = clip.movie()?
+            let media: Vec<u32> = []
+            for s in movie.media {
+                media.push(s.part)
+                media.push(s.at.to_u32())
+                media.push(s.len.to_u32())
+            }
+            Reel.movie(movie.head, media)
+            200
+        } catch {
+            x.Unavailable {} => 502,
+            mp4.Unsupported {} => 502,
+        }
+    }
+}

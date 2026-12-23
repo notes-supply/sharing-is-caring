@@ -1,8 +1,8 @@
 namespace server
 
-struct Sent { conns: Vec<http.ConnId> = [], full: bool = false }
+priv struct Sent { conns: Vec<http.ConnId> = [], full: bool = false }
 
-layer FakePool(log: std.sync.Shared<std.sync.Mutex<Sent>>): http.WorkerLane {
+priv layer FakePool(log: std.sync.Shared<std.sync.Mutex<Sent>>): http.WorkerLane {
     fn is_active() -> bool { true }
     fn is_closed() -> bool { false }
     fn max_response_bytes() -> u64 { 1_024 }
@@ -23,24 +23,24 @@ layer FakePool(log: std.sync.Shared<std.sync.Mutex<Sent>>): http.WorkerLane {
     fn in_flight() -> u64 { log.with_mutex { mut l => l.conns.len() } }
 }
 
-fn asked(path: str, agent: str) -> http.Request fails { std.NotFound } {
+priv fn asked(path: str, agent: str) -> http.Request fails { std.NotFound } {
     let wire = std.bytes.of_str("GET $path HTTP/1.1\r\nHost: s.test\r\nUser-Agent: $agent\r\n\r\n")
     let scan: u64 = 0
     let .Whole(found) = http.next_request(wire, mut scan, 0) else { fail std.NotFound {} }
     http.Request.from_wire(found, std.bytes.Bytes.from_vec(move wire))
 }
 
-fn submit(slot: u32, path: str, agent: str = "Discordbot/2.0") needs { http.WorkerLane } fails { std.NotFound } {
+priv fn submit(slot: u32, path: str, agent: str = "Discordbot/2.0") needs { http.WorkerLane } fails { std.NotFound } {
     let _ = http.WorkerLane.try_submit(1, http.ConnId { slot, gen: 1 }, http.RequestMeta {}, asked(path, agent)?, .Empty)
 }
 
-fn statuses() -> Vec<u16> needs { http.WorkerLane } {
+priv fn statuses() -> Vec<u16> needs { http.WorkerLane } {
     let out: Vec<http.OffloadResult<http.Outcome>> = []
     let _ = http.WorkerLane.drain_into(1, mut out)
     [if item.value is .Reply(r) { r.status } else { 0 } for item in out]
 }
 
-fn share_lookup(log: std.sync.Shared<std.sync.Mutex<Sent>>) -> Vec<u64> fails { std.NotFound } {
+priv fn share_lookup(log: std.sync.Shared<std.sync.Mutex<Sent>>) -> Vec<u64> fails { std.NotFound } {
     provide { FakePool(log) } {
         provide { Clicks("https://s.test") } {
             submit(1, "/jNQXAC9IVRw", "Mozilla/5.0")?

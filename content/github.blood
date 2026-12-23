@@ -1,45 +1,37 @@
-namespace cards
+namespace content
 
-@derive(Copy, Eq, bind.Pack, std.Json)
-pub enum State { Open, Closed, Merged, Draft, Completed }
-
-pub fn State.label(state: State) -> str {
-    match state {
-        .Open => "Open",
-        .Closed => "Closed",
-        .Merged => "Merged",
-        .Draft => "Draft",
-        .Completed => "Completed",
-    }
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct GitHub {
+    pub repo: str
+    pub context: str
+    pub state: Option<State> = .None
+    pub facts: Vec<str> = []
+    pub code: Option<Code> = .None
+    pub repository: Option<Repository> = .None
+    pub changes: Option<Changes> = .None
+    pub branches: Option<Branches> = .None
 }
 
-@derive(Copy, bind.Pack, std.Json)
-pub struct Start { pub old: u64, pub new: u64 }
+@derive(bind.Pack, std.Json, Copy, Eq, Show)
+pub enum State { Open, Closed, Merged, Draft, Completed }
 
-@derive(Copy, bind.Pack, std.Json)
-pub struct Changes { pub added: u64, pub removed: u64 }
-
-@derive(bind.Pack, std.Json)
-pub struct Branches { pub base: str, pub head: str }
-
-@derive(bind.Pack, std.Json)
-pub struct Stat { pub label: str, pub value: str }
-
-@derive(bind.Pack, std.Json)
+@derive(bind.Pack, std.Json, Eq, Show)
 pub enum Code {
     Source { text: str, total: Option<u64> }
     Patch { path: str, text: str, start: Option<Start> }
     Directory { names: str }
 }
 
-@derive(bind.Pack, std.Json)
-pub struct Language {
-    pub name: str
-    pub tenths: u16
-    pub color: u32
-}
+@derive(bind.Pack, std.Json, Copy, Eq, Show)
+pub struct Start { pub old: u64, pub new: u64 }
 
-@derive(bind.Pack, std.Json)
+@derive(bind.Pack, std.Json, Copy, Eq, Show)
+pub struct Changes { pub added: u64, pub removed: u64 }
+
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Branches { pub base: str, pub head: str }
+
+@derive(bind.Pack, std.Json, Eq, Show)
 pub struct Repository {
     pub partial: bool = false
     pub stars: Option<u64> = .None
@@ -64,63 +56,25 @@ pub struct Repository {
     pub languages: Vec<Language> = []
 }
 
-@derive(bind.Pack, std.Json)
-pub struct Details {
-    pub repo: str
-    pub context: str
-    pub state: Option<State> = .None
-    pub facts: Vec<str> = []
-    pub code: Option<Code> = .None
-    pub repository: Option<Repository> = .None
-    pub changes: Option<Changes> = .None
-    pub branches: Option<Branches> = .None
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Language {
+    pub name: str
+    pub tenths: u16
+    pub color: u32
 }
 
-@derive(bind.Pack, std.Json)
-pub struct Hub {
-    pub kind: HubKind
-    pub owner: str
-    pub facts: Vec<str> = []
-    pub stats: Vec<Stat> = []
-    pub base_model: Option<str> = .None
-}
-
-@derive(Copy, Eq, bind.Pack, std.Json)
-pub enum HubKind {
-    Model
-    Dataset
-    Space
-    Profile
-    Organization
-    Paper
-    Collection
-    Discussion
-    PullRequest
-}
-
-pub struct Subject {
-    pub title: str
-    pub text: str = ""
-    pub handle: Option<str> = .None
-    pub published: Option<i64> = .None
-    pub pictured: bool = false
-}
-
-pub struct Target {
-    pub layout: Layout
-    pub kind: links.GitHub
-    pub anchor: str = ""
-    pub lines: Option<links.Lines> = .None
-    pub url_len: u64 = 0
-}
-
-pub struct Avatars {
-    pub owner: Vec<u8> = []
-    pub contributors: Vec<Vec<u8>> = []
-}
-
-@derive(Copy, Eq)
+@derive(Copy, Eq, Show)
 pub enum Metric { Stars, Forks, Contributors, Authors, Commits, Issues, Pulls, Watchers, Tags }
+
+pub fn State.label(state: State) -> str {
+    match state {
+        .Open => "Open",
+        .Closed => "Closed",
+        .Merged => "Merged",
+        .Draft => "Draft",
+        .Completed => "Completed",
+    }
+}
 
 pub fn Metric.label(metric: Metric, n: u64) -> str {
     let (one, many) = match metric {

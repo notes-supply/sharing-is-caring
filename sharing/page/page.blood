@@ -1,8 +1,5 @@
 namespace page
 
-priv const TITLE_BYTES: u64 = 70
-priv const DESCRIPTION_BYTES: u64 = 350
-
 pub struct Reading {
     pub link: links.Link
     pub origin: str
@@ -10,114 +7,13 @@ pub struct Reading {
     pub translations: Vec<Option<str>> = []
 }
 
-pub fn render(r: Reading, preview: sharing.Preview) -> str {
-    match r.link.post {
-        .GitHub(_, _) if preview.github.is_some() => github_page.render(r, preview),
-        .HuggingFace(_, _) if preview.hub.is_some() => hub_page.render(r, preview),
-        .Research(_, _) if preview.paper.is_some() => research_page.render(r, preview),
-        _ => html(r.link, preview),
+pub fn render(r: Reading, preview: content.Preview) -> str {
+    match preview.extra {
+        .GitHub(details) => page.github.render(r, preview, details),
+        .Hub(details) => page.hub.render(r, preview, details),
+        .Paper(details) => page.research.render(r, preview, details),
+        _ => page.social.render(r, preview),
     }
 }
 
-pub fn html(link: links.Link, preview: sharing.Preview) -> str {
-    let picked = attachments(link, preview)
-    let name = preview.story.title.clone()
-    if preview.story.handle is .Some(handle) { name.push(" ($handle)") }
-    let title = words.excerpt(name, TITLE_BYTES, 1)
-    let stats = counts_line(link.post, preview.story.counts)
-    let description = caption(preview.story.text, DESCRIPTION_BYTES.saturating_sub(stats.len() + 2))
-    if stats != "" && description != "" { description.push("\n\n") }
-    description.push(stats)
-
-    let video: Option<str> = if picked.len() > 0 { picked[0].video.clone() } else { .None }
-    let (kind, card) = if video.is_some() || link.post is .YouTube(_) { ("video.other", "player") }
-        else if picked.len() == 0 { ("article", "summary") }
-        else { ("article", "summary_large_image") }
-    let original = escape(link.original)
-    let shown = escape_text(title)
-    let out = """
-        <!doctype html><html lang="en"><head>
-        <meta charset="utf-8">
-        <meta name="robots" content="noindex">
-        <link rel="canonical" href="$original">
-        <title>$shown</title>
-
-        """
-    tag(mut out, "og:site_name", link.post.site())
-    tag(mut out, "og:url", link.original)
-    tag(mut out, "og:title", title)
-    tag(mut out, "og:description", description)
-    tag(mut out, "og:type", kind)
-    tag(mut out, "twitter:card", card)
-    tag(mut out, "theme-color", accent(link.post))
-    if video is .Some(url) {
-        tag(mut out, "og:video", url)
-        tag(mut out, "og:video:type", "video/mp4")
-    }
-    for i in 0..std.num.min(picked.len(), if video.is_some() { 1 } else { 4 }) {
-        tag(mut out, "og:image", picked[i].image)
-        if picked[i].size is .Some(size) {
-            tag(mut out, "og:image:width", "${size.width}")
-            tag(mut out, "og:image:height", "${size.height}")
-        }
-        if picked[i].alt != "" { tag(mut out, "og:image:alt", words.excerpt(picked[i].alt, 1024, 20)) }
-    }
-    out.push("</head><body><a href=\"$original\">$shown</a></body></html>")
-    out
-}
-
-pub fn attachments(link: links.Link, preview: sharing.Preview) -> [sharing.Media] {
-    let n = preview.story.media.len()
-    match link.media_index {
-        .Some(i) if i < n => preview.story.media.view_of()[i..i + 1],
-        .Some(_) => preview.story.media.view_of()[..0],
-        .None => preview.story.media.view_of()[..std.num.min(n, 10)],
-    }
-}
-
-priv fn accent(post: links.Post) -> str {
-    match post {
-        .X(_) => "#1d9bf0",
-        .YouTube(_) => "#ff0033",
-        .Instagram(_) => "#e1306c",
-        .Bluesky { .. } => "#1185fe",
-        _ => "#4493f8",
-    }
-}
-
-priv fn tag(mut out: str, key: str, value: str) {
-    let attribute = if key.starts_with("og:") { "property" } else { "name" }
-    out.push("<meta $attribute=\"$key\" content=\"${escape(value)}\">\n")
-}
-
-priv fn escape_text(raw: str) -> str {
-    raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-}
-
-priv fn escape(raw: str) -> str { escape_text(raw).replace("\"", "&quot;") }
-
-priv fn caption(raw: str, budget: u64) -> str {
-    let text = words.trimmed(raw)
-    if text.len() <= budget && text.lines().len() <= 18 { return "$text" }
-    let cut = words.excerpt(text, budget.saturating_sub(3), 18)
-    "${cut.strip_suffix("…") ?? cut}…"
-}
-
-priv fn counts_line(post: links.Post, counts: sharing.Counts) -> str {
-    let comments = post is .Instagram(_) | .YouTube(_)
-    let out = ""
-    for (value, one, many) in [
-        (counts.likes, "like", "likes"),
-        (counts.replies, if comments { "comment" } else { "reply" }, if comments { "comments" } else { "replies" }),
-        (counts.reposts, "repost", "reposts"),
-        (counts.quotes, "quote", "quotes"),
-        (counts.bookmarks, "bookmark", "bookmarks"),
-        (counts.views, "view", "views"),
-    ] {
-        if value is .Some(n) {
-            if out != "" { out.push(" · ") }
-            out.push("${words.exact(n)} ${if n == 1 { one } else { many }}")
-        }
-    }
-    out
-}
+pub fn Reading.layout(r: Reading) -> cards.Layout { if r.crawler.is_discord() { .Gallery } else { .Full } }

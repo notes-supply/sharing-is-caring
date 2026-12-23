@@ -1,0 +1,34 @@
+namespace words
+
+pub fn markdown(raw: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    for i in 0..raw.len() {
+        if is_mark(raw.byte(i)) {
+            out.push(raw[from..i])
+            out.push("\\")
+            from = i
+        }
+    }
+    out.push(raw[from..])
+    out
+}
+
+pub fn is_mark(b: u8) -> bool {
+    match b {
+        '\\' | '*' | '_' | '~' | '`' | '|' | '[' | ']' | '<' | '>' | '#' => true,
+        _ => false,
+    }
+}
+
+pub fn json_len(text: [u8]) -> u64 {
+    let size: u64 = 0
+    for b in text {
+        size += match b {
+            '"' | '\\' | '\n' | '\r' | '\t' | 8 | 12 => 2,
+            '<' => 6,
+            _ => if b < 32 { 6 } else { 1 },
+        }
+    }
+    size
+}

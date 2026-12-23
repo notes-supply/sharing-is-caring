@@ -1,0 +1,62 @@
+namespace x
+
+pub shareable service Posts {
+    fn find(id: str) -> content.Preview fails { web.Refused };
+}
+
+pub layer Posts.Unavailable: Posts {
+    fn find(_id: str) -> content.Preview fails { web.Refused } { fail .Offline }
+}
+
+pub fn fetch(id: str) -> content.Preview needs { web.Upstream, Posts } fails { web.Refused } {
+    Posts.find(id) catch {
+        web.Refused.Status(code) => fail .Status(code),
+        _ => from_pages(id)?,
+    }
+}
+
+pub fn from_tweet(id: str, tweet: [u8]) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    if is_private(tweet) { fail .Status(404) }
+    let short = parse(tweet, id, "") ?? fail .Invalid
+    if !short.story.truncated { return short }
+    let user = json.text(std.json.Cursor.new(tweet), ["user", "screen_name"]) ?? return short
+    let page = web.text(web.Get { url: "https://x.com/$user/status/$id", ms: 1_500 }) ?? return short
+    parse(tweet, id, page) ?? short
+}
+
+pub fn from_pages_within(ms: u64, id: str) -> content.Preview needs { web.Upstream, std.sys.Clock } fails { web.Refused } {
+    provide { web.Upstream.Within(ms) } { from_pages(id)? }
+}
+
+priv fn from_pages(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let about = web.text(web.Get { url: "https://publish.x.com/oembed?url=https://x.com/i/status/$id&omit_script=1" }) ?? ""
+    let .Some(embed) = Embed.parse(about, id) else { return from_redirect(id)? }
+    let quoted = if embed.link == "" || embed.picture { Option<Address>.None } else {
+        target(embed.link).filter { a => a.id != id && a.media == "" }
+    }
+    let gets: Vec<web.Get> = [web.Get { url: embed.address.url() }]
+    if quoted is .Some(address) { gets.push(web.Get { url: address.url() }) }
+    let pages = [if reply is .Ok(r) { std.text.from_utf8_lossy(r.body) } else { "" } for reply in web.Upstream.send_all(gets)]
+    let story = record(pages[0], embed.address) ?? embed.story()
+    let extra: content.Extra = .Nothing
+    if quoted is .Some(address) && record(pages[1], address) is .Some(shown) {
+        extra = .Quoted(content.Quote { url: address.url(), story: shown, repost: false })
+    }
+    story.language = embed.language.clone()
+    if embed.link != "" && !embed.picture {
+        story.text = story.text.replace(embed.link, "").trim()
+        if extra is .Nothing { story.text.push("\n\n${embed.link}") }
+    }
+    content.Preview { story, extra, keep_s: 60 }
+}
+
+priv fn from_redirect(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let address = target("https://x.com/i/status/$id") ?? fail .Missing
+    if address.id != id { fail .Missing }
+    let page = web.text(web.Get { url: address.url() })?
+    content.Preview { story: record(page, address) ?? fail .Missing, keep_s: 60 }
+}
+
+priv fn target(url: str) -> Option<Address> needs { web.Upstream } {
+    Address.parse(web.location(url, 3_000) ?? return .None)
+}

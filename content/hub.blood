@@ -1,0 +1,26 @@
+namespace content
+
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Hub {
+    pub kind: HubKind
+    pub owner: str
+    pub facts: Vec<str> = []
+    pub stats: Vec<Stat> = []
+    pub base_model: Option<str> = .None
+}
+
+@derive(bind.Pack, std.Json, Copy, Eq, Show)
+pub enum HubKind {
+    Model
+    Dataset
+    Space
+    Profile
+    Organization
+    Paper
+    Collection
+    Discussion
+    PullRequest
+}
+
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Stat { pub label: str, pub value: str }

@@ -1,0 +1,150 @@
+namespace page
+
+priv const SOURCE_BYTES: u64 = 2_000
+priv const SOURCE_LINES: u64 = 64
+
+pub struct Captions {
+    priv entries: Vec<(str, Caption)>
+    pub truncated: bool
+}
+
+priv struct Caption { raw: str, full: str = "", prose: str = "", links: Vec<str> = [] }
+
+pub fn translation_source(text: str) -> str {
+    let raw = words.trimmed(text)
+    if is_long(raw) { Caption.new(raw).excerpt_with_links(SOURCE_BYTES, SOURCE_LINES) } else { "$raw" }
+}
+
+priv fn is_long(text: str) -> bool { text.len() > SOURCE_BYTES || text.lines().len() > SOURCE_LINES }
+
+pub fn Captions.new(story: content.Story, versions: Vec<(links.Language, str)> = []) -> Captions {
+    let original = words.trimmed(story.text)
+    let truncated = story.truncated || !versions.is_empty() && is_long(original)
+    if versions.is_empty() || versions.len() == 1 && versions[0].1 == original {
+        return Captions { entries: [("", Caption.new(original))], truncated }
+    }
+    let entries: Vec<(str, Caption)> = []
+    for (language, text) in versions {
+        entries.push(("${if text == original { "Original" } else { "Translated" }} · ${language.name}", Caption.new(text)))
+    }
+    Captions { entries, truncated }
+}
+
+pub fn Captions.full(c: Captions) -> str {
+    if c.entries[0].0 == "" { return c.entries[0].1.full.clone() }
+    std.text.join(["-# ${entry.0}\n${entry.1.full}" for entry in c.entries], "\n\n")
+}
+
+pub fn Captions.body(c: Captions, compact: bool, budget: u64, url: str) -> Option<str> {
+    if compact { c.fit(budget, url) } else { .Some(c.full()) }
+}
+
+pub fn Captions.open_graph(c: Captions, budget: u64) -> str {
+    let count = c.entries.len()
+    let share = budget.saturating_sub(2 * (count - 1)) / count
+    let lines: u64 = if count > 1 { 7 } else { 18 }
+    let sections: Vec<str> = []
+    for (label, caption) in c.entries {
+        let section = if label == "" { "" } else { "$label\n" }
+        let room = share.saturating_sub(section.len())
+        let fits = !c.truncated && caption.raw.len() <= room && caption.raw.lines().len() <= lines
+        section.push(if fits { caption.raw.clone() } else { caption.excerpt_with_links(room, lines) })
+        sections.push(section)
+    }
+    std.text.join(sections, "\n\n")
+}
+
+pub fn Captions.fit(c: Captions, budget: u64, original: str) -> Option<str> {
+    let count = c.entries.len()
+    if budget < 4 * (count - 1) { return .None }
+    let share = (budget - 4 * (count - 1)) / count
+    let sections: Vec<str> = []
+    let linked = false
+    for (label, caption) in c.entries {
+        let section = if label == "" { "" } else { "-# $label\n" }
+        let used = words.json_len(section)
+        if used > share { return .None }
+        if !c.truncated && words.json_len(caption.full) <= share - used {
+            section.push(caption.full)
+        } else {
+            section.push(caption.fit(share - used, if linked { "" } else { original })?)
+            linked = true
+        }
+        sections.push(section)
+    }
+    .Some(std.text.join(sections, "\n\n"))
+}
+
+priv fn Caption.new(text: str) -> Caption {
+    let raw = "${words.trimmed(text)}"
+    let c = Caption { raw: raw.clone() }
+    let at: u64 = 0
+    let spans = words.urls(raw)
+    for span in spans {
+        let found = "${raw[span.from..span.to]}"
+        let bare = found.starts_with("www.") || !found.contains(":") && found.contains("/")
+        let whole = found.starts_with("https://") || found.starts_with("http://")
+        if !whole && !bare { continue }
+        let url = if whole { found } else { "https://$found" }
+        c.full.push(words.markdown(raw[at..span.from]))
+        c.prose.push(raw[at..span.from])
+        c.full.push("<$url>")
+        at = span.to
+        if c.links.len() < 100 && !c.links.contains(url) { c.links.push(url) }
+    }
+    c.full.push(words.markdown(raw[at..]))
+    c.prose.push(raw[at..])
+    c
+}
+
+priv fn Caption.excerpt_with_links(c: Caption, budget: u64, lines: u64) -> str {
+    let tail = ""
+    let left = lines
+    for url in c.links {
+        if left > 1 && tail.len() + 1 + url.len() + 80 <= budget {
+            tail.push("\n$url")
+            left -= 1
+        }
+    }
+    "${unfinished(words.excerpt(c.prose, budget.saturating_sub(tail.len() + 3), left))}…$tail"
+}
+
+priv fn Caption.fit(c: Caption, budget: u64, original: str) -> Option<str> {
+    let tail = if original == "" { "…" } else { "… [Read full post]($original)" }
+    if words.json_len(tail) > budget { return .None }
+    let room = budget - words.json_len(tail)
+    for url in c.links {
+        let line = "\n<$url>"
+        if words.json_len(line) > room { continue }
+        room -= words.json_len(line)
+        tail.push(line)
+    }
+    let bytes = room
+    loop {
+        let body = words.markdown(unfinished(words.excerpt(c.prose, bytes, std.u64.MAX)))
+        let size = words.json_len(body)
+        if size <= room { return .Some("$body$tail") }
+        bytes = bytes * room / size
+    }
+}
+
+priv fn unfinished(text: str) -> str { text.trim_matches("…") }
+
+pub fn clipped(raw: str, budget: u64) -> str {
+    if budget < 3 { return "" }
+    let full = words.markdown(raw)
+    if raw.len() <= budget && words.json_len(full) <= budget { return full }
+    let room = budget - 3
+    let used: u64 = 0
+    while used < raw.len() {
+        let next = raw.next_grapheme(used)
+        let cluster = words.json_len(words.markdown(raw[used..next]))
+        if cluster > room { break }
+        room -= cluster
+        used = next
+    }
+    let whole = used
+    let space = std.text.rskip_bytes(raw, used, { b => !std.text.is_ascii_space(b) })
+    if space > 0 && space - 1 > used * 9 / 10 && used < raw.len() && !std.text.is_whitespace(raw.decode_char(used).c) { whole = space - 1 }
+    "${words.markdown(raw[..whole].trim_end())}…"
+}

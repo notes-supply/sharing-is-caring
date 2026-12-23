@@ -14,21 +14,21 @@ priv fn is_protected(tweet: std.json.Cursor) -> bool {
     json.at(tweet, ["user", "protected"]) is .Some(flag) && (flag.as_bool() ?? false)
 }
 
-pub fn parse(raw: [u8], id: str, page: str) -> Option<sharing.Preview> {
+pub fn parse(raw: [u8], id: str, page: str) -> Option<content.Preview> {
     let tweet = std.json.Cursor.new(raw)
     if json.text(tweet, ["id_str"])? != id { return .None }
-    let quote: Option<sharing.Quote> = .None
+    let extra: content.Extra = .Nothing
     let outer: Option<Related> = .None
     if related(tweet, id) is .Some((post, link)) {
         let further: Option<Related> = .None
         if related(post, link.address.id) is .Some((_, inner)) { further = .Some(inner) }
         if show(post, further, "") is .Some(shown) {
-            quote = .Some(sharing.Quote { url: link.address.url(), story: shown, repost: link.repost })
+            extra = .Quoted(content.Quote { url: link.address.url(), story: shown, repost: link.repost })
             link.shown = true
         }
         outer = .Some(link)
     }
-    .Some(sharing.Preview { story: show(tweet, outer, page)?, quote })
+    .Some(content.Preview { story: show(tweet, outer, page)?, extra })
 }
 
 priv fn related(tweet: std.json.Cursor, id: str) -> Option<(std.json.Cursor, Related)> {
@@ -44,18 +44,18 @@ priv fn nested(tweet: std.json.Cursor, key: str, parent: str) -> Option<(std.jso
     .Some((post, Related { address, repost: key != "quoted_tweet" }))
 }
 
-priv fn show(tweet: std.json.Cursor, link: Option<Related>, page: str) -> Option<sharing.Story> {
+priv fn show(tweet: std.json.Cursor, link: Option<Related>, page: str) -> Option<content.Story> {
     let handle = json.text(tweet, ["user", "screen_name"])?
     if !is_author(handle) || is_protected(tweet) { return .None }
-    let media: Vec<sharing.Media> = []
+    let media: Vec<content.Media> = []
     let attachments: Vec<u64> = []
     let attached: Vec<str> = []
     let items = json.items(tweet, ["mediaDetails"], 4)
     for i in 0..items.len() {
         let item = items[i]
-        let image = sharing.cdn_url(json.text(item, ["media_url_https"]) ?? "", ["pbs.twimg.com"]) ?? continue
+        let image = web.cdn_url(json.text(item, ["media_url_https"]) ?? "", ["pbs.twimg.com"]) ?? continue
         let video = best_mp4(json.items(item, ["video_info", "variants"], 20))
-        media.push(sharing.Media { image, video, size: size_at(item, ["original_info"]), alt: json.text(item, ["ext_alt_text"]) ?? "" })
+        media.push(content.Media { image, video, size: size_at(item, ["original_info"]), alt: json.text(item, ["ext_alt_text"]) ?? "" })
         attachments.push(i)
         if json.text(item, ["url"]) is .Some(url) && url.starts_with(SHORT) { attached.push(url) }
     }
@@ -78,27 +78,27 @@ priv fn show(tweet: std.json.Cursor, link: Option<Related>, page: str) -> Option
     if !quoting && text == "" && media.is_empty() { return .None }
     let language = json.text(tweet, ["lang"]) ?? ""
     let avatar = json.text(tweet, ["user", "profile_image_url_https"]) ?? ""
-    .Some(sharing.Story {
-        avatar: sharing.cdn_url(avatar.replace("_normal.", "_200x200."), ["pbs.twimg.com"]),
-        published: seconds(json.text(tweet, ["created_at"]) ?? ""),
+    .Some(content.Story {
+        avatar: web.cdn_url(avatar.replace("_normal.", "_200x200."), ["pbs.twimg.com"]),
+        published: words.seconds(json.text(tweet, ["created_at"]) ?? ""),
         language: if language.len() == 2 { .Some(language) } else { .None },
         text,
         truncated,
         media,
         attachments: .Some(attachments),
-        counts: sharing.Counts {
+        counts: content.Counts {
             likes: json.count(tweet, ["favorite_count"]),
             replies: json.count(tweet, if json.at(tweet, ["reply_count"]).is_some() { ["reply_count"] } else { ["conversation_count"] }),
             reposts: json.count(tweet, ["retweet_count"]),
             quotes: json.count(tweet, ["quote_count"]),
         },
-        ..sharing.Story.by(json.text(tweet, ["user", "name"]), handle)
+        ..content.Story.by(json.text(tweet, ["user", "name"]), handle)
     })
 }
 
-priv fn size_at(c: std.json.Cursor, path: [str]) -> Option<sharing.Size> {
+priv fn size_at(c: std.json.Cursor, path: [str]) -> Option<content.Size> {
     let info = json.at(c, path)?
-    sharing.Size.checked(json.count(info, ["width"]), json.count(info, ["height"]))
+    content.Size.checked(json.count(info, ["width"]), json.count(info, ["height"]))
 }
 
 priv fn best_mp4(variants: Vec<std.json.Cursor>) -> Option<str> {
@@ -108,7 +108,7 @@ priv fn best_mp4(variants: Vec<std.json.Cursor>) -> Option<str> {
         if json.text(v, ["content_type"]) != .Some("video/mp4") { continue }
         let bitrate = json.count(v, ["bitrate"]) ?? 0
         let rank = if bitrate <= GOOD_BITRATE { bitrate.to_i64() } else { 0 - bitrate.to_i64() }
-        if rank >= top && sharing.cdn_url(json.text(v, ["url"]) ?? "", ["video.twimg.com"]) is .Some(url) {
+        if rank >= top && web.cdn_url(json.text(v, ["url"]) ?? "", ["video.twimg.com"]) is .Some(url) {
             best = url
             top = rank
         }
@@ -116,13 +116,13 @@ priv fn best_mp4(variants: Vec<std.json.Cursor>) -> Option<str> {
     if best == "" { .None } else { .Some(best) }
 }
 
-priv fn card_picture(tweet: std.json.Cursor) -> Option<sharing.Media> {
+priv fn card_picture(tweet: std.json.Cursor) -> Option<content.Media> {
     let values = json.at(tweet, ["card", "binding_values"])?
     for key in ["photo_image_full_size_large", "summary_photo_image_large", "photo_image_full_size", "thumbnail_image"] {
         let .Ok(card) = try values.field(key) else { continue }
-        let image = sharing.cdn_url(json.text(card, ["image_value", "url"]) ?? "", ["pbs.twimg.com"]) ?? continue
+        let image = web.cdn_url(json.text(card, ["image_value", "url"]) ?? "", ["pbs.twimg.com"]) ?? continue
         let alt = json.text(values, ["description", "string_value"]) ?? ""
-        return .Some(sharing.Media { image, size: size_at(card, ["image_value"]), alt })
+        return .Some(content.Media { image, size: size_at(card, ["image_value"]), alt })
     }
     .None
 }
@@ -130,7 +130,7 @@ priv fn card_picture(tweet: std.json.Cursor) -> Option<sharing.Media> {
 priv fn continued(raw: str, page: str, address: Address) -> Option<str> {
     let full = record(page, address)?.text
     let shown = markup.decode_entities(raw).trim()
-    while (try shown.rfind(SHORT)).ok() is .Some(from) && next_link(shown, from) is .Some((_, to)) && to == shown.len() {
+    while (try shown.rfind(SHORT)) is .Ok(from) && next_link(shown, from) is .Some((_, to)) && to == shown.len() {
         shown = shown[..from].trim()
     }
     let opening = std.text.trim_matches(shown, "…").trim()

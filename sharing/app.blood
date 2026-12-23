@@ -4,25 +4,27 @@ pub struct Visit {
     pub method: str
     pub url: str
     pub agent: str
+    pub body: Vec<u8> = []
 }
 
 pub struct Answer {
     pub status: u16
-    pub headers: str = ""
+    pub headers: Vec<(str, str)> = []
     pub body: Vec<u8> = []
 }
 
 pub const FORM_LIMIT: u64 = 4 * links.LIMIT
-priv const FORGET: str = "Vary: User-Agent\nCache-Control: no-store"
-priv const REMEMBER: str = "Vary: User-Agent\nCache-Control: private, max-age=86400"
-priv const PLAIN: str = "Content-Type: text/plain; charset=utf-8"
+priv const FORGET: str = "no-store"
+priv const REMEMBER: str = "private, max-age=86400"
 priv const TELEGRAM_VIDEO_LIMIT: u64 = 15 * 1024 * 1024
 
-pub fn Answer.plain(status: u16, text: str) -> Answer { Answer { status, body: std.bytes.of_str(text) } }
+priv fn plain(status: u16, text: str) -> Answer { Answer { status, body: std.bytes.of_str(text) } }
 
-priv fn go(target: str, headers: str = FORGET) -> Answer { Answer { status: 307, headers: "$headers\nLocation: $target" } }
+priv fn go(target: str, cache: str) -> Answer {
+    Answer { status: 307, headers: [("Vary", "User-Agent"), ("Cache-Control", "$cache"), ("Location", "$target")] }
+}
 
-priv fn hand_over(file: str) -> Answer { Answer { status: 307, headers: "Location: $file" } }
+priv fn hand_over(file: str) -> Answer { Answer { status: 307, headers: [("Location", "$file")] } }
 
 priv fn origin_end(url: str) -> u64 {
     if url.starts_with("/") { return 0 }
@@ -37,70 +39,87 @@ pub fn redirect(v: Visit) -> Option<Answer> {
 }
 
 pub fn without_preview(v: Visit) -> Answer {
-    let link = links.Link.parse(v.url[origin_end(v.url)..]) ?? return Answer.plain(503, "Unavailable.")
-    go(link.into_destination(v.agent))
+    let link = links.Link.parse(v.url[origin_end(v.url)..]) ?? return plain(503, "Unavailable.")
+    go(link.into_destination(v.agent), FORGET)
 }
 
-pub fn answer(v: Visit) -> Answer needs { web.Upstream, web.Cache, web.Incoming, x.Posts, std.sys.Clock } {
+pub fn answer(v: Visit) -> Answer needs { web.Upstream, web.Cache, x.Posts, std.sys.Clock } {
     let split = origin_end(v.url)
     let origin: view str = v.url[..split]
     let path: view str = v.url[split..]
-    let posted = path == "/link" || path == "/preview"
-    if posted && v.method != "POST" { return Answer.plain(405, "Use POST.") }
-    if !posted && v.method != "GET" && v.method != "HEAD" { return Answer.plain(405, "Use GET or HEAD.") }
+    let route = path[..path.find("?") ?? path.len()]
+    let posted = route is "/link" | "/preview" | "/receive"
+    if posted && v.method != "POST" { return plain(405, "Use POST.") }
+    if !posted && v.method != "GET" && v.method != "HEAD" { return plain(405, "Use GET or HEAD.") }
+    if route == "/receive" { return receive(v.body) }
     if path.starts_with("/card/") { return picture(path, origin) }
-    if path.starts_with("/media/instagram/") { return attachment(path[17..], origin) ?? Answer.plain(404, "Media unavailable.") }
-    let input = if !posted { path.to_owned() } else {
-        match (try web.Incoming.body(links.LIMIT)) {
-            .Ok(text) => text,
-            .Err(why) => return Answer.plain(if why is .TooLarge { 413 } else { 400 }, "Invalid request body."),
-        }
+    if path.starts_with("/media/instagram/") { return attachment(path[17..], origin) ?? plain(404, "Media unavailable.") }
+    if v.body.len() > links.LIMIT { return plain(413, "Invalid request body.") }
+    let input = if posted { std.text.from_utf8_slice(v.body) ?? return plain(400, "Invalid request body.") } else { path.to_owned() }
+    let link = find(input, origin) catch {
+        web.Refused.Missing => return plain(if posted { 400 } else { 404 }, "Unsupported post URL."),
+        _ => return Answer { headers: [("Cache-Control", "no-store")], ..plain(503, "Upstream unavailable.") },
     }
-    let link = links.Link.parse(input) ?? return Answer.plain(if posted { 400 } else { 404 }, "Unsupported post URL.")
-    if path == "/link" { return Answer { status: 200, headers: PLAIN, body: std.bytes.of_str(link.share_path) } }
+    if route == "/link" {
+        return Answer { status: 200, headers: [("Content-Type", "text/plain; charset=utf-8")], body: std.bytes.of_str(link.share_path) }
+    }
     let crawler = if posted { Option.Some(Crawler.Preview) } else { Crawler.from_agent(v.agent) }
     let .Some(reader) = crawler else { return go(link.into_destination(v.agent), REMEMBER) }
     let .Some(preview) = lookup(link.post, origin) else {
-        return if posted { Answer.plain(404, "Preview unavailable.") } else { go(link.into_destination(v.agent)) }
+        return if posted { plain(404, "Preview unavailable.") } else { go(link.into_destination(v.agent), FORGET) }
     }
-    if reader is .Telegram && playable(link, preview) is .Some(video) { return go(video) }
+    if reader is .Telegram && playable(link, preview.story) is .Some(video) { return go(video, FORGET) }
     let kind = if posted { "application/json" } else { "text/html; charset=utf-8" }
-    let translations = translate.versions(link, preview.story)
+    let translations = translate.fetch(link, preview, origin)
     let shown = page.render(page.Reading { link, origin: "$origin", crawler: reader, translations }, preview)
-    Answer { status: 200, headers: "$FORGET\nContent-Type: $kind", body: std.bytes.of_str(shown) }
+    let headers: Vec<(str, str)> = [("Vary", "User-Agent"), ("Cache-Control", "no-store"), ("Content-Type", kind)]
+    Answer { status: 200, headers, body: std.bytes.of_str(shown) }
+}
+
+priv fn find(input: str, origin: str) -> links.Link needs { web.Upstream, web.Cache } fails { web.Refused } {
+    links.Link.parse(input) ?? resolve(links.Short.parse(input) ?? fail .Missing, origin)?
+}
+
+priv fn receive(body: Vec<u8>) -> Answer {
+    let form = if body.len() > FORM_LIMIT { "" } else { std.text.from_utf8_slice(body) ?? "" }
+    Answer { status: 303, headers: [("Location", received(form)), ("Cache-Control", "no-store")] }
 }
 
 priv fn picture(path: str, origin: str) -> Answer needs { web.Upstream, web.Cache, x.Posts, std.sys.Clock } {
-    let .Some(request) = card.Request.parse(path) else { return Answer.plain(404, "Unknown card.") }
-    let key = request.key(origin)
-    let saved = if web.Cache.get("cards-v1", key) is .Some(kept) { kept } else {
-        let .Some(preview) = lookup(request.link.post, origin) else { return Answer.plain(404, "Post unavailable.") }
+    let .Some(request) = card_link.Request.parse(path) else { return plain(404, "Unknown card.") }
+    let key = card_link.key(request.layout, origin, request.link)
+    let saved = if web.Cache.get("cards-1", key) is .Some(kept) { kept } else {
+        let .Some(preview) = lookup(request.link.post, origin) else { return plain(404, "Post unavailable.") }
+        let avatars = provide { web.Upstream.Within(4_000) } { github.repository.avatars(preview) }
+        let .Some(body) = cards.draw(request.layout, request.link, preview, avatars) else { return plain(404, "Image unavailable.") }
         let ttl_s = preview.keep_s
-        let .Some(body) = request.draw(preview, cards.Avatars {}) else { return Answer.plain(404, "Image unavailable.") }
-        web.Cache.put("cards-v1", key, body, ttl_s)
+        web.Cache.put("cards-1", key, body, ttl_s)
         web.Saved { body, ttl_s }
     }
-    let headers = "Content-Type: image/png\nX-Content-Type-Options: nosniff\nCache-Control: public, max-age=${saved.ttl_s}"
+    let headers: Vec<(str, str)> = [
+        ("Content-Type", "image/png"),
+        ("X-Content-Type-Options", "nosniff"),
+        ("Cache-Control", "public, max-age=${saved.ttl_s}"),
+    ]
     Answer { status: 200, headers, body: saved.body }
 }
 
-priv fn playable(link: links.Link, preview: Preview) -> Option<str> needs { web.Upstream } {
+priv fn playable(link: links.Link, story: content.Story) -> Option<str> needs { web.Upstream } {
     if !link.languages.is_empty() || !(link.post is .Instagram(_)) { return .None }
-    let video = preview.story.attachment(link.media_index ?? 0)?.video.clone()?
-    let probe = web.Get { url: video.clone(), header: .Some(("Range", "bytes=0-0")), ms: 2_000, read: .First(1) }
-    let reply = (try web.send(probe)).ok()?
+    let video = story.attachment(link.media_index ?? 0)?.video.clone()?
+    let probe = web.Get { url: video.clone(), header: .Some(("Range", "bytes=0-0")), ms: 2_000, read: .Headers }
+    let reply = web.send(probe) ?? return .None
     let range = reply.header("Content-Range")?
-    let total: view str = range[(try range.rfind("/")).ok()? + 1..]
-    let size = (try std.num.parse_u64(total)).ok()?
+    let size = std.num.parse_u64(range[(range.rfind("/") ?? return .None) + 1..]) ?? return .None
     if reply.status == 206 && size <= TELEGRAM_VIDEO_LIMIT { .Some(video) } else { .None }
 }
 
 priv fn attachment(path: str, origin: str) -> Option<Answer> needs { web.Upstream, web.Cache, x.Posts, std.sys.Clock } {
-    let slash = (try path.find("/")).ok()?
-    let dot = (try path.find_from(".", slash)).ok()?
-    let link = (try links.Link.parse("/p/${path[..slash]}")).ok()?
+    let slash = path.find("/") ?? return .None
+    let dot = path.find_from(".", slash) ?? return .None
+    let link = links.Link.parse("/p/${path[..slash]}") ?? return .None
     if link.post != links.Post.Instagram("${path[..slash]}") { return .None }
-    let i = (try std.num.parse_u64(path[slash + 1..dot])).ok()?
+    let i = std.num.parse_u64(path[slash + 1..dot]) ?? return .None
     let item = lookup(link.post, origin)?.story.media.get_cloned(i)?
     match path[dot..] {
         ".jpg" => .Some(hand_over(item.image)),

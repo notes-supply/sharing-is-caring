@@ -117,7 +117,7 @@ priv fn balance(mut lines: Vec<str>, style: Style, width: i32) {
         let after = std.mem.take(mut lines[i])
         let left = style.width(before)
         let right = style.width(after)
-        while (try before.rfind(" ")).ok() is .Some(at) {
+        while (try before.rfind(" ")) is .Ok(at) {
             let word = before[at + 1..]
             let w = style.width(word) + space
             if right + w > width || left - w <= right { break }

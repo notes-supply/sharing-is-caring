@@ -59,7 +59,9 @@ priv fn attribute(line: str, name: str) -> Option<str> {
     .Some(line[start..end].clone())
 }
 
-priv fn number(line: str, name: str) -> Option<u64> { (try std.num.parse_u64(attribute(line, name)?)).ok() }
+priv fn number(line: str, name: str) -> Option<u64> {
+    .Some(std.num.parse_u64(attribute(line, name)?) ?? return .None)
+}
 
 priv struct Rendition { short: u64, bandwidth: u64, video: str, audio: Option<str> }
 

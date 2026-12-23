@@ -1,6 +1,6 @@
 namespace cards
 
-priv fn hub_theme(kind: HubKind) -> (str, u32) {
+pub fn hub_theme(kind: content.HubKind) -> (str, u32) {
     match kind {
         .Model => ("Model", 0xffcb58),
         .Dataset => ("Dataset", 0x5cded9),
@@ -14,7 +14,7 @@ priv fn hub_theme(kind: HubKind) -> (str, u32) {
     }
 }
 
-priv fn Canvas.hub_art(mut c: Canvas, kind: HubKind, badge: Badge, bottom: i32) {
+priv fn Canvas.hub_art(mut c: Canvas, kind: content.HubKind, badge: Badge, bottom: i32) {
     match kind {
         .Model => c.illustration(badge, bottom, HF_MODEL),
         .Dataset => c.illustration(badge, bottom, HF_DATASET),
@@ -27,9 +27,9 @@ priv fn Canvas.hub_art(mut c: Canvas, kind: HubKind, badge: Badge, bottom: i32) 
     }
 }
 
-pub fn hub_available(post: Subject, hub: Hub) -> bool {
+priv fn shows_hub(story: content.Story, hub: content.Hub) -> bool {
     let font = sans(36, LIGHT)
-    font.supports(post.title)
+    font.supports(story.title)
         && font.supports(hub.owner)
         && hub.facts.all({ s => font.supports(s) })
         && hub.stats.all({ s => font.supports(s.value) })
@@ -76,11 +76,10 @@ priv fn fact_rows(facts: Vec<str>, font: Style, room: i32) -> Vec<str> {
     rows
 }
 
-pub fn draw_hub(layout: Layout, post: Subject, hub: Hub) -> Option<Vec<u8>> {
-    if !hub_available(post, hub) { return .None }
+priv fn draw_hub(layout: Layout, story: content.Story, hub: content.Hub) -> Canvas {
     let (label, accent) = hub_theme(hub.kind)
     let room = layout.right(0) - PAD - 320
-    let (title, lines) = title_lines(post.title, room)
+    let (title, lines) = title_lines(story.title, room)
     let fact = sans(36, LIGHT)
     let rows = fact_rows(hub.facts, fact, room)
     let y: i32 = if lines.len() > 1 { 174 } else { 194 }
@@ -112,5 +111,5 @@ pub fn draw_hub(layout: Layout, post: Subject, hub: Hub) -> Option<Vec<u8>> {
             let _ = c.text(x, bottom + 130, sans(32, LIGHT), stat.label)
         }
     }
-    .Some(c.png())
+    c
 }

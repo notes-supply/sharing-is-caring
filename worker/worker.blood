@@ -3,100 +3,91 @@ namespace worker
 pub shareable extern service Js {
     fn answer(status: u32, headers: [u8], body: [u8]) = "js_answer";
     fn now() -> f64 = "js_now";
-    fn fetch(url: [u8], headers: [u8], ms: u32) -> u32 = "js_fetch";
-    fn cached(name: [u8], key: [u8]) -> u32 = "js_cached";
     fn keep(name: [u8], key: [u8], value: [u8], ttl_s: u32) = "js_keep";
-    fn post(id: [u8]) -> u32 = "js_post";
-    fn widget(engine: u32, id: [u8]) -> u32 = "js_widget";
-    fn wait(id: u32) -> i32 = "js_wait";
-    fn next(ms: u32) -> i32 = "js_next";
-    fn headers(id: u32, mut out: [u8]) -> u32 = "js_headers";
+    fn cached(name: [u8], key: [u8]) -> u32 = "js_cached";
+    fn fetch(url: [u8], headers: [u8], ms: u32) -> u32 = "js_fetch";
+    fn post(path: [u8], ms: u32) -> u32 = "js_post";
+    fn visitor() -> u32 = "js_visitor";
+    fn next() -> u32 = "js_next";
+    fn head(id: u32, mut out: [u8]) -> i32 = "js_head";
     fn read(id: u32, mut out: [u8]) -> i32 = "js_read";
+    fn close(id: u32) = "js_close";
 }
 
-const CHUNK: u64 = 64 * 1024
-const TIMED_OUT: i32 = -2
+priv fn nanoseconds() -> u64 needs { Js } { (Js.now() * 1_000_000.0).to_u64() }
+
+priv const POST_MS: u32 = 5_000
 
 pub layer Clock.Edge: std.sys.Clock needs { Js } {
-    fn now() -> u64 { (Js.now() * 1_000_000.0).to_u64() }
-    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns: (Js.now() * 1_000_000.0).to_i64() } }
+    fn now() -> u64 { nanoseconds() }
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns: nanoseconds().to_i64() } }
     fn zone_offset(_t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { 0 }
     fn sleep(_d: std.time.Duration) {}
 }
 
 pub layer web.Upstream.Edge: web.Upstream needs { Js } {
-    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> {
-        let sent = [start(get) for get in gets]
-        [(try finish(sent[i], gets[i].read)) for i in 0..sent.len()]
-    }
+    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> { receive([start(get) for get in gets]) }
 }
 
-layer web.Cache.Edge: web.Cache needs { Js } {
+priv layer web.Cache.Edge: web.Cache needs { Js } {
     fn get(name: str, key: str) -> Option<web.Saved> {
-        let reply = (try finish(Js.cached(name, key), .All(web.BODY_LIMIT))).ok()?
+        let reply = receive_one(Js.cached(name, key), .All(web.BODY_LIMIT)) ?? return .None
         .Some(web.Saved { ttl_s: reply.max_age(), body: reply.body })
     }
     fn put(name: str, key: str, value: [u8], ttl_s: u64) { Js.keep(name, key, value, ttl_s.to_u32()) }
 }
 
-layer web.Incoming.Edge: web.Incoming needs { Js } {
-    fn body(limit: u64) -> str fails { web.Refused } {
-        std.text.from_utf8(drain(0, .All(limit))?) ?? fail .Invalid
+priv layer x.Posts.Edge: x.Posts needs { Js } {
+    fn find(id: str) -> content.Preview fails { web.Refused } {
+        let reply = receive_one(Js.post("${content.LAYOUT}/$id", POST_MS), .All(web.BODY_LIMIT))?
+        let found = content.unpack(reply.body) ?? fail .Invalid
+        content.Preview { keep_s: std.num.min(reply.max_age(), 60), ..(found ?? fail .Invalid) }
     }
 }
 
-layer x.Posts.Edge: x.Posts needs { Js } {
-    fn find(id: str) -> Option<sharing.Preview> {
-        let reply = (try finish(Js.post(id), .All(web.BODY_LIMIT))).ok()?
-        if reply.status != 200 { return .None }
-        let preview = sharing.Preview.unpacked(reply.body)?
-        if preview.keep_s > 0 { preview.keep_s = std.num.min(reply.max_age(), 60) }
-        .Some(preview)
-    }
-}
-
-pub fn start(get: web.Get) -> u32 needs { Js } {
-    let headers = "User-Agent: ${get.agent()}"
-    if get.header is .Some(pair) { headers.push("\n${pair.0}: ${pair.1}") }
-    Js.fetch(get.url, headers, get.ms.to_u32())
-}
-
-pub fn finish(id: u32, read: web.Read) -> web.Reply needs { Js } fails { web.Refused } {
-    let status = Js.wait(id)
-    if status < 0 { fail refusal(status) }
-    let buffer: Vec<u8> = Vec.filled(CHUNK, 0)
-    let n = Js.headers(id, mut buffer).to_u64()
-    web.Reply { status: status.to_u16(), headers: std.text.from_utf8_lossy(buffer[..n]), body: drain(id, read)? }
-}
-
-fn drain(id: u32, read: web.Read) -> Vec<u8> needs { Js } fails { web.Refused } {
-    let buffer: Vec<u8> = Vec.filled(CHUNK, 0)
-    let reader = web.Reader.new(read)
-    loop {
-        let n = Js.read(id, mut buffer)
-        if n < 0 { fail refusal(n) }
-        if n == 0 || reader.push(buffer[..n.to_u64()])? { break reader.finish()? }
-    }
-}
-
-fn refusal(code: i32) -> web.Refused { if code == TIMED_OUT { .Timeout } else { .Offline } }
-
-fn visit(input: [u8]) -> sharing.Visit {
+priv fn visit(input: [u8]) -> sharing.Visit {
     let lines = std.text.from_utf8_lossy(input).split("\n")
     sharing.Visit { method: lines[0].clone(), url: lines[1].clone(), agent: lines[2].clone() }
 }
 
+priv fn reply(found: sharing.Answer) needs { Js } {
+    let headers = ""
+    for (name, value) in found.headers { headers.push("$name: $value\n") }
+    Js.answer(found.status.to_u32(), headers, found.body)
+}
+
+@export("edge_layout")
+pub fn layout() -> u32 { content.LAYOUT.to_u32() }
+
 @export("edge_redirect")
 pub fn on_click(input: [u8]) -> bool needs { Js } {
     let .Some(found) = sharing.redirect(visit(input)) else { return false }
-    Js.answer(found.status.to_u32(), found.headers, found.body)
+    reply(found)
     true
 }
 
 @export("edge_answer")
 pub fn on_visit(input: [u8]) needs { Js } {
-    let found = provide { web.Upstream.Edge, web.Cache.Edge, web.Incoming.Edge, x.Posts.Edge, Clock.Edge } {
-        sharing.answer(visit(input))
+    let seen = visit(input)
+    provide { Clock.Edge, web.Upstream.Edge, web.Cache.Edge, x.Posts.Edge } {
+        if seen.method == "POST" {
+            let sent = try receive_one(Js.visitor(), .First(sharing.FORM_LIMIT + 1))
+            if move sent is .Ok(form) { seen.body = form.body }
+        }
+        reply(sharing.answer(seen))
     }
-    Js.answer(found.status.to_u32(), found.headers, found.body)
+}
+
+@export("edge_post")
+pub fn on_post(input: [u8]) needs { Js } {
+    let asked = std.text.from_utf8_lossy(input).split_once("\n") ?? std.text.Pair { before: "", after: "" }
+    provide { Clock.Edge, web.Upstream.Edge } {
+        try {
+            let preview = if asked.after == "" { x.from_pages_within(4_000, asked.before)? } else { x.from_tweet(asked.before, asked.after)? }
+            Js.answer(200, "", content.pack(.Some(preview)).view_of())
+        } catch {
+            web.Refused.Status(code) => Js.answer(code.to_u32(), "", ""),
+            _ => Js.answer(502, "", ""),
+        }
+    }
 }

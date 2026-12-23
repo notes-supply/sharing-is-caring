@@ -1,3 +1,20 @@
 namespace translate
 
-pub fn versions(_link: links.Link, _story: sharing.Story) -> Vec<Option<str>> needs { web.Upstream, web.Cache } { [] }
+pub fn fetch(_link: links.Link, _preview: content.Preview, _origin: str) -> Vec<Option<str>> needs { web.Upstream, web.Cache } { [] }
+
+pub fn versions(link: links.Link, story: content.Story, translations: Vec<Option<str>>) -> Vec<(links.Language, str)> {
+    let shown: Vec<(links.Language, str)> = []
+    if !translations.any({ text => text.is_some() }) { return shown }
+    let next: u64 = 0
+    for language in link.languages {
+        if is_original(story, language) {
+            shown.push((language.clone(), "${words.trimmed(story.text)}"))
+            continue
+        }
+        if next < translations.len() && translations[next] is .Some(text) { shown.push((language.clone(), text.clone())) }
+        next += 1
+    }
+    shown
+}
+
+pub fn is_original(story: content.Story, language: links.Language) -> bool { story.language == .Some(language.code.clone()) }

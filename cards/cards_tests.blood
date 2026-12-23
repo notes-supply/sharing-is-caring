@@ -88,9 +88,9 @@ test "long titles keep their words and balance the last line" {
     assert lines[lines.len() - 1].contains(" ")
 }
 
-priv fn repository(languages: Vec<(str, u16)>) -> Repository {
-    let repo: Repository = Repository { stars: .Some(50), forks: .Some(2), contributors: .Some(4) }
-    for (name, tenths) in languages { repo.languages.push(Language { name: name.clone(), tenths, color: 0xdea584 }) }
+priv fn repository(languages: Vec<(str, u16)>) -> content.Repository {
+    let repo: content.Repository = content.Repository { stars: .Some(50), forks: .Some(2), contributors: .Some(4) }
+    for (name, tenths) in languages { repo.languages.push(content.Language { name: name.clone(), tenths, color: 0xdea584 }) }
     repo
 }
 
@@ -166,7 +166,7 @@ test "selected code keeps its whitespace and actual range" {
 test "a minified or missing line never shows another line" {
     let text = "first\n${"🪸<".repeat(10_000)}\nlast"
     let part = source(text, .None, .Some(links.Lines { first: 2, last: 2 }), 1500)
-    assert part.text.starts_with("🪸<") && json_len(part.text) <= 1500 && part.partial
+    assert part.text.starts_with("🪸<") && words.json_len(part.text) <= 1500 && part.partial
     let missing = source(text, .None, .Some(links.Lines { first: 4_294_967_295, last: 4_294_967_295 }), 1500)
     assert missing.text.is_empty() && missing.location.contains("4294967295")
 }

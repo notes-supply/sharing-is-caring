@@ -30,29 +30,17 @@ pub fn Snippet.nearby(snippet: Snippet, text: view str, before: u64, count: u64)
     let start = snippet.start
     for _ in 0..before {
         if start == 0 { break }
-        start = (try text[..start - 1].rfind("\n")).ok().map_or(0, { move i => i + 1 })
+        start = if (try text[..start - 1].rfind("\n")) is .Ok(i) { i + 1 } else { 0 }
     }
     let number = std.num.max(snippet.first.saturating_sub(before), 1)
     let lines = lines_from(text, start, count)
     [Numbered { number: number + i, text: lines[i] } for i in 0..lines.len()]
 }
 
-pub fn json_len(text: [u8]) -> u64 {
-    let size: u64 = 0
-    for b in text {
-        size += match b {
-            '"' | '\\' | '\n' | '\r' | '\t' | 8 | 12 => 2,
-            '<' => 6,
-            _ => if b < 32 { 6 } else { 1 },
-        }
-    }
-    size
-}
-
 priv fn clip(text: str, budget: u64) -> str {
     let end = text.floor_char_boundary(std.num.min(text.len(), budget))
     loop {
-        let size = json_len(text[..end])
+        let size = words.json_len(text[..end])
         if size <= budget { return text[..end].clone() }
         end = text.floor_char_boundary(end * budget / size)
     }
@@ -75,8 +63,7 @@ priv fn opening_line(text: str) -> u64 {
 priv fn line_start(text: str, line: u64) -> u64 {
     let at: u64 = 0
     for _ in 1..line {
-        let .Some(end) = (try text.find_from("\n", at)).ok() else { return text.len() }
-        at = end + 1
+        at = (text.find_from("\n", at) ?? return text.len()) + 1
     }
     at
 }
@@ -97,7 +84,7 @@ priv fn source(text: str, total: Option<u64>, selection: Option<links.Lines>, bu
     let room = budget
     let lines: Vec<view str> = []
     for line in selected {
-        let size = json_len(line[..line.floor_char_boundary(std.num.min(room, line.len()))])
+        let size = words.json_len(line[..line.floor_char_boundary(std.num.min(room, line.len()))])
         if line.len() > room || size > room {
             if lines.is_empty() {
                 snippet.text = clip(line, room)
@@ -132,13 +119,13 @@ priv fn source(text: str, total: Option<u64>, selection: Option<links.Lines>, bu
     snippet
 }
 
-pub fn Snippet.of(code: Option<Code>, name: str, target: Target) -> Snippet {
-    let budget = std.num.clamp(2200u64.saturating_sub(target.url_len), 320, 1500)
-    match code {
+pub fn Snippet.of(link: links.Link, story: content.Story, details: content.GitHub) -> Snippet {
+    let budget = std.num.clamp(2200u64.saturating_sub(link.original.len()), 320, 1500)
+    match details.code {
         .None => Snippet {},
         .Some(.Source { text, total }) => {
-            let (syntax, language) = language_of(name)
-            Snippet { syntax, language, ..source(text, total, target.lines, budget) }
+            let (syntax, language) = language_of(story.title)
+            Snippet { syntax, language, ..source(text, total, link.lines, budget) }
         },
         .Some(.Patch { path, text, .. }) => Snippet {
             text: clip(text, std.num.min(budget, 1100)),
@@ -150,8 +137,7 @@ pub fn Snippet.of(code: Option<Code>, name: str, target: Target) -> Snippet {
 }
 
 pub fn after_last(s: str, separator: str) -> str {
-    let .Some(at) = (try s.rfind(separator)).ok() else { return s.clone() }
-    s[at + separator.len()..].clone()
+    s[(s.rfind(separator) ?? return s.clone()) + separator.len()..].clone()
 }
 
 pub fn language_of(name: str) -> (str, str) {

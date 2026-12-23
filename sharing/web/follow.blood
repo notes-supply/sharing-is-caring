@@ -1,0 +1,53 @@
+namespace web
+
+priv const GITHUB: str = "https://github.com/"
+priv const REPOSITORIES: str = "https://api.github.com/repositories/"
+priv const HUB: str = "https://huggingface.co"
+
+pub fn Get.moved(get: Get, status: u16, location: str) -> Option<Get> {
+    let url = match get.follow {
+        .GitHubPage if status == 301 => renamed(get.url, location)?,
+        .HubApi if status is 301 | 302 | 307 | 308 => moved_hub(get.url, location)?,
+        _ => return .None,
+    }
+    let header = if get.follow is .HubApi { Option<(str, str)>.None } else { get.header.clone() }
+    .Some(Get { url, header, follow: .Nothing, ..get.clone() })
+}
+
+pub fn Get.moved_api(get: Get, body: [u8]) -> Option<Get> {
+    let data = std.json.Cursor.new(body)
+    if json.text(data, ["message"])? != "Moved Permanently" { return .None }
+    let url = json.text(data, ["url"])?
+    let rest = url.strip_prefix(REPOSITORIES) ?? return .None
+    let _ = std.num.parse_u64(rest[..rest.find("/") ?? rest.len()]) ?? return .None
+    .Some(Get { url, follow: .Nothing, ..get.clone() })
+}
+
+priv fn renamed(from: str, to: str) -> Option<str> {
+    let old = path_of(from).strip_prefix(GITHUB) ?? return .None
+    let new = to.strip_prefix(GITHUB) ?? return .None
+    let before = old.splitn("/", 3)
+    let after = new.splitn("/", 3)
+    if before.len() < 2 || before.len() != after.len() || !is_name(after[0]) || !is_name(after[1]) { return .None }
+    if after.len() == 3 && before[2] != after[2] { return .None }
+    .Some("$to")
+}
+
+priv fn moved_hub(from: str, to: str) -> Option<str> {
+    let kind = path_of(from).strip_prefix("$HUB/api/") ?? return .None
+    let folder = kind[..kind.find("/") ?? return .None]
+    if !(folder is "models" | "datasets" | "spaces") { return .None }
+    let path = path_of(to.strip_prefix(HUB) ?? "$to")
+    let name = path.strip_prefix("/api/$folder/") ?? return .None
+    let parts = name.splitn("/", 2)
+    if parts.len() != 2 || !is_name(parts[0]) || !is_name(parts[1]) || parts[0].len() > 96 || parts[1].len() > 96 { return .None }
+    .Some("$HUB$path${from[path_of(from).len()..]}")
+}
+
+priv fn path_of(url: str) -> str { url[..url.find("?") ?? url.len()] }
+
+priv fn is_name(text: str) -> bool {
+    text != "" && text != "." && text != ".." && text.skip_bytes(0, is_name_byte) == text.len()
+}
+
+priv fn is_name_byte(b: u8) -> bool { std.text.is_ascii_alnum(b) || b == '-' || b == '_' || b == '.' }

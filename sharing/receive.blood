@@ -1,0 +1,29 @@
+namespace sharing
+
+pub fn received(form: str) -> str {
+    for key in ["url", "text", "title"] {
+        for word in field(form, key).split_whitespace() {
+            let parts = word.split_once("://") ?? continue
+            let is_web = parts.before.eq_ignore_ascii_case("https") || parts.before.eq_ignore_ascii_case("http")
+            if is_web && !parts.after.is_empty() && word.len() <= links.LIMIT {
+                let link = ""
+                std.enc.push_percent(mut link, word, .Component)
+                return "/#share=${link.replace("-", "%2D").replace(".", "%2E").replace("_", "%5F").replace("~", "%7E")}"
+            }
+        }
+    }
+    "/#share="
+}
+
+priv fn field(form: str, wanted: str) -> str {
+    for pair in form.split("&") {
+        let parts = pair.split_once("=") ?? continue
+        let key = ""
+        std.enc.push_percent_decode_form_lossy(mut key, parts.before)
+        if key != wanted { continue }
+        let value = ""
+        std.enc.push_percent_decode_form_lossy(mut value, parts.after)
+        return value
+    }
+    ""
+}

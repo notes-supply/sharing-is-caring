@@ -1,48 +1,44 @@
 namespace x
 
 priv fn after(text: str, mark: str) -> Option<view str> {
-    .Some(text[(try text.find(mark)).ok()? + mark.len()..])
+    .Some(text[(text.find(mark) ?? return .None) + mark.len()..])
 }
 
-pub fn record(page: str, address: Address) -> Option<sharing.Story> {
-    let start = (try page.find("focalTweetId:\"${address.id}\",")).ok()?
-    let end = (try page.find_from("},isSinglePost:", start)).ok()?
+pub fn record(page: str, address: Address) -> Option<content.Story> {
+    let start = page.find("focalTweetId:\"${address.id}\",") ?? return .None
+    let end = page.find_from("},isSinglePost:", start) ?? return .None
     let post = "${page[start..end]}".replace("\\x3C", "<")
     let canonical = after(post, ",canonicalUrl:\"${address.url()}\"")?
     let tail = after(canonical, ",screenName:\"${address.user}\",status:\"available\",")?
-    let media: Vec<sharing.Media> = []
+    let media: Vec<content.Media> = []
     if picture(post) is .Some(image) { media.push(image) }
-    .Some(sharing.Story {
-        avatar: sharing.cdn_url((string(post, "authorAvatarUrl") ?? "").replace("_normal.", "_200x200."), ["pbs.twimg.com"]),
-        published: seconds(string(canonical, "publishedTime") ?? ""),
+    .Some(content.Story {
+        avatar: web.cdn_url((string(post, "authorAvatarUrl") ?? "").replace("_normal.", "_200x200."), ["pbs.twimg.com"]),
+        published: words.seconds(string(canonical, "publishedTime") ?? ""),
         text: string(tail, "text")?.trim(),
         attachments: if media.is_empty() { .Some([]) } else { .None },
         media,
-        counts: sharing.Counts { replies: number_at(canonical, "replyCount") },
-        ..sharing.Story.by(string(post, "authorName"), address.user)
+        counts: content.Counts { replies: number_at(canonical, "replyCount") },
+        ..content.Story.by(string(post, "authorName"), address.user)
     })
 }
 
 priv fn string(text: str, key: str) -> Option<str> {
-    let from = if text.starts_with("$key:") { 0 } else { (try text.find(",$key:")).ok()? + 1 }
-    (try std.json.Cursor.new(text[from + key.len() + 1..]).as_str()).ok()
+    let from = if text.starts_with("$key:") { 0 } else { (text.find(",$key:") ?? return .None) + 1 }
+    .Some(std.json.Cursor.new(text[from + key.len() + 1..]).as_str() ?? return .None)
 }
 
 priv fn number_at(text: str, key: str) -> Option<u64> {
     let digits = after(text, ",$key:")?
     let at: u64 = 0
-    (try std.bytes.parse_u64(digits, 10, mut at)).ok()
+    .Some(std.bytes.parse_u64(digits, 10, mut at) ?? return .None)
 }
 
-priv fn picture(post: str) -> Option<sharing.Media> {
+priv fn picture(post: str) -> Option<content.Media> {
     let info = after(post, ",image:")?
     let image = after(info, ",isContent:!0")?
-    let size = sharing.Size.checked(number_at(image, "width"), number_at(info, "height"))
-    .Some(sharing.Media { image: sharing.cdn_url(string(image, "url")?, ["pbs.twimg.com"])?, size })
-}
-
-priv fn seconds(date: str) -> Option<i64> {
-    (try std.time.parse_rfc3339(date)).ok().map({ move at => at.ns / 1_000_000_000 })
+    let size = content.Size.checked(number_at(image, "width"), number_at(info, "height"))
+    .Some(content.Media { image: web.cdn_url(string(image, "url")?, ["pbs.twimg.com"])?, size })
 }
 
 pub struct Embed { address: Address, name: str, language: Option<str>, text: str, link: str, picture: bool }
@@ -53,8 +49,8 @@ pub fn Embed.parse(raw: [u8], id: str) -> Option<Embed> {
     let address = Address.parse(json.text(data, ["url"])?)?
     if address.id != id || !is_author(address.user) { return .None }
     let open = after(html, "<p")?
-    let start = (try open.find(">")).ok()?
-    let body = "${open[start + 1..(try open.find("</p>")).ok()?]}".trim()
+    let start = open.find(">") ?? return .None
+    let body = "${open[start + 1..open.find_from("</p>", start) ?? return .None]}".trim()
     let lang = after(open[..start], "lang=\"") ?? ""
     let pieces = body.split("<")
     let text = "${pieces[0]}"
@@ -76,4 +72,17 @@ pub fn Embed.parse(raw: [u8], id: str) -> Option<Embed> {
     if text == "" { return .None }
     let language: Option<str> = if lang.len() > 2 && lang.byte(2) == '"' { .Some("${lang[..2]}") } else { .None }
     .Some(Embed { address, name: json.text(data, ["author_name"]) ?? "", language, text: markup.decode_entities(text), link, picture })
+}
+
+pub fn Embed.story(embed: Embed) -> content.Story {
+    let media: Vec<content.Media> = []
+    if embed.picture { media.push(content.Media { image: "https://jf.x.com/images/media-preview/${embed.address.id}" }) }
+    let text = if embed.picture { embed.text.replace(embed.link, "") } else { embed.text.clone() }
+    content.Story {
+        text: text.trim(),
+        truncated: text.contains("…"),
+        attachments: if embed.picture { .None } else { .Some([]) },
+        media,
+        ..content.Story.by(.Some(embed.name.clone()), embed.address.user)
+    }
 }

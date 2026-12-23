@@ -1,3 +1,6 @@
 namespace github
 
-pub fn fetch(_kind: links.GitHub, _path: str) -> sharing.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }
+pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    if kind is .Repository { return github.repository.fetch(path)? }
+    fail .Missing
+}

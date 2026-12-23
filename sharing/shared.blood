@@ -1,3 +1,0 @@
-namespace shared
-
-pub fn fetch(_share: links.Share, _id: str) -> sharing.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }

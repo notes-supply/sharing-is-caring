@@ -10,24 +10,24 @@ pub struct Cover {
     lines: Vec<str>
 }
 
-pub fn cover(post: Subject, details: Details) -> Option<Cover> {
-    let path = (try post.title.split_once("/")).ok()?
+pub fn cover(story: content.Story, details: content.GitHub) -> Option<Cover> {
+    let path = story.title.split_once("/") ?? return .None
     if details.context != "GitHub"
-        || !sans(40, LIGHT).supports(post.title)
+        || !sans(40, LIGHT).supports(story.title)
         || sans(36, LIGHT).width(path.before) > 700
-        || post.text.len() > 420
-        || !sans(40, LIGHT).supports(post.text)
-        || words.has_link(post.text)
+        || story.text.len() > 420
+        || !sans(40, LIGHT).supports(story.text)
+        || words.has_link(story.text)
     {
         return .None
     }
     for px in [84i32, 72, 60, 50] {
         let title = sans(px, WHITE)
         if title.width(path.after) > TEXT_WIDTH { continue }
-        let plain = std.text.join(post.text.split_whitespace(), " ")
+        let plain = std.text.join(story.text.split_whitespace(), " ")
         for (size, rows) in [(40i32, 4u64), (36, 5)] {
             let body = sans(size, LIGHT)
-            let lines = wrap(post.text, body, TEXT_WIDTH, rows)
+            let lines = wrap(story.text, body, TEXT_WIDTH, rows)
             if std.text.join(lines, " ") == plain {
                 return .Some(Cover { owner: path.before.clone(), name: path.after.clone(), title, body, lines })
             }
@@ -57,7 +57,7 @@ priv fn Canvas.aside(mut c: Canvas, x: i32, end: i32, icon: Option<Icon>, value:
     c.text(x + padding, 73, style, value)
 }
 
-priv fn Canvas.cover(mut c: Canvas, cover: Cover, repo: Repository, bottom: i32) {
+priv fn Canvas.cover(mut c: Canvas, cover: Cover, repo: content.Repository, bottom: i32) {
     c.glow(1080, bottom)
     let badge = c.badge("Repository", .Some(.Repo))
     c.illustration(badge, bottom, REPO)
@@ -74,7 +74,7 @@ priv fn Canvas.cover(mut c: Canvas, cover: Cover, repo: Repository, bottom: i32)
     c.rect(PAD, bottom, c.right - PAD, 2, RULE)
 }
 
-priv fn Canvas.metrics(mut c: Canvas, repo: Repository, photos: bool, top: i32) {
+priv fn Canvas.metrics(mut c: Canvas, repo: content.Repository, photos: bool, top: i32) {
     let width = c.right - PAD - (if photos { 210 } else { 0 })
     let metrics = repo.highlights()
     let column = width / metrics.len().to_i32()
@@ -96,7 +96,7 @@ priv fn Canvas.metrics(mut c: Canvas, repo: Repository, photos: bool, top: i32) 
     }
 }
 
-priv fn Canvas.legend(mut c: Canvas, languages: Vec<Language>, y: i32) {
+priv fn Canvas.legend(mut c: Canvas, languages: Vec<content.Language>, y: i32) {
     let name = sans(35, LIGHT)
     let number = sans(34, GREY)
     let x = PAD
@@ -115,7 +115,7 @@ priv fn Canvas.legend(mut c: Canvas, languages: Vec<Language>, y: i32) {
     }
 }
 
-priv fn Canvas.distribution(mut c: Canvas, languages: Vec<Language>, y: i32) {
+priv fn Canvas.distribution(mut c: Canvas, languages: Vec<content.Language>, y: i32) {
     let width = c.right - PAD
     let total: i32 = 0
     for lang in languages { total += lang.tenths.to_i32() }
@@ -139,7 +139,7 @@ priv fn Canvas.distribution(mut c: Canvas, languages: Vec<Language>, y: i32) {
     }
 }
 
-pub fn draw_repository(layout: Layout, cover: Option<Cover>, repo: Repository, avatars: Avatars) -> Canvas {
+priv fn draw_repository(layout: Layout, cover: Option<Cover>, repo: content.Repository, avatars: Avatars) -> Canvas {
     let top: i32 = 0
     if cover is .Some(h) { top = std.num.max(264 + (h.body.px + 12) * h.lines.len().to_i32(), 355) }
     let bottom = top + (if repo.languages.is_empty() { 138 } else { 248 })

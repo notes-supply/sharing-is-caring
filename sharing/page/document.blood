@@ -1,0 +1,91 @@
+namespace page
+
+pub struct Document {
+    pub site: str
+    pub title: str
+    pub description: str
+    pub accent: u32
+    pub player_title: Option<str> = .None
+    pub player: str = ""
+    pub media: Vec<content.Media> = []
+    pub avatar: Option<(str, str)> = .None
+    pub component: Option<str> = .None
+}
+
+pub fn Document.answer(d: Document, r: Reading) -> str {
+    if r.crawler is .Preview { return d.component.clone() ?? d.summary() }
+    let video: Option<str> = if d.media.len() > 0 { d.media[0].video.clone() } else { .None }
+    let (kind, card) = if video.is_some() || r.link.post is .YouTube(_) { ("video.other", "player") }
+        else if d.media.is_empty() { ("article", "summary") }
+        else { ("article", "summary_large_image") }
+    let original = escape(r.link.original)
+    let shown = escape_text(d.title)
+    let out = """
+        <!doctype html><html lang="en"><head>
+        <meta charset="utf-8">
+        <meta name="robots" content="noindex">
+        <link rel="canonical" href="$original">
+        <title>$shown</title>
+
+        """
+    tag(mut out, "og:site_name", d.site)
+    tag(mut out, "og:url", r.link.original)
+    tag(mut out, "og:title", d.player_title ?? d.title.clone())
+    tag(mut out, "og:description", d.description)
+    tag(mut out, "og:type", kind)
+    tag(mut out, "twitter:card", card)
+    tag(mut out, "theme-color", "#${std.text.fmt_hex_u64(d.accent.to_u64(), 6)}")
+    d.twitter(mut out, r)
+    if video is .Some(url) {
+        tag(mut out, "og:video", url)
+        tag(mut out, "og:video:type", "video/mp4")
+        if r.crawler is .Slack { tag(mut out, "og:video:secure_url", url) }
+    } else {
+        out.push(d.player)
+    }
+    for item in d.media.view_of()[..std.num.min(d.media.len(), if video.is_some() { 1 } else { 4 })] {
+        tag(mut out, "og:image", item.image)
+        if item.size is .Some(size) {
+            tag(mut out, "og:image:width", "${size.width}")
+            tag(mut out, "og:image:height", "${size.height}")
+        }
+        if item.alt != "" { tag(mut out, "og:image:alt", words.excerpt(item.alt, 1024, 20)) }
+    }
+    if d.component is .Some(json) {
+        out.push("<script id=\"discord:component-embed\" type=\"application/json\">$json</script>\n")
+    }
+    out.push("</head><body><a href=\"$original\">$shown</a></body></html>")
+    out
+}
+
+priv fn Document.summary(d: Document) -> str {
+    let parts: Vec<str> = [display("## ${words.markdown(d.player_title ?? d.title.clone())}\n-# ${d.site}")]
+    if d.media.len() > 0 { parts.push(gallery([picture(d.media[0].image)])) }
+    component(parts, d.accent)
+}
+
+priv fn Document.twitter(d: Document, mut out: str, r: Reading) {
+    if !(r.crawler is .Slack) && !(r.link.post is .Shared(_, _) | .GitHub(_, _) | .HuggingFace(_, _) | .Research(_, _)) { return }
+    tag(mut out, "twitter:title", d.title)
+    tag(mut out, "twitter:description", d.description)
+    if d.media.len() > 0 {
+        tag(mut out, "twitter:image", d.media[0].image)
+        tag(mut out, "twitter:image:alt", words.excerpt(d.media[0].alt, 1024, 20))
+    } else if d.avatar is .Some((url, author)) {
+        for kind in ["og", "twitter"] {
+            tag(mut out, "$kind:image", url)
+            tag(mut out, "$kind:image:alt", author)
+        }
+    } else if r.link.post is .Shared(_, _) {
+        tag(mut out, "twitter:image", "${r.origin}/icon.png")
+    }
+}
+
+pub fn tag(mut out: str, key: str, value: str) {
+    let attribute = if key.starts_with("og:") { "property" } else { "name" }
+    out.push("<meta $attribute=\"$key\" content=\"${escape(value)}\">\n")
+}
+
+pub fn escape(raw: str) -> str { escape_text(raw).replace("\"", "&quot;") }
+
+priv fn escape_text(raw: str) -> str { raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") }

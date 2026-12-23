@@ -1,0 +1,23 @@
+namespace content
+
+@derive(bind.Pack, std.Json, Eq, Show, Default)
+pub struct Music {
+    pub summary: str = ""
+    pub facts: str = ""
+    pub credits: str = ""
+    pub profile: Option<Artist> = .None
+    pub track_count: Option<u64> = .None
+    pub tracks: Vec<Track> = []
+}
+
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Artist { pub name: str, pub url: str, pub followers: u64 }
+
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Track {
+    pub number: u64
+    pub title: str
+    pub artist: Option<str> = .None
+    pub url: str
+    pub duration: Option<str> = .None
+}

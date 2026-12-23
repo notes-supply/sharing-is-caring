@@ -1,3 +1,3 @@
 namespace bluesky
 
-pub fn fetch(_actor: str, _key: str) -> sharing.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }
+pub fn fetch(_actor: str, _key: str) -> content.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }

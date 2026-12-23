@@ -2,15 +2,14 @@ namespace json
 
 pub fn at(c: std.json.Cursor, path: [str]) -> Option<std.json.Cursor> {
     if path.is_empty() { return .Some(c) }
-    let inner = c.field(path[0]) ?? return .None
-    at(inner, path[1..])
+    at(c.field(path[0]) ?? return .None, path[1..])
 }
 
-pub fn text(c: std.json.Cursor, path: [str]) -> Option<str> { (try at(c, path)?.as_str()).ok() }
+pub fn text(c: std.json.Cursor, path: [str]) -> Option<str> { .Some(at(c, path)?.as_str() ?? return .None) }
 
-pub fn count(c: std.json.Cursor, path: [str]) -> Option<u64> { (try at(c, path)?.as_u64()).ok() }
+pub fn count(c: std.json.Cursor, path: [str]) -> Option<u64> { .Some(at(c, path)?.as_u64() ?? return .None) }
 
-pub fn time(c: std.json.Cursor, path: [str]) -> Option<i64> { (try at(c, path)?.as_i64()).ok() }
+pub fn time(c: std.json.Cursor, path: [str]) -> Option<i64> { .Some(at(c, path)?.as_i64() ?? return .None) }
 
 pub fn items(c: std.json.Cursor, path: [str], limit: u64) -> Vec<std.json.Cursor> {
     let found: Vec<std.json.Cursor> = []

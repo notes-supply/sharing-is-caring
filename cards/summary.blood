@@ -2,7 +2,7 @@ namespace cards
 
 priv const ART_GAP: i32 = 36
 
-priv fn heading(kind: links.GitHub, state: Option<State>, anchor: str, title: str) -> (Icon, str) {
+priv fn heading(kind: links.GitHub, state: Option<content.State>, anchor: str, title: str) -> (Icon, str) {
     if anchor.starts_with("pullrequestreview-") {
         return (if title == "Approved" { .Approved } else { .Comment }, "Review")
     }
@@ -29,7 +29,7 @@ priv fn heading(kind: links.GitHub, state: Option<State>, anchor: str, title: st
     }
 }
 
-priv fn Canvas.illustrate(mut c: Canvas, kind: links.GitHub, state: Option<State>, icon: Icon, badge: Badge, bottom: i32) {
+priv fn Canvas.illustrate(mut c: Canvas, kind: links.GitHub, state: Option<content.State>, icon: Icon, badge: Badge, bottom: i32) {
     match kind {
         .Profile => c.illustration(badge, bottom, PROFILE),
         .Release => c.illustration(badge, bottom, RELEASE),
@@ -49,13 +49,13 @@ priv fn Canvas.illustrate(mut c: Canvas, kind: links.GitHub, state: Option<State
     }
 }
 
-priv fn Canvas.facts(mut c: Canvas, details: Details) {
+priv fn Canvas.facts(mut c: Canvas, details: content.GitHub) {
     let y = c.height - FOOTER / 2
     let x = PAD
     if details.changes is .Some(delta) { x = c.changes(x, y, delta) }
     let label = sans(29, LIGHT)
     for fact in details.facts {
-        let unit = (try fact.split_once(" ")).ok().map_or("", { move p => p.after })
+        let unit = if (try fact.split_once(" ")) is .Ok(p) { p.after.clone() } else { "" }
         let (icon, ink): (Icon, u8) = match unit {
             "file" | "files" | "asset" | "assets" => (.File, LIGHT),
             "commit" | "commits" => (.Commit, LIGHT),
@@ -76,12 +76,12 @@ priv fn Canvas.facts(mut c: Canvas, details: Details) {
     }
 }
 
-priv fn draw_directory(layout: Layout, post: Subject, details: Details, names: str) -> Canvas {
+priv fn draw_directory(layout: Layout, story: content.Story, details: content.GitHub, names: str) -> Canvas {
     let files = names.lines()
     let columns: u64 = if files.len() > 6 { 2 } else { 1 }
     let rows = std.num.max((files.len() + columns - 1) / columns, 1)
     let c = Canvas.new(layout, HEADER + FOOTER + 60 + rows.to_i32() * 68, 0x7dbaff)
-    c.file_header(details, post.title, Snippet {})
+    c.file_header(details, story.title, Snippet {})
     let width = (c.right - PAD) / columns.to_i32()
     let label = mono(32, WHITE)
     for i in 0..files.len() {
@@ -100,33 +100,32 @@ priv fn draw_directory(layout: Layout, post: Subject, details: Details, names: s
     c
 }
 
-pub fn draw_summary(target: Target, kind: links.GitHub, post: Subject, details: Details) -> Canvas {
-    let layout = target.layout
-    if details.code is .Some(.Directory { names }) { return draw_directory(layout, post, details, names) }
+priv fn draw_summary(layout: Layout, kind: links.GitHub, anchor: str, story: content.Story, details: content.GitHub) -> Canvas {
+    if details.code is .Some(.Directory { names }) { return draw_directory(layout, story, details, names) }
     let width = layout.right(0) - PAD
-    let (icon, label) = heading(kind, details.state, target.anchor, post.title)
-    let name = sans(if post.title.char_count() > 40 { 56 } else { 64 }, WHITE)
-    let title = wrap(post.title, name, width, 3)
+    let (icon, label) = heading(kind, details.state, anchor, story.title)
+    let name = sans(if story.title.char_count() > 40 { 56 } else { 64 }, WHITE)
+    let title = wrap(story.title, name, width, 3)
     let beside = width - ART_WIDTH - ART_GAP
-    if title.len() == 1 && name.width(post.title) > beside && post.title.contains(" ") {
-        let short = wrap(post.title, name, beside, 2)
-        if short.len() == 2 && std.text.join(short, " ") == post.title { title = short }
+    if title.len() == 1 && name.width(story.title) > beside && story.title.contains(" ") {
+        let short = wrap(story.title, name, beside, 2)
+        if short.len() == 2 && std.text.join(short, " ") == story.title { title = short }
     }
     let line = name.px + 11
     let y = 185 + name.px / 3
     let title_end = y + (title.len().to_i32() - 1) * line
     let text = sans(34, LIGHT)
-    let body = if kind == .Profile { wrap(post.text, text, width, 3) } else { [] }
+    let body = if kind == .Profile { wrap(story.text, text, width, 3) } else { [] }
     let footer: i32 = if details.changes.is_some() || !details.facts.is_empty() { FOOTER } else { 0 }
-    let content = title_end + name.px / 2
-    if post.handle.is_some() { content += 64 }
+    let depth = title_end + name.px / 2
+    if story.handle.is_some() { depth += 64 }
     if details.branches.is_some() {
-        content += 106
+        depth += 106
     } else if !body.is_empty() {
-        content += 24 + body.len().to_i32() * 50
+        depth += 24 + body.len().to_i32() * 50
     }
-    let height = std.num.max(content + 60, 396) + footer
-    let c = Canvas.new(layout, height, theme(kind, details, post.title))
+    let height = std.num.max(depth + 60, 396) + footer
+    let c = Canvas.new(layout, height, theme(kind, details, story.title))
     c.glow(820, std.num.min(height, 420))
     let badge = c.badge(label, .Some(icon))
     let caption = sans(31, GREY)
@@ -143,13 +142,13 @@ pub fn draw_summary(target: Target, kind: links.GitHub, post: Subject, details: 
         y += line
     }
     let lower = title_end + name.px / 2
-    if post.handle is .Some(handle) {
+    if story.handle is .Some(handle) {
         let style = sans(33, GREY)
         lower += 62
         c.icon(PAD, lower, 32, GREY, .Person)
         let end = c.text(PAD + 47, lower, style, style.fit(handle, width - 48, false))
-        if post.published is .Some(seconds) {
-            let day = "  ·  ${date(seconds)}"
+        if story.published is .Some(seconds) {
+            let day = "  ·  ${words.date(seconds)}"
             if end + style.width(day) <= c.right { end = c.text(end, lower, style, day) }
         }
         right = std.num.max(right, end)
@@ -175,10 +174,4 @@ pub fn draw_summary(target: Target, kind: links.GitHub, post: Subject, details: 
         c.facts(details)
     }
     c
-}
-
-pub fn date(seconds: i64) -> str {
-    let day = std.time.civil_from_days(seconds / 86_400)
-    let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    "${day.day.to_u64()} ${months[(day.month - 1).to_u64()]} ${day.year}"
 }

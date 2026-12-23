@@ -41,7 +41,7 @@ priv fn token(s: str, at: u64, syntax: str) -> (u64, u8) {
         return (s.len(), GREY)
     }
     if s.matches_at(at, "/*") {
-        return ((try s.find_from("*/", at)).ok().map_or(s.len(), { move i => i + 2 }), GREY)
+        return (if (try s.find_from("*/", at)) is .Ok(i) { i + 2 } else { s.len() }, GREY)
     }
     if c == '"' || c == '\'' || c == '`' {
         let escaped = false

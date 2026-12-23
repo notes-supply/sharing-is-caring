@@ -17,12 +17,18 @@ function click(request, agent, job, otherwise) {
   return otherwise(sandbox)
 }
 
+function withoutPreview(request, job) {
+  const response = click(request, '', job, unavailable)
+  response.headers.set('Cache-Control', 'no-store')
+  return response
+}
+
 export default {
   fetch(request, env, ctx) {
     const job = {
       request,
       waitUntil: task => ctx.waitUntil(task),
-      post: id => env.POSTS.getByName(id).fetch('https://post/' + id)
+      post: async (path, signal) => env.POSTS.getByName(path.split('/')[1]).fetch('https://post/' + path, { signal })
     }
     return click(request, request.headers.get('User-Agent') ?? '', job, sandbox => {
       const url = new URL(request.url)
@@ -30,7 +36,7 @@ export default {
         sandbox.end()
         return video(url, request, env, ctx)
       }
-      return run('edge_answer', sandbox).then(([response]) => response, () => click(request, '', job, unavailable))
+      return run('edge_answer', sandbox).then(([response]) => response, () => withoutPreview(request, job))
     })
   }
 }

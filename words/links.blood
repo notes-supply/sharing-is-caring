@@ -1,6 +1,36 @@
 namespace words
 
-priv fn quoted(c: u32) -> bool { c == '\'' || c == '"' }
+@derive(Copy, Eq, Show)
+pub struct Span { pub from: u64, pub to: u64, pub email: bool = false }
+
+pub fn links(text: str) -> Vec<Span> { all(text, true) }
+
+pub fn urls(text: str) -> Vec<Span> { all(text, false) }
+
+priv fn all(text: str, emails: bool) -> Vec<Span> {
+    let found: Vec<Span> = []
+    let from: u64 = 0
+    while next_link(text, from, emails) is .Some(span) {
+        found.push(span)
+        from = span.to
+    }
+    found
+}
+
+pub fn has_link(text: str) -> bool { next_link(text, 0, true).is_some() }
+
+priv fn next_link(text: str, from: u64, emails: bool) -> Option<Span> {
+    for at in from + 1..text.len() {
+        let found = match text.byte(at) {
+            ':' => url_at(text, from, at),
+            '.' => domain_at(text, from, at),
+            '@' if emails => email_at(text, from, at),
+            _ => Option<Span>.None,
+        }
+        if found.is_some() { return found }
+    }
+    .None
+}
 
 priv fn letter(c: u32) -> bool { c >= 128 || std.text.is_ascii_alpha(c.to_u8()) }
 
@@ -79,78 +109,104 @@ priv fn authority(s: str, start: u64, user: bool, host: bool, port: bool) -> Opt
     .Some(found)
 }
 
-priv fn url_at(s: str, colon: u64) -> bool {
-    if !s.matches_at(colon, "://") || colon + 3 >= s.len() { return false }
+priv fn url_at(s: str, from: u64, colon: u64) -> Option<Span> {
+    if !s.matches_at(colon, "://") || colon + 3 >= s.len() { return .None }
     let first = colon
     let special = colon
+    let quote: u32 = 0
     let at = colon
-    while at > 0 {
+    while at > from {
         let b = s.byte(at - 1)
-        if b == '@' { return false }
+        if b == '@' { return .None }
         if std.text.is_ascii_alpha(b) {
             first = at - 1
         } else if std.text.is_ascii_digit(b) {
             special = at - 1
+        } else if b == '\'' || b == '"' {
+            quote = b.to_u32()
+            break
         } else if b != '+' && b != '-' && b != '.' {
             break
         }
         at -= 1
     }
-    if first == colon || first > 0 && special == first - 1 { return false }
+    if first == colon || first > from && special == first - 1 { return .None }
     let host = s[first..colon] is "https" | "http" | "ftp" | "ssh"
-    let .Some(found) = authority(s, colon + 3, true, host, true) else { return false }
-    if found.end > 0 || s.matches_at(colon + 3, "/") { return true }
-    if !s.matches_at(colon + 3, "?") { return false }
-    let rest = s.skip_bytes(colon + 3, { b => b < 128 && "?!.,:;*([{".contains(std.text.from_scalar(b.to_u32())) })
-    rest < s.len() && s.byte(rest) > ' ' && !(s.byte(rest) is '|' | '"' | '<' | '>' | '`' | ')' | ']' | '}' | 127)
+    let start = colon + 3 + authority(s, colon + 3, true, host, true)?.end
+    let to = url_end(s, start, quote)
+    if to == colon + 3 { .None } else { .Some(Span { from: first, to }) }
 }
 
-priv fn domain_at(s: str, dot: u64) -> bool {
+priv fn domain_at(s: str, from: u64, dot: u64) -> Option<Span> {
+    if s.len() - from < 4 { return .None }
     let first = dot
+    let quote: u32 = 0
     let at = dot
-    while at > 0 {
+    while at > from {
         let start = s.char_start_before(at)
         let c = s.decode_char(start).c
-        if c == '/' || c == '@' || c == '.' || c == '-' && first == dot { return false }
+        if c == '/' || c == '@' || c == '.' || c == '-' && first == dot { return .None }
+        if c == '\'' { quote = '\'' }
+        if c == '"' { quote = '"' }
         if !letter(c) && !digit(c) && c != '-' { break }
         first = start
         at = start
     }
-    if first == dot || s.byte(first) == '-' { return false }
-    authority(s, first, false, true, true) is .Some(found) && found.dotted
+    if first == dot || s.byte(first) == '-' { return .None }
+    let host = authority(s, first, false, true, true)?
+    if host.dotted { .Some(Span { from: first, to: url_end(s, first + host.end, quote) }) } else { .None }
 }
 
-priv fn email_at(s: str, sign: u64) -> bool {
+priv fn email_at(s: str, from: u64, sign: u64) -> Option<Span> {
+    let first = sign
     let at = sign
     let split = true
-    let local = false
-    while at > 0 {
+    while at > from {
         let start = s.char_start_before(at)
         let c = s.decode_char(start).c
-        if c == '@' { return false }
+        if c == '@' { return .None }
         if c == '.' {
             if split { break }
             split = true
         } else if letter(c) || digit(c) || "!#$$%&'*+-/=?^_`{|}~".contains(s[start..at]) {
             split = false
-            local = true
+            first = start
         } else {
             break
         }
         at = start
     }
-    local && authority(s, sign + 1, false, true, false) is .Some(found) && found.dotted
+    if first == sign { return .None }
+    let host = authority(s, sign + 1, false, true, false)?
+    if host.dotted { .Some(Span { from: first, to: sign + 1 + host.end, email: true }) } else { .None }
 }
 
-pub fn has_link(s: str) -> bool {
-    for i in 1..s.len() {
-        let found = match s.byte(i) {
-            ':' => url_at(s, i),
-            '.' => s.len() >= 4 && domain_at(s, i),
-            '@' => email_at(s, i),
-            _ => false,
+priv fn url_end(s: str, start: u64, quote: u32) -> u64 {
+    let end = start
+    if !s.matches_at(start, "/") && !s.matches_at(start, "?") { return end }
+    let (round, square, curly): (i64, i64, i64) = (0, 0, 0)
+    let paired = true
+    let at = start
+    while at < s.len() {
+        let next = s.decode_char(at)
+        let c = next.c
+        at += next.len
+        if c <= ' ' || c >= 127 && c < 160 { break }
+        let last = match c {
+            '|' | '"' | '<' | '>' | '`' => break,
+            '?' | '!' | '.' | ',' | ':' | ';' | '*' => false,
+            '(' => { round += 1; false }
+            '[' => { square += 1; false }
+            '{' => { curly += 1; false }
+            ')' => { round -= 1; true }
+            ']' => { square -= 1; true }
+            '}' => { curly -= 1; true }
+            c if c == quote => break,
+            '\'' => { paired = !paired; paired }
+            _ => true,
         }
-        if found { return true }
+        if round < 0 || square < 0 || curly < 0 { break }
+        if last { end = at }
     }
-    false
+    end
 }

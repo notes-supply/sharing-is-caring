@@ -1,49 +1,77 @@
 namespace pages
 
 @derive(std.Json)
-struct Row {
-    area: str
-    input: str
-    agent: Option<str>
-    translations: Vec<Option<str>>
-    preview: sharing.Preview
-    page: str
+priv struct Row {
+    area: str = ""
+    input: str = ""
+    agent: Option<str> = .None
+    translations: Vec<Option<str>> = []
+    preview: content.Preview
+    page: str = ""
 }
 
-struct Tally { area: str, seen: u64 = 0, same: u64 = 0 }
+priv struct Tally { area: str, seen: u64 = 0, same: u64 = 0 }
 
-fn render(row: Row) -> Option<str> {
+priv fn render(row: Row) -> Option<str> {
     let crawler: sharing.Crawler = if row.agent is .Some(agent) { sharing.Crawler.from_agent(agent)? } else { .Preview }
     let link = links.Link.parse(row.input) ?? return .None
     let reading = page.Reading { link, origin: "https://sharing.sh", crawler, translations: row.translations.clone() }
     .Some(page.render(reading, row.preview))
 }
 
-pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
-    let args = std.os.args()
-    let wanted = if args.len() > 1 { args[1].clone() } else { "" }
+priv fn first_difference(expected: str, got: str) -> str {
+    let at: u64 = 0
+    while at < expected.len() && at < got.len() && expected.byte(at) == got.byte(at) { at += 1 }
+    let from = at.saturating_sub(80)
+    "--- expected\n…${window(expected, from)}\n--- got\n…${window(got, from)}\n"
+}
+
+priv fn window(text: str, from: u64) -> str {
+    text[text.floor_char_boundary(std.num.min(from, text.len()))..text.floor_char_boundary(std.num.min(from + 400, text.len()))].clone()
+}
+
+priv fn compare(rows: Vec<str>, wanted: str, shown: u64) -> bool needs { std.sys.Stdio } fails { std.sys.IoError, std.json.Bad } {
     let tallies: Vec<Tally> = []
-    let shown = false
-    for line in std.sys.Fs.read_text(args[0])?.lines() {
+    let left = shown
+    for line in rows {
         let row = std.json.decode<Row>(line)?
         if !row.area.starts_with(wanted) { continue }
         if tallies.is_empty() || tallies[tallies.len() - 1].area != row.area { tallies.push(Tally { area: row.area.clone() }) }
         let last = tallies.len() - 1
         tallies[last].seen += 1
         let got = render(row) ?? "no page"
-        if got == row.page { tallies[last].same += 1 }
-        if got != row.page && wanted != "" && !shown {
-            shown = true
-            std.sys.Stdio.write_out("${row.input} as ${row.agent ?? "preview"}\n--- expected\n${row.page}\n--- got\n$got\n")?
+        if got == row.page {
+            tallies[last].same += 1
+        } else if left > 0 {
+            left -= 1
+            std.sys.Stdio.write_out("${row.input} as ${row.agent ?? "preview"}\n${first_difference(row.page, got)}\n")?
         }
     }
     let same: u64 = 0
     let seen: u64 = 0
-    for t in tallies {
-        std.sys.Stdio.write_out("${t.same}/${t.seen} ${t.area}\n")?
-        same += t.same
-        seen += t.seen
+    for tally in tallies {
+        std.sys.Stdio.write_out("${tally.same}/${tally.seen} ${tally.area}\n")?
+        same += tally.same
+        seen += tally.seen
     }
     std.sys.Stdio.write_out("$same of $seen pages match\n")?
-    if same == seen { 0 } else { 1 }
+    same == seen
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow, std.json.Bad } {
+    let args = std.os.args()
+    if args.is_empty() {
+        std.sys.Stdio.eprintln("Usage: pages ROWS.jsonl [AREA [COUNT]] | pages pack ROWS.jsonl")
+        return 2
+    }
+    if args[0] == "pack" {
+        for line in std.sys.Fs.read_text(args[1])?.lines() {
+            let packed = content.pack(.Some(std.json.decode<Row>(line)?.preview))
+            std.sys.Stdio.write_out("${std.enc.base64_str(packed.view_of(), .Standard)}\n")?
+        }
+        return 0
+    }
+    let area = args.get_cloned(1) ?? ""
+    let shown = std.num.parse_u64(args.get_cloned(2) ?? (if area == "" { "0" } else { "1" }))?
+    if compare(std.sys.Fs.read_text(args[0])?.lines(), area, shown)? { 0 } else { 1 }
 }

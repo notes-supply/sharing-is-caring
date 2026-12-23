@@ -4,6 +4,11 @@ priv const SIZE: i32 = 84
 priv const FIRST: u8 = GREY + 1
 priv const COLORS: u64 = 112
 
+pub struct Avatars {
+    pub owner: Vec<u8> = []
+    pub contributors: Vec<Vec<u8>> = []
+}
+
 @derive(Copy)
 priv struct Bin { key: u64, count: u32, sum: [u32; 3] }
 

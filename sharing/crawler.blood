@@ -9,6 +9,8 @@ pub enum Crawler {
     OpenGraph
 }
 
+pub fn Crawler.is_discord(c: Crawler) -> bool { c is .Discord | .Preview }
+
 priv const OPEN_GRAPH_AGENTS: [str; 12] = [
     "signalbot", "skypeuripreview", "twitterbot", "teamsbot", "linkedinbot", "redditbot",
     "whatsapp", "facebookexternalhit", "matrix.org", "mattermost", "embedly", "bluesky cardyb",
@@ -20,12 +22,12 @@ pub fn Crawler.from_agent(raw: str) -> Option<Crawler> {
     let first: Option<Crawler> = .None
     let at = agent.len()
     if agent.contains("slackbot") { return .Some(.Slack) }
-    if (try agent.find("telegrambot")).ok() is .Some(i) {
+    if (try agent.find("telegrambot")) is .Ok(i) {
         first = .Some(.Telegram)
         at = i
     }
     for name in OPEN_GRAPH_AGENTS {
-        if (try agent.find(name)).ok() is .Some(i) && i < at { return .Some(.OpenGraph) }
+        if (try agent.find(name)) is .Ok(i) && i < at { return .Some(.OpenGraph) }
     }
     first
 }

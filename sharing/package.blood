@@ -1,5 +1,5 @@
 Package {
     name: "sharing"
     caps: [.Clock]
-    deps: [Dep { name: "links" }, Dep { name: "words" }, Dep { name: "cards" }, Dep { name: "mp4" }]
+    deps: [Dep { name: "links" }, Dep { name: "words" }, Dep { name: "content" }, Dep { name: "cards" }, Dep { name: "mp4" }]
 }

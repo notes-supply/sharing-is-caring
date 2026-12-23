@@ -1,0 +1,29 @@
+namespace github
+
+priv const JSON: (str, str) = ("Accept", "application/json")
+priv const API: (str, str) = ("Accept", "application/vnd.github.text+json")
+
+pub fn api(path: str) -> web.Get {
+    web.Get { url: "https://api.github.com/$path", header: .Some(API), ms: 2_500, read: .All(512 * 1024), follow: .GitHubApi }
+}
+
+pub fn count(path: str) -> web.Get {
+    let join = if path.contains("?") { "&" } else { "?" }
+    web.Get { url: "https://api.github.com/$path${join}per_page=1", header: .Some(API), ms: 1_250, read: .First(128) }
+}
+
+pub fn site(path: str, bytes: u64) -> web.Get {
+    web.Get { follow: .GitHubPage, ..web.Get.prefix("https://github.com/$path", bytes) }
+}
+
+pub fn sidebar(url: str) -> web.Get {
+    web.Get { url: "$url", header: .Some(JSON), ms: 1_750, read: .All(16 * 1024), follow: .GitHubPage }
+}
+
+pub fn diff(path: str, bytes: u64) -> web.Get {
+    web.Get { url: "https://api.github.com/$path", header: .Some(("Accept", "application/vnd.github.diff")), ms: 2_000, read: .First(bytes) }
+}
+
+pub fn avatar(id: u64) -> web.Get {
+    web.Get { url: "https://avatars.githubusercontent.com/u/$id?s=84&v=4", ms: 750, read: .All(32 * 1024) }
+}

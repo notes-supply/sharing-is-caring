@@ -1,45 +1,36 @@
 namespace server
 
-struct Kept { body: Vec<u8>, ttl_s: u64 }
-
-fn shelf() -> std.sync.Mutex<cache.Cache<str, Kept>> fails { cache.Error } {
+priv fn shelf() -> std.sync.Mutex<cache.Cache<str, web.Saved>> fails { cache.Error } {
     std.sync.Mutex.new(cache.Cache.new(cache.Config { max_entries: 1_024, max_weight: 16_777_216 })?)
 }
 
-layer web.Cache.Memory: web.Cache needs { std.sys.Clock } fails { cache.Error } {
-    let kept: std.sync.Mutex<cache.Cache<str, Kept>> = shelf()?
+pub layer web.Cache.Memory: web.Cache needs { std.sys.Clock } fails { cache.Error } {
+    let kept: std.sync.Mutex<cache.Cache<str, web.Saved>> = shelf()?
 
     fn get(name: str, key: str) -> Option<web.Saved> {
         let now = std.sys.Clock.now()
         kept.with { mut s =>
             let found = s.peek_view_at("$name $key", now)
-            if found is .Some(item) { .Some(web.Saved { body: item.body.clone(), ttl_s: item.ttl_s }) } else { .None }
+            found.map({ move item => item.to_owned() })
         }
     }
     fn put(name: str, key: str, value: [u8], ttl_s: u64) {
         let now = std.sys.Clock.now()
-        let item = Kept { body: value.to_vec(), ttl_s }
+        let item = web.Saved { body: value.to_vec(), ttl_s }
         kept.with { mut s =>
             let _ = s.put_weighted_with_ttl("$name $key", move item, value.len() + 256, ttl_s * 1_000_000_000, now)
         }
     }
 }
 
-layer web.Incoming.Body(bytes: Vec<u8>): web.Incoming {
-    fn body(limit: u64) -> str fails { web.Refused } {
-        if bytes.len() > limit { fail .TooLarge }
-        std.text.from_utf8_slice(bytes) ?? fail .Invalid
-    }
+pub layer web.Upstream.Http: web.Upstream needs { http.Client, std.tasks.Tasks, std.sys.Clock } {
+    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> { std.tasks.par_map(gets) { get => try fetch(get) } }
 }
 
-layer web.Upstream.Http: web.Upstream needs { http.Client, std.tasks.Tasks } {
-    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> {
-        std.tasks.par_map(gets) { get => try fetch(get) }
-    }
-}
-
-fn fetch(get: web.Get) -> web.Reply needs { http.Client } fails { web.Refused } {
-    let limits = http.ClientTimeout { connect_ms: 2_000, headers_ms: get.ms, total_ms: get.ms, idle_ms: get.ms }
+priv fn fetch(get: web.Get) -> web.Reply needs { http.Client, std.sys.Clock } fails { web.Refused } {
+    let ms = get.ms_left(std.sys.Clock.now())
+    if ms == 0 { fail .Timeout }
+    let limits = http.ClientTimeout { connect_ms: 2_000, headers_ms: ms, total_ms: ms, idle_ms: ms }
     let request = http.ClientRequest.get(get.url).with_timeout(limits)
     request.headers.set("User-Agent", get.agent()) ?? fail .Offline
     let (name, value) = get.header ?? ("Accept-Encoding", "gzip")
@@ -50,51 +41,22 @@ fn fetch(get: web.Get) -> web.Reply needs { http.Client } fails { web.Refused } 
     }
     let (status, fields, body) = http.OpenedResponse.into_parts(move opened)
     defer http.Client.close_body_quiet(move body)
-    let headers = ""
-    for field in fields.entries() { headers.push("${field.name}: ${std.text.from_utf8_lossy(field.value)}\n") }
-    let packed = (fields.get("content-encoding") ?? "") == "gzip"
-    let decoder = std.compress.gzip.Decoder.with_options(std.compress.gzip.Options { max_out: web.BODY_LIMIT })
-    let reader = web.Reader.new(get.read)
-    loop {
-        let chunk = http.Client.read_body(mut body, http.CLIENT_READ_CHUNK_BYTES) ?? fail .Offline
-        let done = if packed {
+    let transfer = web.Transfer.new(get)
+    if transfer.begin(status, [(field.name.clone(), std.text.from_utf8_lossy(field.value)) for field in fields.entries()]) {
+        let packed = (fields.get("content-encoding") ?? "") == "gzip"
+        let decoder = std.compress.gzip.Decoder.with_options(std.compress.gzip.Options { max_out: web.BODY_LIMIT })
+        loop {
+            let chunk = http.Client.read_body(mut body, http.CLIENT_READ_CHUNK_BYTES) ?? fail .Offline
             let plain: Vec<u8> = []
-            decoder.push_bounded(chunk.data, web.BODY_LIMIT, mut plain) ?? fail .Invalid
-            if chunk.done { decoder.finish(mut plain) ?? fail .Invalid }
-            reader.push(plain)?
-        } else {
-            reader.push(chunk.data)?
+            if packed {
+                decoder.push_bounded(chunk.data, web.BODY_LIMIT, mut plain) ?? fail .Invalid
+                if chunk.done { decoder.finish(mut plain) ?? fail .Invalid }
+            }
+            if transfer.push(if packed { plain } else { chunk.data })? || chunk.done { break }
         }
-        if done || chunk.done { break }
     }
-    web.Reply { status, headers, body: reader.finish()? }
-}
-
-layer x.Posts.Pages: x.Posts needs { web.Upstream, std.sys.Clock } {
-    fn find(id: str) -> Option<sharing.Preview> {
-        let found = provide { x.Jobs.InTurn } { x.lookup(id) }
-        if move found is .Shown(preview) { .Some(sharing.Preview { keep_s: std.num.max(preview.keep_s, 60), ..preview }) } else { .None }
+    match move transfer.finish()? {
+        .Done(reply) => reply,
+        .Moved(next) => fetch(next)?,
     }
-}
-
-struct Errands { sent: u32 = 0, done: Vec<x.Done> = [] }
-
-layer x.Jobs.InTurn: x.Jobs needs { web.Upstream } {
-    let errands: std.sync.Mutex<Errands> = std.sync.Mutex.new(Errands {})
-
-    fn widget(_engine: x.Engine, _id: str) -> u32 { errands.with { mut e => e.finish(web.Reply { status: 502 }) } }
-    fn get(url: str) -> u32 {
-        let reply = web.send(web.Get { url: "$url" }) ?? web.Reply { status: 502 }
-        errands.with { mut e => e.finish(reply) }
-    }
-    fn next(_by_ms: u64) -> Option<x.Done> {
-        errands.with { mut e => if e.done.is_empty() { .None } else { .Some(e.done.remove(0) ?? return .None) } }
-    }
-}
-
-fn Errands.finish(mut e: Errands, reply: web.Reply) -> u32 {
-    e.sent += 1
-    let location = "${reply.header("Location") ?? ""}"
-    e.done.push(x.Done { job: e.sent, status: reply.status, location, body: reply.body.clone() })
-    e.sent
 }

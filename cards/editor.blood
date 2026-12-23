@@ -59,9 +59,9 @@ priv fn source_rows(snippet: Snippet, text: str, selected: bool) -> Vec<Row> {
     rows
 }
 
-priv fn patch_rows(snippet: Snippet, start: Option<Start>) -> Vec<Row> {
+priv fn patch_rows(snippet: Snippet, start: Option<content.Start>) -> Vec<Row> {
     let rows: Vec<Row> = []
-    let next = start ?? Start { old: 0, new: 0 }
+    let next = start ?? content.Start { old: 0, new: 0 }
     for line in snippet.text.lines_views() {
         let kind: Line = if line.starts_with("+") { .Add } else if line.starts_with("-") { .Delete } else { .Code }
         let marked = kind != .Code || line.starts_with(" ")
@@ -117,18 +117,21 @@ priv fn linked_line(anchor: str) -> Option<Mark> {
     let part = anchor[69..]
     let end = part.find("-") ?? part.len()
     if end < 2 { return .None }
-    .Some(Mark { old: part.starts_with("L"), line: (try std.num.parse_u64(part[1..end])).ok()? })
+    .Some(Mark { old: part.starts_with("L"), line: (std.num.parse_u64(part[1..end]) ?? return .None) })
 }
 
-pub fn draw_editor(target: Target, kind: links.GitHub, post: Subject, details: Details, snippet: Snippet) -> Canvas {
-    let selected = target.lines.is_some()
+priv fn draw_editor(layout: Layout, link: links.Link, kind: links.GitHub, story: content.Story, details: content.GitHub, snippet: Snippet) -> Canvas {
+    let selected = link.lines.is_some()
     let patch = details.code is .Some(.Patch { .. })
-    let name = post.title.clone()
+    let name = story.title.clone()
     let location = snippet.location.clone()
     if kind is .Commit | .Compare {
-        let parts = (try snippet.location.split_once(" · ")).ok()
-        name = if parts is .Some(p) { p.before.clone() } else { snippet.location.clone() }
-        location = if parts is .Some(p) { p.after.clone() } else { "" }
+        name = snippet.location.clone()
+        location = ""
+        if (try snippet.location.split_once(" · ")) is .Ok(p) {
+            name = p.before.clone()
+            location = p.after.clone()
+        }
     }
     let lines = match details.code {
         .Some(.Source { text, .. }) => source_rows(snippet, text, selected),
@@ -144,7 +147,7 @@ pub fn draw_editor(target: Target, kind: links.GitHub, post: Subject, details: D
     let gutter = 48 + std.num.max(std.text.decimal_len(highest), 2).to_i32() * 17
     let start = gutter + (if patch { 70 } else { 30 })
     let min: i32 = if selected { 27 } else { 30 }
-    let width = target.layout.right(HEADER + FOOTER + 60 + lines.len().to_i32() * (min * 3 / 2 + 3)) - start
+    let width = layout.right(HEADER + FOOTER + 60 + lines.len().to_i32() * (min * 3 / 2 + 3)) - start
     let px: i32 = 37
     while px > min && mono(px, WHITE).cell() * longest.to_i32() > width { px -= 1 }
     let style = mono(px, WHITE)
@@ -154,9 +157,9 @@ pub fn draw_editor(target: Target, kind: links.GitHub, post: Subject, details: D
     rows.truncate((850 / step).to_u64())
     let padding: i32 = if rows.len() < 4 { 68 } else { 30 }
     let height = HEADER + padding * 2 + step * rows.len().to_i32() + FOOTER
-    let c = Canvas.new(target.layout, height, theme(kind, details, post.title))
+    let c = Canvas.new(layout, height, theme(kind, details, story.title))
     c.file_header(details, name, snippet)
-    let mark = linked_line(target.anchor)
+    let mark = linked_line(anchor_of(link))
     let last = snippet.first
     for i in 0..rows.len() {
         let row = rows[i]
@@ -215,7 +218,7 @@ pub fn draw_editor(target: Target, kind: links.GitHub, post: Subject, details: D
     c
 }
 
-priv fn Canvas.editor_facts(mut c: Canvas, kind: links.GitHub, details: Details, snippet: Snippet, y: i32) -> i32 {
+priv fn Canvas.editor_facts(mut c: Canvas, kind: links.GitHub, details: content.GitHub, snippet: Snippet, y: i32) -> i32 {
     let x = PAD
     let style = sans(29, LIGHT)
     if details.code is .Some(.Patch { .. }) {
