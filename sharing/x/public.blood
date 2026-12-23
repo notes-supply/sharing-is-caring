@@ -41,7 +41,7 @@ priv fn picture(post: str) -> Option<content.Media> {
     .Some(content.Media { image: web.cdn_url(string(image, "url")?, ["pbs.twimg.com"])?, size })
 }
 
-pub struct Embed { address: Address, name: str, language: Option<str>, text: str, link: str, picture: bool }
+pub struct Embed { pub address: Address, pub name: str, pub language: Option<str>, pub text: str, pub link: str, pub picture: bool }
 
 pub fn Embed.parse(raw: [u8], id: str) -> Option<Embed> {
     let data = std.json.Cursor.new(raw)

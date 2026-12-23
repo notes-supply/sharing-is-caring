@@ -3,11 +3,11 @@ namespace cards
 priv const TEXT_WIDTH: i32 = 790
 
 pub struct Cover {
-    owner: str
-    name: str
-    title: Style
-    body: Style
-    lines: Vec<str>
+    priv owner: str
+    priv name: str
+    priv title: Style
+    priv body: Style
+    priv lines: Vec<str>
 }
 
 pub fn cover(story: content.Story, details: content.GitHub) -> Option<Cover> {

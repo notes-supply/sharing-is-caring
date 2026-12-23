@@ -23,7 +23,7 @@ pub const MAX_BYTES: u64 = 10 * 1024 * 1024
 priv const MAX_SECONDS: f64 = 91.0
 priv const MAX_SEGMENTS: u64 = 32
 
-pub struct Clip { root: str, key: str }
+pub struct Clip { priv root: str, priv key: str }
 
 pub fn Clip.parse(path: str) -> Option<Clip> {
     let rest = path.strip_prefix("/media/x/") ?? return .None

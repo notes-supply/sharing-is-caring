@@ -1,13 +1,13 @@
 namespace web
 
 pub struct Transfer {
-    get: Get
-    reply: Reply = Reply {}
-    next: Option<Get> = .None
-    held: std.bytes.Bytes
-    seen: u64 = 0
-    searched: u64 = 0
-    inside: bool = false
+    priv get: Get
+    priv reply: Reply = Reply {}
+    priv next: Option<Get> = .None
+    priv held: std.bytes.Bytes
+    priv seen: u64 = 0
+    priv searched: u64 = 0
+    priv inside: bool = false
 }
 
 pub enum Outcome { Done(Reply), Moved(Get) }
