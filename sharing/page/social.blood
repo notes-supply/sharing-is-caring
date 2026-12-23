@@ -7,7 +7,7 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
     let story = preview.story
     let name = story.title.clone()
     if story.handle is .Some(handle) { name.push(" ($handle)") }
-    let stats = counts_line(r.link.post, story.counts)
+    let stats = page.counts_line(r.link.post, story.counts, false)
     let description = page.Captions.new(story).open_graph(DESCRIPTION_BYTES.saturating_sub(stats.len() + 2))
     if stats != "" && description != "" { description.push("\n\n") }
     description.push(stats)
@@ -42,20 +42,4 @@ priv fn accent(post: links.Post) -> u32 {
         .SoundCloud(_) => 0xff5500,
         .Research(_, _) => 0x3f82de,
     }
-}
-
-priv fn counts_line(post: links.Post, counts: content.Counts) -> str {
-    let comments = post is .Instagram(_) | .YouTube(_)
-    let shown: Vec<str> = []
-    for (value, one, many) in [
-        (counts.likes, "like", "likes"),
-        (counts.replies, if comments { "comment" } else { "reply" }, if comments { "comments" } else { "replies" }),
-        (counts.reposts, "repost", "reposts"),
-        (counts.quotes, "quote", "quotes"),
-        (counts.bookmarks, "bookmark", "bookmarks"),
-        (counts.views, "view", "views"),
-    ] {
-        if value is .Some(n) { shown.push("${words.exact(n)} ${if n == 1 { one } else { many }}") }
-    }
-    std.text.join(shown, " · ")
 }

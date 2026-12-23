@@ -66,7 +66,7 @@ pub fn prose(body: str) -> str {
     let kept: Vec<str> = []
     let inside = false
     for raw in body.lines() {
-        let line = raw.trim()
+        let line = "${words.trimmed(raw)}"
         if inside || line.starts_with("<!--") {
             inside = !line.contains("-->")
             continue
@@ -82,7 +82,8 @@ pub fn prose(body: str) -> str {
 }
 
 priv fn is_boilerplate(line: str) -> bool {
-    match line.trim_matches(":").ascii_lower_str() {
+    let label = "${words.without_end(line, ":")}"
+    match label.ascii_lower_str() {
         "summary" | "description" | "what changed" | "what does this pr do?" | "what's changed" | "overview" => true,
         _ => false,
     }

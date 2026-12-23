@@ -9,6 +9,10 @@ test "links end where linkify ends them" {
     assert ["${"me@example.org x.yz"[span.from..span.to]}" for span in urls("me@example.org x.yz")] == ["x.yz"]
 }
 
+test "text splits at every kind of space" {
+    assert split(" a\u{a0}\tb\n\u{3000}c") == ["a", "b", "c"] && split(" ").is_empty()
+}
+
 test "dates before 1970 are right" {
     assert date(0) == "1 Jan 1970" && date(-1) == "31 Dec 1969" && date(1_766_350_000) == "21 Dec 2025"
     assert seconds("2025-12-21T20:46:40Z") == .Some(1_766_350_000) && seconds("yesterday") is .None

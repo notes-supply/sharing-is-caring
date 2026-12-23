@@ -2,7 +2,7 @@ namespace sharing
 
 pub fn received(form: str) -> str {
     for key in ["url", "text", "title"] {
-        for word in field(form, key).split_whitespace() {
+        for word in words.split(field(form, key)) {
             let parts = word.split_once("://") ?? continue
             let is_web = parts.before.eq_ignore_ascii_case("https") || parts.before.eq_ignore_ascii_case("http")
             if is_web && !parts.after.is_empty() && word.len() <= links.LIMIT {

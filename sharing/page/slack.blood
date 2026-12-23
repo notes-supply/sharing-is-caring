@@ -2,6 +2,6 @@ namespace page.slack
 
 pub struct Headline { pub title: str, pub source: str }
 
-pub fn headline(_story: content.Story, _site: str, _versions: Vec<(links.Language, str)>, _media: Vec<content.Media>, mut _description: str) -> Headline {
+pub fn headline(_preview: content.Preview, _site: str, _versions: Vec<(links.Language, str)>, _media: Vec<content.Media>, mut _description: str) -> Headline {
     Headline { title: "", source: "" }
 }

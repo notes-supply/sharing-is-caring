@@ -1,0 +1,27 @@
+namespace page
+
+test "a clipped text stays within its budget whatever it escapes" {
+    for text in ["abc<", "a_字# *👩‍🔬*.", "</script> & \"b\"\n[]", "👩‍🔬".repeat(90)] {
+        let full = words.markdown(text)
+        for budget in 0..=words.json_len(full) + 1 {
+            let body = clipped(text, budget)
+            assert words.json_len(body) <= budget
+            assert if budget >= words.json_len(full) { body == full } else { budget < 3 || body.ends_with("…") }
+        }
+    }
+}
+
+test "a component keeps its keys in order and cannot end its script" {
+    let parts: Vec<str> = [display("a \"b\" </script>"), gallery([picture("https://a/b"), picture("https://a/c", "d")])]
+    assert component([beside([parts[0].clone()], "https://a/x"), parts[1].clone()], 255) == r#"{"component":{"accent_color":255,"components":[{"accessory":{"media":{"url":"https://a/x"},"type":11},"components":[{"content":"a \"b\" \u003c/script>","type":10}],"type":9},{"items":[{"media":{"url":"https://a/b"}},{"description":"d","media":{"url":"https://a/c"}}],"type":12}],"type":17}}"#
+}
+
+test "a caption keeps its links when it is cut" {
+    let story = content.Story { title: "a", text: "…see www.example.org/a_b and https://example.com. ${"word ".repeat(200)}" }
+    let caption = Captions.new(story)
+    assert caption.full().starts_with("…see <https://www.example.org/a_b> and <https://example.com>.")
+    let cut = caption.open_graph(350)
+    assert cut.len() <= 350 && cut.starts_with("…see") && cut.ends_with("…\nhttps://www.example.org/a_b\nhttps://example.com")
+    let fit = caption.fit(300, "https://a.b") ?? ""
+    assert words.json_len(fit) <= 300 && fit.contains("… [Read full post](https://a.b)\n<https://www.example.org/a_b>")
+}

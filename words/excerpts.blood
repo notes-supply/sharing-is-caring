@@ -3,9 +3,44 @@ namespace words
 pub fn trimmed(raw: view str) -> view str {
     let from: u64 = 0
     while from < raw.len() && is_blank(raw, from) { from += raw.decode_char(from).len }
+    trimmed_end(raw[from..])
+}
+
+pub fn trimmed_end(raw: view str) -> view str {
     let to = raw.len()
-    while to > from && is_blank(raw, raw.char_start_before(to)) { to = raw.char_start_before(to) }
-    raw[from..to]
+    while to > 0 && is_blank(raw, raw.char_start_before(to)) { to = raw.char_start_before(to) }
+    raw[..to]
+}
+
+pub fn without_end(raw: view str, mark: str) -> view str {
+    let to = raw.len()
+    while mark != "" && raw[..to].ends_with(mark) { to -= mark.len() }
+    raw[..to]
+}
+
+pub fn last_space(text: str) -> Option<u64> {
+    let at = text.len()
+    while at > 0 {
+        at = text.char_start_before(at)
+        if is_blank(text, at) { return .Some(at) }
+    }
+    .None
+}
+
+pub fn split(text: str) -> Vec<str> {
+    let found: Vec<str> = []
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        let next = text.decode_char(at)
+        if std.text.is_whitespace(next.c) {
+            if at > from { found.push("${text[from..at]}") }
+            from = at + next.len
+        }
+        at += next.len
+    }
+    if from < text.len() { found.push("${text[from..]}") }
+    found
 }
 
 pub fn excerpt(raw: str, bytes: u64, lines: u64) -> str {
@@ -14,8 +49,7 @@ pub fn excerpt(raw: str, bytes: u64, lines: u64) -> str {
     if end == text.len() && end <= bytes { return "$text" }
     let kept = trimmed(text[..end]).len()
     if kept + 3 > bytes { kept = word_end(text[..kept], bytes.saturating_sub(3)) }
-    while kept >= 3 && text[..kept].ends_with("…") { kept -= 3 }
-    "${text[..kept]}…"
+    "${without_end(text[..kept], "…")}…"
 }
 
 priv fn is_blank(text: view str, at: u64) -> bool { std.text.is_whitespace(text.decode_char(at).c) }

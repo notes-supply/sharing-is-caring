@@ -44,7 +44,7 @@ pub fn abstract_text(raw: str) -> str {
     let sections: Vec<str> = []
     for part in raw.split("<h4>") {
         let shown = if (try part.split_once("</h4>")) is .Ok(section) {
-            let label = "${markup.plain_text(section.before).trim_matches(":").trim_end_view()}"
+            let label = "${words.trimmed_end(words.without_end(markup.plain_text(section.before), ":"))}"
             let body = markup.plain_text(section.after)
             if label == "" || label.eq_ignore_ascii_case("abstract") { body } else { "$label: $body" }
         } else { markup.plain_text(part) }

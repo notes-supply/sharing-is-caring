@@ -106,7 +106,7 @@ priv fn Caption.excerpt_with_links(c: Caption, budget: u64, lines: u64) -> str {
             left -= 1
         }
     }
-    "${unfinished(words.excerpt(c.prose, budget.saturating_sub(tail.len() + 3), left))}…$tail"
+    "${words.without_end(words.excerpt(c.prose, budget.saturating_sub(tail.len() + 3), left), "…")}…$tail"
 }
 
 priv fn Caption.fit(c: Caption, budget: u64, original: str) -> Option<str> {
@@ -121,14 +121,12 @@ priv fn Caption.fit(c: Caption, budget: u64, original: str) -> Option<str> {
     }
     let bytes = room
     loop {
-        let body = words.markdown(unfinished(words.excerpt(c.prose, bytes, std.u64.MAX)))
+        let body = words.markdown(words.without_end(words.excerpt(c.prose, bytes, std.u64.MAX), "…"))
         let size = words.json_len(body)
         if size <= room { return .Some("$body$tail") }
         bytes = bytes * room / size
     }
 }
-
-priv fn unfinished(text: str) -> str { text.trim_matches("…") }
 
 pub fn clipped(raw: str, budget: u64) -> str {
     if budget < 3 { return "" }
@@ -143,8 +141,7 @@ pub fn clipped(raw: str, budget: u64) -> str {
         room -= cluster
         used = next
     }
-    let whole = used
-    let space = std.text.rskip_bytes(raw, used, { b => !std.text.is_ascii_space(b) })
-    if space > 0 && space - 1 > used * 9 / 10 && used < raw.len() && !std.text.is_whitespace(raw.decode_char(used).c) { whole = space - 1 }
-    "${words.markdown(raw[..whole].trim_end())}…"
+    let mid_word = used < raw.len() && !std.text.is_whitespace(raw.decode_char(used).c)
+    let space = words.last_space(raw[..used]) ?? 0
+    "${words.markdown(words.trimmed_end(raw[..if mid_word && space > used * 9 / 10 { space } else { used }]))}…"
 }

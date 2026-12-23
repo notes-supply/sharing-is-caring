@@ -62,7 +62,7 @@ pub fn plain_text(html: str) -> str {
         if ["br", "p", "/p", "div", "/div", "li"].any({ name => tag.is(name) }) { text.push(" ") }
         text.push(tag.text)
     }
-    std.text.join(decode_entities(text).split_whitespace(), " ")
+    std.text.join(words.split(decode_entities(text)), " ")
 }
 
 pub fn div(html: str, id: str, limit: u64) -> Option<Vec<Tag>> {
