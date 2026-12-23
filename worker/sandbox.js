@@ -9,13 +9,20 @@ const MOST_IDLE_BYTES = 16 * 1024 * 1024
 const idle = []
 
 const suspending = run => new WebAssembly.Suspending(run)
-const pairs = lines => lines.split('\n').filter(Boolean).map(line => line.split(/: (.*)/s, 2))
+const fields = lines => {
+  const headers = {}
+  for (const line of lines ? lines.split('\n') : []) {
+    const colon = line.indexOf(': ')
+    headers[line.slice(0, colon)] = line.slice(colon + 2)
+  }
+  return headers
+}
 
 class Sandbox {
   constructor() {
     const env = {
       js_answer: (status, headers, headersLength, body, bodyLength) => {
-        this.response = new Response(bodyLength ? this.bytes(body, bodyLength).slice() : null, { status, headers: pairs(this.text(headers, headersLength)) })
+        this.response = new Response(bodyLength ? this.bytes(body, bodyLength).slice() : null, { status, headers: fields(this.text(headers, headersLength)) })
       },
       js_now: () => Date.now(),
       js_keep: (name, nameLength, key, keyLength, value, valueLength, ttl) => {
@@ -28,7 +35,7 @@ class Sandbox {
         return this.open(caches.open(this.text(name, nameLength)).then(cache => cache.match(url)))
       },
       js_fetch: (url, urlLength, headers, headersLength, ms) => this.open(fetch(this.text(url, urlLength), {
-        headers: pairs(this.text(headers, headersLength)), redirect: 'manual', signal: AbortSignal.timeout(ms)
+        headers: fields(this.text(headers, headersLength)), redirect: 'manual', signal: AbortSignal.timeout(ms)
       })),
       js_post: (path, length, ms) => this.open(this.job.post(this.text(path, length), AbortSignal.timeout(ms))),
       js_visitor: () => this.open(Promise.resolve(this.job.request)),

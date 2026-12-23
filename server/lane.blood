@@ -11,7 +11,7 @@ priv struct Queue {
 
 priv fn visit(origin: str, req: http.Request) -> sharing.Visit {
     sharing.Visit {
-        method: if req.body_bytes().is_empty() { "GET" } else { "POST" },
+        method: if req.method() is .Post { "POST" } else { "GET" },
         url: "$origin${http.target(req.rx, req.head)}",
         agent: req.header("user-agent") ?? "",
         body: req.body_bytes().to_vec(),

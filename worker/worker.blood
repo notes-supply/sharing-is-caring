@@ -50,10 +50,19 @@ priv fn visit(input: [u8]) -> sharing.Visit {
     sharing.Visit { method: lines[0].clone(), url: lines[1].clone(), agent: lines[2].clone() }
 }
 
+priv fn lines(headers: [(str, str)]) -> str {
+    let out = ""
+    for (name, value) in headers {
+        if out != "" { out.push("\n") }
+        out.push(name)
+        out.push(": ")
+        out.push(value)
+    }
+    out
+}
+
 priv fn reply(found: sharing.Answer) needs { Js } {
-    let headers = ""
-    for (name, value) in found.headers { headers.push("$name: $value\n") }
-    Js.answer(found.status.to_u32(), headers, found.body)
+    Js.answer(found.status.to_u32(), lines(found.headers), found.body)
 }
 
 @export("edge_layout")
