@@ -1,0 +1,96 @@
+namespace github
+
+pub struct Ticket {
+    pub title: str
+    pub body: str = ""
+    pub author: Author = Author {}
+    pub published: Option<i64> = .None
+    pub pull: bool = false
+    pub state: Option<content.State> = .None
+    pub branches: Option<content.Branches> = .None
+    pub changes: Option<content.Changes> = .None
+    pub files: Option<u64> = .None
+    pub commits: Option<u64> = .None
+    pub comments: u64 = 0
+    pub labels: Vec<str> = []
+}
+
+pub struct Remark {
+    pub url: str
+    pub body: str = ""
+    pub author: Author = Author {}
+    pub published: Option<i64> = .None
+    pub review: str = ""
+    pub path: str = ""
+    pub line: Option<u64> = .None
+    pub hunk: Option<str> = .None
+}
+
+pub fn Ticket.preview(t: Ticket, repo: str, id: str) -> content.Preview {
+    let facts: Vec<str> = []
+    if t.pull {
+        if t.files is .Some(n) { facts.push(counted(n, "file")) }
+        if t.commits is .Some(n) { facts.push(counted(n, "commit")) }
+    } else {
+        for label in t.labels.view_of()[..std.num.min(t.labels.len(), 2)] { facts.push(words.excerpt(label, 36, 1)) }
+    }
+    if t.comments > 0 { facts.push(counted(t.comments, "comment")) }
+    let details = content.GitHub {
+        repo: "$repo"
+        context: "${if t.pull { "Pull request" } else { "Issue" }} #$id"
+        state: t.state
+        facts
+        changes: if t.pull { t.changes } else { .None }
+        branches: if t.pull && t.branches is .Some(b) {
+            .Some(content.Branches { base: words.excerpt(b.base, 100, 1), head: words.excerpt(b.head, 100, 1) })
+        } else { .None }
+    }
+    github.preview(details, t.title, prose(t.body), t.author, t.published)
+}
+
+pub fn Remark.preview(r: Remark, repo: str, kind: links.GitHub, id: str, anchor: str) -> Option<content.Preview> {
+    let issue = kind is .Issue
+    let target = "https://github.com/$repo/${if issue { "issues" } else { "pull" }}/$id"
+    if !r.url.eq_ignore_ascii_case("$target#$anchor") && !r.url.eq_ignore_ascii_case("$target/files#$anchor") { return .None }
+    let details = content.GitHub { repo: "$repo", context: "${if issue { "Issue" } else { "Pull request" }} #$id" }
+    if r.path != "" && r.hunk is .Some(hunk) { details.code = .Some(.Patch { path: "", text: hunk_tail(hunk), start: .None }) }
+    let title = if r.path != "" {
+        if r.line is .Some(n) { "${r.path} · line $n" } else { r.path.clone() }
+    } else if anchor.starts_with("pullrequestreview-") {
+        match r.review { "APPROVED" => "Approved", "CHANGES_REQUESTED" => "Changes requested", _ => "Review" }
+    } else { "Comment" }
+    .Some(github.preview(details, title, prose(r.body), r.author, r.published))
+}
+
+pub fn prose(body: str) -> str {
+    let kept: Vec<str> = []
+    let inside = false
+    for raw in body.lines() {
+        let line = raw.trim()
+        if inside || line.starts_with("<!--") {
+            inside = !line.contains("-->")
+            continue
+        }
+        let bare = "${line[line.skip_bytes(0, { b => b == '#' })..]}"
+        if (try bare.strip_prefix(" ")) is .Ok(heading) { line = "$heading" }
+        if kept.is_empty() && (line == "" || is_boilerplate(line)) { continue }
+        if line == "" && !kept.is_empty() && kept[kept.len() - 1] == "" { continue }
+        kept.push(line)
+        if kept.len() == 18 { break }
+    }
+    std.text.join(kept, "\n")
+}
+
+priv fn is_boilerplate(line: str) -> bool {
+    match line.trim_matches(":").ascii_lower_str() {
+        "summary" | "description" | "what changed" | "what does this pr do?" | "what's changed" | "overview" => true,
+        _ => false,
+    }
+}
+
+priv fn hunk_tail(hunk: str) -> str {
+    let lines = hunk.lines()
+    let from = lines.len()
+    while from > 0 && lines.len() - from < 8 && !lines[from - 1].starts_with("@@") { from -= 1 }
+    std.text.join(lines.slice(from, lines.len()), "\n")
+}

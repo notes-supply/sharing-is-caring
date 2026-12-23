@@ -1,0 +1,10 @@
+namespace json
+
+test "a list is read in order up to a limit" {
+    let data = std.json.Cursor.new("{\"a\":{\"b\":[{\"n\":1}, {\"n\":2},{\"n\":[3,\"x]\"]}]},\"c\":\"\\u00e9\"}")
+    assert [count(item, ["n"]) ?? 0 for item in items(data, ["a", "b"], 9)] == [1, 2, 0]
+    assert items(data, ["a", "b"], 2).len() == 2
+    assert text(items(items(data, ["a", "b"], 9)[2], ["n"], 9)[1], []) == .Some("x]")
+    assert items(data, ["c"], 9).is_empty() && items(data, ["z"], 9).is_empty()
+    assert text(data, ["c"]) == .Some("é")
+}

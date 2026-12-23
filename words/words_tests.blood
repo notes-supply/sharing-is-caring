@@ -1,0 +1,21 @@
+namespace words
+
+priv fn found(text: str) -> Vec<str> { ["${text[span.from..span.to]}" for span in links(text)] }
+
+test "links end where linkify ends them" {
+    assert found("see https://example.org/a_(b). And (www.example.com/x), me@example.org!") == ["https://example.org/a_(b)", "www.example.com/x", "me@example.org"]
+    assert found("'https://a.bc/d' \"e.fg/h'i'\" https://a.bc/j?k=l&m#n;") == ["https://a.bc/d", "e.fg/h'i'", "https://a.bc/j?k=l&m#n"]
+    assert found("日本.jp/ü v1.2 1.2.3.4 foo://bar 1http://a.bc") == ["日本.jp/ü", "1.2.3.4", "foo://bar"]
+    assert ["${"me@example.org x.yz"[span.from..span.to]}" for span in urls("me@example.org x.yz")] == ["x.yz"]
+}
+
+test "dates before 1970 are right" {
+    assert date(0) == "1 Jan 1970" && date(-1) == "31 Dec 1969" && date(1_766_350_000) == "21 Dec 2025"
+    assert seconds("2025-12-21T20:46:40Z") == .Some(1_766_350_000) && seconds("yesterday") is .None
+}
+
+test "the length of a JSON script counts its escapes" {
+    let text = "${markdown("a*b_<c>")}\"\n</script>é🗜️"
+    assert json_len(text) == std.json.encode(text).replace("<", "\\u003c").len() - 2
+    assert markdown("a*b[c]\\") == "a\\*b\\[c\\]\\\\"
+}

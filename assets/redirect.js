@@ -1,9 +1,9 @@
 import './receive.js'
-import init, { destination } from './pkg/links.js'
+import init, { destination } from './parser.js'
 
 let ready
 async function restore() {
-  const response = await caches.match('/pkg/links_bg.wasm?v=4', { cacheName: 'sharing-parser' })
+  const response = await caches.match('/parser.wasm?v=1', { cacheName: 'sharing-parser' })
   if (!response) throw new Error('Parser evicted')
   await init({ module_or_path: response })
 }

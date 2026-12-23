@@ -1,4 +1,4 @@
-import init, { resolve_input, shorten } from './links.js'
+import init, { resolve_input, shorten } from './parser.js'
 
 const origin = 'https://sharing.sh'
 let ready, clear, latest = 0

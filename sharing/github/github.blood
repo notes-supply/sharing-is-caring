@@ -1,6 +1,6 @@
 namespace github
 
 pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    if kind is .Repository { return github.repository.fetch(path)? }
+    if kind is .Repository { return github.repository.fetch(path[..path.find("#") ?? path.len()])? }
     fail .Missing
 }

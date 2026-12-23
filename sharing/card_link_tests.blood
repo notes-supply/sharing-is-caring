@@ -1,0 +1,23 @@
+namespace card_link
+
+priv fn accepts(path: str) -> bool { Request.parse(path).is_some() }
+
+test "only the addresses we hand out draw a card" {
+    let tag = "?r=0123456789abcdef"
+    for path in ["/gh/a/b.png", "/gh/a/b.png$tag", "/discord/gh/a/b.png", "/sv/gh/a/b.png", "/hf/a/b.png$tag", "/gh/a/b/pr/1.png"] { assert accepts("/card/v5$path") }
+    assert accepts("/card/v4/gh/a/b.png")
+    for path in ["/gh/a/b", "/gh/a/b/pr/1.png$tag", "/gh/a/b.png?r=0123", "/x/20.png", "/hf/posts/a/1.png", "/svenska/gh/a/b.png"] { assert !accepts("/card/v5$path") }
+}
+
+test "a card address changes with what the card shows" {
+    let link = links.Link.parse("/gh/a/b")?
+    let preview = content.Preview {
+        story: content.Story { title: "a/b" }
+        extra: .GitHub(content.GitHub { repo: "a/b", context: "GitHub", repository: .Some(content.Repository { stars: .Some(3) }) })
+    }
+    let first = address(.Gallery, "https://s.test", link, preview) ?? ""
+    assert first.starts_with("https://s.test/card/v5/discord/gh/a/b.png?r=") && accepts(first[14..])
+    assert address(.Gallery, "https://s.test", link, preview) == .Some(first.clone())
+    preview.story.text = "New"
+    assert address(.Gallery, "https://s.test", link, preview) != .Some(first.clone())
+}

@@ -5,5 +5,6 @@
 /node_modules/
 /node_modules
 /assets/pkg/
+/assets/parser.wasm
 /assets/version.txt
 .env

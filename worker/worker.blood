@@ -85,9 +85,6 @@ pub fn on_post(input: [u8]) needs { Js } {
         try {
             let preview = if asked.after == "" { x.from_pages_within(4_000, asked.before)? } else { x.from_tweet(asked.before, asked.after)? }
             Js.answer(200, "", content.pack(.Some(preview)).view_of())
-        } catch {
-            web.Refused.Status(code) => Js.answer(code.to_u32(), "", ""),
-            _ => Js.answer(502, "", ""),
-        }
+        } catch { why => Js.answer(if why is .Status(code) { code.to_u32() } else { 502 }, "", "") }
     }
 }

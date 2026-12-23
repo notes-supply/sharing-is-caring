@@ -5,7 +5,7 @@ const { test } = require('node:test')
 const { Miniflare } = require('miniflare')
 
 const origin = 'https://sharing.sh'
-const parserPath = '/pkg/links_bg.wasm?v=4'
+const parserPath = '/parser.wasm?v=1'
 
 async function browserParser(t) {
   const calls = []
@@ -18,7 +18,7 @@ async function browserParser(t) {
 }
 
 test('browser Wasm omits installation-specific build metadata', async () => {
-  const wasm = await WebAssembly.compile(await readFile('assets/pkg/links_bg.wasm'))
+  const wasm = await WebAssembly.compile(await readFile('assets/parser.wasm'))
   assert.deepEqual(WebAssembly.Module.customSections(wasm, 'producers'), [])
 })
 
@@ -106,7 +106,7 @@ test('only clean SoundCloud and Reddit app links leave the browser', async t => 
   assert.equal(await shorten('https://soundcloud.com/Forss/Flickermood?utm_source=x'), path)
   assert.deepEqual(linkLanguages(path, origin), [])
   assert.deepEqual(linkLanguages('/rd/173399', origin), [])
-  const { destination } = await import('../assets/pkg/links.js')
+  const { destination } = await import('../assets/parser.js')
   assert.equal(destination('/www.reddit.com/r/comics/s/TjDGhcl22d', 'Mozilla'), undefined)
   assert.equal(destination('/r/comics/s/TjDGhcl22d', 'Mozilla'), undefined)
   const post = t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -1797,7 +1797,7 @@ test('YouTube keeps the share domain and timestamp for full, shortened and prefi
   assert.equal(post, origin + '/p/jNQXAC9IVRw')
   assert.equal(await shareLink('https://bsky.app/profile/a.test/post/xyz', origin), origin + '/b/a.test/xyz')
   assert.equal(await shareLink('https://example.org/jNQXAC9IVRw', origin), undefined)
-  assert.ok(calls.every(url => url.pathname.endsWith('/links_bg.wasm')))
+  assert.ok(calls.every(url => url.pathname.endsWith('/parser.wasm')))
 })
 
 test('translation prefixes follow the language picker and can be changed or removed', async t => {
@@ -1988,7 +1988,7 @@ test('the service worker resolves new navigation URLs locally with the same targ
   assert.equal(open('/x/20', { url: 'https://example.org/x/20' }), undefined)
   assert.equal(reads, 0)
   assert.equal(await (await open('/x/20')).text(), 'fallback')
-  stored = new Response(await readFile('assets/pkg/links_bg.wasm'), {
+  stored = new Response(await readFile('assets/parser.wasm'), {
     headers: { 'Content-Type': 'application/wasm' }
   })
   for (const path of [

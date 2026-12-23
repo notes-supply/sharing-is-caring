@@ -56,10 +56,7 @@ pub fn answer(v: Visit) -> Answer needs { web.Upstream, web.Cache, x.Posts, std.
     if path.starts_with("/media/instagram/") { return attachment(path[17..], origin) ?? plain(404, "Media unavailable.") }
     if v.body.len() > links.LIMIT { return plain(413, "Invalid request body.") }
     let input = if posted { std.text.from_utf8_slice(v.body) ?? return plain(400, "Invalid request body.") } else { path.to_owned() }
-    let link = find(input, origin) catch {
-        web.Refused.Missing => return plain(if posted { 400 } else { 404 }, "Unsupported post URL."),
-        _ => return Answer { headers: [("Cache-Control", "no-store")], ..plain(503, "Upstream unavailable.") },
-    }
+    let link = find(input, origin) catch { why => return refused(why, posted) }
     if route == "/link" {
         return Answer { status: 200, headers: [("Content-Type", "text/plain; charset=utf-8")], body: std.bytes.of_str(link.share_path) }
     }
@@ -74,6 +71,11 @@ pub fn answer(v: Visit) -> Answer needs { web.Upstream, web.Cache, x.Posts, std.
     let shown = page.render(page.Reading { link, origin: "$origin", crawler: reader, translations }, preview)
     let headers: Vec<(str, str)> = [("Vary", "User-Agent"), ("Cache-Control", "no-store"), ("Content-Type", kind)]
     Answer { status: 200, headers, body: std.bytes.of_str(shown) }
+}
+
+priv fn refused(why: web.Refused, posted: bool) -> Answer {
+    if why is .Missing { return plain(if posted { 400 } else { 404 }, "Unsupported post URL.") }
+    Answer { headers: [("Cache-Control", "no-store")], ..plain(503, "Upstream unavailable.") }
 }
 
 priv fn find(input: str, origin: str) -> links.Link needs { web.Upstream, web.Cache } fails { web.Refused } {

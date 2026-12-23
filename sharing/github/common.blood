@@ -1,0 +1,47 @@
+namespace github
+
+pub struct Author { pub login: str = "", pub avatar: str = "" }
+
+pub fn Author.of(user: std.json.Cursor) -> Author {
+    Author { login: json.text(user, ["login"]) ?? "", avatar: json.text(user, ["avatar_url"]) ?? "" }
+}
+
+pub fn preview(move details: content.GitHub, title: str, text: str, author: Author, published: Option<i64>) -> content.Preview {
+    content.Preview {
+        story: content.Story {
+            title: words.excerpt(title, 240, 1)
+            text: words.excerpt(text, 1200, 16)
+            handle: if author.login == "" { .None } else { .Some("@${author.login}") }
+            avatar: web.cdn_url(author.avatar, ["avatars.githubusercontent.com"])
+            published
+        }
+        extra: .GitHub(details)
+    }
+}
+
+pub fn counted(n: u64, unit: str) -> str { "${words.compact(n)} $unit${if n == 1 { "" } else { "s" }}" }
+
+pub fn decoded(raw: str) -> str {
+    let text = ""
+    std.enc.push_percent_decode_lossy(mut text, raw)
+    text
+}
+
+pub fn filename(name: str) -> str {
+    if name.len() <= 100 { return "$name" }
+    let from = name.len() - 96
+    while !name.is_char_boundary(from) { from += 1 }
+    let tail = "${name[from..]}"
+    if (try tail.split_once("/")) is .Ok(parts) { "…/${parts.after}" } else { "…$tail" }
+}
+
+pub fn reference(raw: str) -> str {
+    if raw.len() == 40 && raw.skip_bytes(0, std.text.is_ascii_hexdigit) == 40 { raw[..7].clone() } else { decoded(raw) }
+}
+
+pub fn compare(repo: str, range: str, commits: Option<u64>, move code: Option<content.Code>) -> Option<content.Preview> {
+    let ends = range.split_once("...") ?? return .None
+    let details = content.GitHub { repo: "$repo", context: "Compare", code }
+    if commits is .Some(n) { details.facts.push(counted(n, "commit")) }
+    .Some(preview(details, "${decoded(ends.before)} → ${decoded(ends.after)}", "", Author {}, .None))
+}

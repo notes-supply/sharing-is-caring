@@ -14,3 +14,7 @@ pub struct Paper {
 
 @derive(bind.Pack, std.Json, Eq, Show)
 pub struct Resource { pub label: str, pub url: str }
+
+pub fn Paper.is_notice(paper: Paper) -> bool {
+    paper.kind is "Retracted Publication" | "Retraction of Publication" | "Expression of Concern" | "Published Erratum"
+}

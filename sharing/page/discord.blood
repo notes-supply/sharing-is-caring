@@ -1,0 +1,7 @@
+namespace page.discord
+
+pub fn component(
+    _r: page.Reading, _preview: content.Preview, _media: Vec<content.Media>, _accent: u32, _caption: page.Captions, _quoted: Option<page.Captions>,
+) -> Option<str> { .None }
+
+pub fn track_message(_link: links.Link, _preview: content.Preview) -> Option<str> { .None }

@@ -1,9 +1,9 @@
 const canInstall = typeof window !== 'undefined' && 'serviceWorker' in navigator && 'caches' in window
-const wasm = new URL('./pkg/links_bg.wasm?v=4', import.meta.url)
+const wasm = new URL('./parser.wasm?v=1', import.meta.url)
 let parser
 
 async function load() {
-  const [module, response] = await Promise.all([import('./pkg/links.js'), fetch(wasm)])
+  const [module, response] = await Promise.all([import('./parser.js'), fetch(wasm)])
   const copy = canInstall && response.clone()
   await module.default({ module_or_path: response })
   if (copy) prepareRedirects(copy).catch(() => {})

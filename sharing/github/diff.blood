@@ -1,0 +1,5 @@
+namespace github
+
+pub fn unified(_kind: links.GitHub, _repo: str, _id: str, _change: Option<str>) -> content.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }
+
+pub fn patch(_files: std.json.Cursor, _change: Option<str>) -> Option<content.Code> { .None }

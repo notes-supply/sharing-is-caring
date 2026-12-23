@@ -1,3 +1,56 @@
 namespace research
 
-pub fn fetch(_site: links.Research, _id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }
+pub fn fetch(site: links.Research, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    match site {
+        .Arxiv | .AlphaXiv | .AlphaXivSlug => research.arxiv.fetch(site, id)?,
+        .PubMed | .Pmc => research.pubmed.fetch(site, id)?,
+        .Doi => research.doi.fetch(id)?,
+        .BioRxiv | .MedRxiv => research.preprint.fetch(site, id)?,
+        .Archive => research.archive.fetch(id)?,
+        .OpenReview => research.openreview.fetch(id)?,
+    }
+}
+
+pub fn preview(move paper: content.Paper, title: str, text: str) -> content.Preview fails { web.Refused } {
+    let shown = words.trimmed(title)
+    if shown == "" { fail .Missing }
+    content.Preview { story: content.Story { title: "$shown", text: "${words.trimmed(text)}" }, extra: .Paper(paper), keep_s: 1_800 }
+}
+
+pub fn date(raw: str) -> str {
+    let day = "${raw[..raw.find("T") ?? raw.len()]}"
+    let whole = match day.len() {
+        4 => "$day-01-01",
+        7 => "$day-01",
+        10 => day.clone(),
+        _ => return "",
+    }
+    let shown = words.date(std.time.days_from_civil(std.time.parse_date(whole) ?? return "") * 86_400)
+    match day.len() { 4 => day, 7 => shown[2..].clone(), _ => shown }
+}
+
+pub fn strings(c: std.json.Cursor, path: [str]) -> Vec<str> {
+    let found: Vec<str> = []
+    let values = json.items(c, path, std.u64.MAX)
+    if values.is_empty() { values.push(json.at(c, path) ?? return found) }
+    for value in values {
+        let shown = markup.plain_text(value.as_str() ?? continue)
+        if shown != "" { found.push(shown) }
+    }
+    found
+}
+
+pub fn abstract_text(raw: str) -> str {
+    let sections: Vec<str> = []
+    for part in raw.split("<h4>") {
+        let shown = if (try part.split_once("</h4>")) is .Ok(section) {
+            let label = "${markup.plain_text(section.before).trim_matches(":").trim_end_view()}"
+            let body = markup.plain_text(section.after)
+            if label == "" || label.eq_ignore_ascii_case("abstract") { body } else { "$label: $body" }
+        } else { markup.plain_text(part) }
+        if shown != "" { sections.push(shown) }
+    }
+    std.text.join(sections, "\n")
+}
+
+pub fn counted(n: u64, unit: str) -> str { "${words.exact(n)} $unit${if n == 1 { "" } else { "s" }}" }

@@ -1,0 +1,103 @@
+namespace web
+
+priv fn read(get: Get, status: u16, headers: Vec<(str, str)>, body: [u8], size: u64) -> Result<Outcome, Refused> {
+    let t = Transfer.new(get)
+    if !t.begin(status, headers.clone()) { return try t.finish() }
+    let at: u64 = 0
+    while at < body.len() {
+        let next = std.num.min(at + size, body.len())
+        let pushed = try t.push(body[at..next])
+        if pushed is .Err(why) { return .Err(why) }
+        if pushed is .Ok(true) { break }
+        at = next
+    }
+    try t.finish()
+}
+
+priv fn shown(outcome: Result<Outcome, Refused>) -> str {
+    match outcome {
+        .Ok(.Done(reply)) => "${reply.status} ${std.text.from_utf8_lossy(reply.body)}",
+        .Ok(.Moved(get)) => "to ${get.url}",
+        .Err(why) => "$why",
+    }
+}
+
+priv fn between(body: [u8], size: u64) -> str {
+    shown(read(Get { url: "", read: .Between { start: "player = ", end: "</script>", limit: 5 } }, 200, [], body, size))
+}
+
+test "a capture ends at the first closing tag after its start, however the page is cut" {
+    let page = b"\xff</script>playeplayer = hello</ScRiPt>\xff"
+    for size in 1..=page.len() { assert between(page, size) == "200 hello" }
+}
+
+test "a capture may run to the end of the page" {
+    assert between(b"prefixplayer = value", 3) == "200 value"
+    assert between(b"prefixpla", 3) == "Refused.Missing"
+}
+
+test "both the part before a capture and the capture are bounded" {
+    assert between(b"player = values</script>", 100) == "Refused.TooLarge"
+    let long: Vec<u8> = Vec.filled(BODY_LIMIT + 1, 0)
+    assert between(long, 64 * 1024) == "Refused.TooLarge"
+}
+
+test "an error status ends the transfer before its body" {
+    for status in [204u16, 200, 299] { assert shown(read(Get { url: "" }, status, [], b"ok", 1)) == "$status ok" }
+    for status in [301u16, 404, 429, 500] {
+        let t = Transfer.new(Get { url: "" })
+        assert !t.begin(status, [])
+        assert (try t.finish()) is .Err(.Status(code)) && code == status
+    }
+    assert shown(read(Get { url: "", read: .Headers }, 404, [], b"body", 1)) == "404 "
+    assert shown(read(Get { url: "", read: .All(3) }, 200, [], b"body", 4)) == "Refused.TooLarge"
+    assert shown(read(Get.prefix("", 2), 206, [], b"body", 4)) == "206 bo"
+}
+
+priv fn moved(follow: Follow, url: str, status: u16, to: str) -> str {
+    shown(read(Get { url: "$url", header: .Some(("Accept", "a/b")), follow }, status, [("location", "$to")], b"", 1))
+}
+
+test "a renamed GitHub page is followed only to the same route" {
+    assert moved(.GitHubPage, "https://github.com/a/b", 301, "https://github.com/c/d") == "to https://github.com/c/d"
+    assert moved(.GitHubPage, "https://github.com/a/b/pull/1", 301, "https://github.com/c/d/pull/1") == "to https://github.com/c/d/pull/1"
+    for to in ["https://github.com/c/d/pull/2", "https://github.com/c", "https://github.com/../d/pull/1", "https://example.org/c/d/pull/1", ""] {
+        assert moved(.GitHubPage, "https://github.com/a/b/pull/1", 301, to) == "Refused.Status { code: 301 }"
+    }
+    assert moved(.GitHubPage, "https://github.com/a/b", 302, "https://github.com/c/d") == "Refused.Status { code: 302 }"
+    assert moved(.Nothing, "https://github.com/a/b", 301, "https://github.com/c/d") == "Refused.Status { code: 301 }"
+}
+
+test "a renamed Hub repository keeps its kind and query" {
+    for to in ["/api/models/c/d", "https://huggingface.co/api/models/c/d?x=1"] {
+        assert moved(.HubApi, "https://huggingface.co/api/models/a/b?expand=c", 307, to) == "to https://huggingface.co/api/models/c/d?expand=c"
+    }
+    for to in ["/api/datasets/c/d", "/api/models/c", "/api/models/c/d/e", "https://example.org/api/models/c/d"] {
+        assert moved(.HubApi, "https://huggingface.co/api/models/a/b", 307, to) == "Refused.Status { code: 307 }"
+    }
+    let get = Get { url: "https://huggingface.co/api/models/a/b", header: .Some(("Accept", "a/b")), follow: .HubApi }
+    assert get.moved(301, "/api/models/c/d") is .Some(next) && next.header is .None
+}
+
+test "a moved GitHub API answer names its new address in the body" {
+    let get = Get { url: "https://api.github.com/repos/a/b", follow: .GitHubApi }
+    let body = b"{\"message\":\"Moved Permanently\",\"url\":\"https://api.github.com/repositories/42/pulls/1\"}"
+    assert shown(read(get, 301, [], body, 7)) == "to https://api.github.com/repositories/42/pulls/1"
+    assert shown(read(get, 301, [], b"{\"message\":\"Moved Permanently\",\"url\":\"https://api.github.com/user\"}", 7)) == "Refused.Status { code: 301 }"
+    assert shown(read(get, 200, [], body, 7)).starts_with("200 {")
+}
+
+priv layer Upstream.Limits: Upstream needs { std.sys.Clock } {
+    fn send_all(gets: [Get]) -> Vec<Result<Reply, Refused>> {
+        [Result<Reply, Refused>.Ok(Reply { status: get.ms_left(std.sys.Clock.now()).to_u16() }) for get in gets]
+    }
+}
+
+test "a deadline shortens every request made under it" {
+    provide { std.sys.Clock.Fixed, Upstream.Limits } {
+        provide { Upstream.Within(1_000) } {
+            let gets = [Get { url: "" }, Get { url: "", ms: 200 }]
+            assert [(if reply is .Ok(r) { r.status } else { 0 }) for reply in Upstream.send_all(gets)] == [1_000, 200]
+        }
+    }
+}

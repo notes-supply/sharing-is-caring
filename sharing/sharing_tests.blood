@@ -1,0 +1,7 @@
+namespace sharing
+
+test "a shared form gives its first link" {
+    assert received("title=No&text=See+https%3A%2F%2Fx.com%2Fa_b-c%2F1+now") == "/#share=https%3A%2F%2Fx%2Ecom%2Fa%5Fb%2Dc%2F1"
+    assert received("url=ftp%3A%2F%2Fa&text=HTTP%3A%2F%2Fa.b") == "/#share=HTTP%3A%2F%2Fa%2Eb"
+    for form in ["", "url=https%3A%2F%2F", "other=https%3A%2F%2Fa.b"] { assert received(form) == "/#share=" }
+}
