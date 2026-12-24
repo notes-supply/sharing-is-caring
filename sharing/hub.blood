@@ -44,7 +44,7 @@ priv fn repository(folder: str, key: str, fields: str) -> str {
 priv fn read(kind: links.Hub, body: [u8]) -> content.Preview fails { web.Refused } {
     let data = std.json.Cursor.new(body)
     if is_closed(data) { fail .Missing }
-    let title = first([text(data, "cardData.title title fullname user name"), last_part(text(data, "id"))])
+    let title = title_of(data)
     if title == "" { fail .Invalid }
     let (shown, owner) = identity(kind, data)
     let about = first([text(data, "cardData.short_description summary details"), paragraph(text(data, "description"))])
@@ -61,6 +61,11 @@ priv fn read(kind: links.Hub, body: [u8]) -> content.Preview fails { web.Refused
 
 priv fn is_closed(data: std.json.Cursor) -> bool {
     ["private", "disabled", "hidden"].any({ mark => flag(data, mark) }) || !(text(data, "visibility") is "" | "public")
+}
+
+priv fn title_of(data: std.json.Cursor) -> str {
+    let parts = text(data, "id").split("/")
+    first([text(data, "cardData.title title fullname user name"), parts[parts.len() - 1].clone()])
 }
 
 priv fn identity(kind: links.Hub, data: std.json.Cursor) -> (content.HubKind, str) {
@@ -80,7 +85,6 @@ priv fn identity(kind: links.Hub, data: std.json.Cursor) -> (content.HubKind, st
 }
 
 priv fn facts(data: std.json.Cursor) -> Vec<str> {
-    let first_item = if public_items(data).get_cloned(0) is .Some(item) { last_part(text(item, "id")) } else { "" }
     let shown: Vec<str> = []
     for fact in [
         sentence(first([text(data, "pipeline_tag"), tag(data, "task_categories:")])),
@@ -97,7 +101,7 @@ priv fn facts(data: std.json.Cursor) -> Vec<str> {
         sentence(text(data, "status")),
         text(data, "author.name"),
         if json.count(data, ["numFollowers"]) is .Some(n) && n > 0 { words.counted(n, "follower") } else { "" },
-        first_item,
+        if public_items(data).get_cloned(0) is .Some(item) { title_of(item) } else { "" },
     ] {
         let short = words.excerpt(fact, 120, 1)
         if !(short is "" | "Other" | "Unknown") && !shown.contains(short) { shown.push(short) }
@@ -137,11 +141,6 @@ priv fn counted(unit: str, value: str) -> (str, str) {
 priv fn first(options: Vec<str>) -> str {
     for option in options { if option != "" { return option.clone() } }
     ""
-}
-
-priv fn last_part(path: str) -> str {
-    let parts = path.split("/")
-    parts[parts.len() - 1].clone()
 }
 
 priv fn text(data: std.json.Cursor, paths: str) -> str {
