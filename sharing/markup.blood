@@ -117,7 +117,8 @@ pub fn plain_text(html: str) -> str {
     let text = "${html[..at]}"
     while next_tag(html, mut at) is .Some(tag) {
         if ["br", "p", "/p", "div", "/div", "li"].any({ name => tag.is(name) }) { text.push(" ") }
-        if !tag.is("script") && !tag.is("style") { text.push(tag.text) }
+        let is_code = !tag.closed && (tag.is("script") || tag.is("style"))
+        if !is_code { text.push(tag.text) }
     }
     std.text.join(words.split(decode_entities(text)), " ")
 }
