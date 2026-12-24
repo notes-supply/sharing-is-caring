@@ -8,7 +8,7 @@ import re
 import time
 from urllib.parse import urlsplit
 
-BROWSER = "Mozilla/5.0"
+VISITOR = "Sharing"
 CRAWLERS = "Discordbot/2.0", "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)"
 FILES = {
     "/": "text/html",
@@ -48,7 +48,7 @@ url = urlsplit(options.url)
 connect = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
 
 
-def ask(path, agent=BROWSER, body=None):
+def ask(path, agent=VISITOR, body=None):
     headers = {"User-Agent": agent}
     if options.version:
         headers["Cloudflare-Workers-Version-Overrides"] = f'sharing-is-caring="{options.version}"'
