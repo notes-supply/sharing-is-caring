@@ -170,7 +170,7 @@ priv fn inside_decoration(title: str) -> (u64, u64) {
 priv fn followers(music: content.Music) -> str {
     let .Some(artist) = music.profile else { return "" }
     let name = if page.is_label(artist.name) { "[${artist.name}](${artist.url})" } else { words.markdown(artist.name) }
-    "$name · ${page.counted(artist.followers, "follower", true)}"
+    "$name · ${words.counted(artist.followers, "follower")}"
 }
 
 priv fn tracklist(music: content.Music, shown: u64, url: str) -> str {

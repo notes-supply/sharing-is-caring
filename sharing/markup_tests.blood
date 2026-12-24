@@ -38,7 +38,6 @@ test "a div is read with everything inside it" {
     assert tags[0].has_class("y") && !tags[0].has_class("z")
     assert std.text.join(text(tags, 0), "") == "One twothree"
     assert std.text.join(text(tags, 2), "") == "two"
-    assert tags[2].parent == .Some(1)
     assert div(source, "c", 1_000) is .None
 }
 

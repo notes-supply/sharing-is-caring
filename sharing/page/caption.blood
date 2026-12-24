@@ -29,10 +29,6 @@ pub fn Captions.new(story: content.Story, versions: Vec<(links.Language, str)> =
 
 pub fn Captions.full(c: Captions) -> str { std.text.join([entry.whole(.Markdown) for entry in c.entries], "\n\n") }
 
-pub fn Captions.body(c: Captions, compact: bool, budget: u64, url: str) -> Option<str> {
-    if compact { c.fit(budget, url) } else { .Some(c.full()) }
-}
-
 pub fn Captions.open_graph(c: Captions, budget: u64) -> str { c.within(budget, .Plain, "") ?? "" }
 
 pub fn Captions.fit(c: Captions, budget: u64, original: str) -> Option<str> { c.within(budget, .Markdown, original) }

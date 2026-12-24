@@ -20,3 +20,8 @@ pub fn compact(n: u64) -> str {
     let whole = tenths / 10
     if tenths % 10 == 0 { "$whole$suffix" } else { "$whole.${tenths % 10}$suffix" }
 }
+
+pub fn counted(n: u64, unit: str, short: bool = true) -> str {
+    let number = if short { compact(n) } else { exact(n) }
+    if n == 1 { "$number $unit" } else if unit == "reply" { "$number replies" } else { "$number ${unit}s" }
+}

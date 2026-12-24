@@ -15,14 +15,9 @@ pub fn counts_line(post: links.Post, counts: content.Counts, short: bool) -> str
         (if is_player { .None } else { counts.views }, view),
     ]
     for (count, word) in order {
-        if count is .Some(n) { shown.push(counted(n, word, short)) }
+        if count is .Some(n) { shown.push(words.counted(n, word, short)) }
     }
     std.text.join(shown, " · ")
-}
-
-pub fn counted(n: u64, word: str, short: bool) -> str {
-    let number = if short { words.compact(n) } else { words.exact(n) }
-    if n == 1 { "$number $word" } else if word == "reply" { "$number replies" } else { "$number ${word}s" }
 }
 
 pub fn byline(music: content.Music, link: links.Link) -> str {

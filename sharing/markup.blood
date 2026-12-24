@@ -5,7 +5,6 @@ pub struct Tag {
     pub attrs: Vec<(str, str)> = []
     pub text: str = ""
     pub closed: bool = false
-    pub parent: Option<u64> = .None
     pub end: u64 = 0
 }
 
@@ -90,7 +89,6 @@ pub fn div(html: str, id: str, limit: u64) -> Option<Vec<Tag>> {
             }
             if open.is_empty() { break }
         } else if tag.name != "!" {
-            tag.parent = open.get_cloned(open.len().saturating_sub(1))
             if !tag.closed && !is_void(tag.name) { open.push(here) }
             if open.is_empty() && here == 0 {
                 tags.push(tag)
