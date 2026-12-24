@@ -46,7 +46,7 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
         accent: post.accent
         player: page.player.tags(post.link, preview.extra)
         media
-        avatar: if is_slack { portrait(story) } else { .None }
+        avatar: if is_slack && story.avatar is .Some(url) { .Some((url.clone(), author(story))) } else { .None }
         component: if is_player || !r.crawler.is_discord() { .None } else { page.discord.component(post, r.origin) }
         extra: page.discord.track_message(post).map { move message => ("discord_message", std.json.encode(message)) }
     }
@@ -54,10 +54,6 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
 }
 
 pub fn author(story: content.Story) -> str { story.handle.clone() ?? story.title.clone() }
-
-priv fn portrait(story: content.Story) -> Option<content.Media> {
-    .Some(content.Media { image: story.avatar.clone()?, alt: author(story) })
-}
 
 priv fn selected(link: links.Link, story: content.Story) -> Vec<content.Media> {
     match link.media_index {

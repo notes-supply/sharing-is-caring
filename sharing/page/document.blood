@@ -9,7 +9,7 @@ pub struct Document {
     pub accent: u32
     pub player: str = ""
     pub media: Vec<content.Media> = []
-    pub avatar: Option<content.Media> = .None
+    pub avatar: Option<(str, str)> = .None
     pub component: Option<str> = .None
     pub extra: Option<(str, str)> = .None
 }
@@ -41,8 +41,11 @@ pub fn Document.answer(d: Document, r: Reading) -> str {
     tag(mut out, "twitter:description", d.description)
     if d.media.len() > 0 {
         picture_tags(mut out, "twitter:image", d.media[0])
-    } else if d.avatar is .Some(avatar) {
-        for key in ["og:image", "twitter:image"] { picture_tags(mut out, key, avatar) }
+    } else if d.avatar is .Some((url, name)) {
+        for key in ["og:image", "twitter:image"] {
+            tag(mut out, key, url)
+            tag(mut out, "$key:alt", name)
+        }
     } else if r.link.post is .Shared(_, _) {
         tag(mut out, "twitter:image", "${r.origin}/icon.png")
     }
