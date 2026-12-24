@@ -1,5 +1,129 @@
 namespace github
 
-pub fn unified(_kind: links.GitHub, _repo: str, _id: str, _change: Option<str>) -> content.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }
+priv const HUNK_LINES: u64 = 10
 
-pub fn patch(_files: std.json.Cursor, _change: Option<str>) -> Option<content.Code> { .None }
+priv struct Change {
+    name: str
+    place: str
+    lines: content.Changes
+    text: str
+    start: content.Start
+}
+
+priv fn files(repo: str, id: str, selected: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let diff = load(code("https://patch-diff.githubusercontent.com/raw/$repo/pull/$id.diff"))?
+    let found = change(diff, selected) ?? fail .Missing
+    let details = content.GitHub {
+        repo: "$repo"
+        context: "Pull request #$id · Files"
+        changes: .Some(found.lines)
+        code: .Some(.Patch { path: found.place.clone(), text: found.text.clone(), start: .Some(found.start) })
+    }
+    preview(details, filename(found.name), "", Author {}, .None)
+}
+
+priv fn commit(repo: str, hash: str, selected: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let replies = web.Upstream.send_all([data("$repo/commit/$hash"), code("https://github.com/$repo/commit/$hash.diff")])
+    if replies[0] is .Err(why) { fail why }
+    let body = text(replies[0])
+    let about = std.json.Cursor.new(body)
+    let route = json.at(about, ["payload", "commitRoute"]) ?? fail .Invalid
+    let found = json.at(route, ["commit"]) ?? fail .Invalid
+    let details = content.GitHub {
+        repo: "$repo"
+        context: "Commit ${(json.text(found, ["oid"]) ?? hash.clone())[..7]}"
+        facts: counts([(json.count(route, ["headerInfo", "filesChanged"]), "file")])
+        changes: changes(route, ["headerInfo", "additions"], ["headerInfo", "deletions"])
+        code: patch(text(replies[1]), selected)
+    }
+    let title = without_last(json.text(about, ["meta", "title"]) ?? fail .Invalid, " · ")
+    let message = if details.code.is_some() { "" } else { visible(json.text(found, ["bodyMessageHtml"]) ?? "") }
+    let writer = Author {}
+    for user in json.items(found, ["authors"], 1) { writer = Author.of(user) }
+    preview(details, title, message, writer, words.seconds(json.text(found, ["authoredDate"]) ?? ""))
+}
+
+priv fn compare(repo: str, range: str, selected: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let replies = web.Upstream.send_all([html("$repo/compare/$range"), code("https://github.com/$repo/compare/$range.diff")])
+    if replies[0] is .Err(why) { fail why }
+    let shown = text(replies[0])
+    let details = content.GitHub {
+        repo: "$repo"
+        context: "Compare"
+        facts: counts([(counter(shown, "Commits\n"), "commit"), (counter(shown, "Files changed\n"), "file")])
+        code: patch(text(replies[1]), selected)
+    }
+    let (base, head) = cut(range, "...")
+    preview(details, "${decoded(base)} → ${decoded(head)}", "", Author {}, .None)
+}
+
+pub fn counter(shown: str, label: str) -> Option<u64> {
+    let at = shown.find(label) ?? return .None
+    let near = "${shown[at..shown.floor_char_boundary(std.num.min(at + 200, shown.len()))]}"
+    number(cut(cut(near, "title=\"").1, "\"").0)
+}
+
+priv fn patch(diff: str, selected: str) -> Option<content.Code> {
+    let found = change(diff, selected)?
+    let path = words.excerpt(found.name, 150, 1)
+    if found.place != "" { path.push(" · ${found.place}") }
+    .Some(.Patch { path, text: found.text.clone(), start: .Some(found.start) })
+}
+
+priv fn change(diff: str, selected: str) -> Option<Change> {
+    let line = if selected.len() > 64 { cut(selected[64..], "-").0 } else { "" }
+    for file in "\n$diff".split("\ndiff --git ") {
+        let lines = file.lines()
+        let name = if lines.is_empty() { "" } else { cut(lines[0], " b/").1 }
+        if name == "" || selected != "" && !selected.starts_with(hash(name)) { continue }
+        let first = lines.find_index({ line => line.starts_with("@@ ") }) ?? continue
+        let hunks = lines.slice(first, lines.len())
+        let (text, start) = hunk(hunks, line)?
+        let place = if line == "" { "" } else { "${if line.starts_with("L") { "Original line" } else { "Line" }} ${line[1..]}" }
+        let lines = content.Changes { added: marked(hunks, "+"), removed: marked(hunks, "-") }
+        return .Some(Change { name, place, lines, text, start })
+    }
+    .None
+}
+
+priv fn hash(name: str) -> str { std.text.to_hex(std.crypto.sha256(name).to_vec()) }
+
+priv fn marked(lines: Vec<str>, mark: str) -> u64 { lines.filter({ line => line.starts_with(mark) }).len() }
+
+priv fn hunk(lines: Vec<str>, target: str) -> Option<(str, content.Start)> {
+    let is_old = target.starts_with("L")
+    let wanted = if target == "" { 0 } else { std.num.parse_u64(target[1..]) ?? return .None }
+    let at = content.Start { old: 0, new: 0 }
+    let before = at
+    for i in 0..lines.len() {
+        let line = lines[i]
+        if line.starts_with("\\") { continue }
+        if line.starts_with("@@") {
+            at = opening(line)?
+            continue
+        }
+        let is_added = line.starts_with("+")
+        let is_removed = line.starts_with("-")
+        let is_wanted = if target == "" { is_added || is_removed } else if is_old { !is_added && at.old == wanted } else { !is_removed && at.new == wanted }
+        if is_wanted {
+            let leads = !lines[i - 1].starts_with("@@") && lines[i - 1].trim() != ""
+            let from = if leads { i - 1 } else { i }
+            let to = i + 1
+            while to < std.num.min(lines.len(), i + HUNK_LINES) && !lines[to].starts_with("@@") {
+                to += 1
+                if lines[to - 1].starts_with(" ") { break }
+            }
+            return .Some((std.text.join(lines.slice(from, to), "\n"), if leads { before } else { at }))
+        }
+        before = at
+        if !is_added { at.old += 1 }
+        if !is_removed { at.new += 1 }
+    }
+    .None
+}
+
+priv fn opening(line: str) -> Option<content.Start> {
+    let parts = line.split(" ")
+    if parts.len() < 3 { return .None }
+    .Some(content.Start { old: number(cut(parts[1], ",").0[1..])?, new: number(cut(parts[2], ",").0[1..])? })
+}

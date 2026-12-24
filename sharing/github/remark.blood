@@ -1,0 +1,85 @@
+namespace github
+
+priv const DIFF_LINES: u64 = 8
+
+pub struct Remark {
+    pub author: Author = Author {}
+    pub published: Option<i64> = .None
+    pub body: str = ""
+}
+
+pub fn Remark.of(tags: Vec<markup.Tag>) -> Remark {
+    let found = Remark {}
+    for i in 0..tags.len() {
+        let tag = tags[i]
+        if found.author.login == "" { found.author = named(tag) }
+        if found.published is .None && tag.is("relative-time") { found.published = words.seconds(tag.attr("datetime") ?? "") }
+        if tag.has_class("markdown-body") {
+            found.body = prose(std.text.join(markup.text(tags, i), ""))
+            break
+        }
+    }
+    found
+}
+
+priv fn named(tag: markup.Tag) -> Author {
+    if tag.has_class("author") {
+        let login = (tag.attr("href") ?? "").strip_prefix("/") ?? return Author {}
+        return Author { avatar: "https://avatars.githubusercontent.com/$login?s=96", login }
+    }
+    let login = (tag.attr("alt") ?? "").strip_prefix("@") ?? return Author {}
+    if tag.is("img") { Author { login, avatar: tag.attr("src") ?? "" } } else { Author {} }
+}
+
+priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let card = load(fragment("$repo/issues/$id/hovercard"))?
+    let is_pull = card.contains("pull-request-hovercard")
+    let key = "pullRequestOrIssueId&quot;:"
+    let from = (card.find(key) ?? fail .Missing) + key.len()
+    let node = "${if is_pull { "011:PullRequest" } else { "05:Issue" }}${card[from..card.skip_bytes(from, std.text.is_ascii_digit)]}"
+    let timeline = "$repo/timeline_focused_item?anchor=$anchor&id=${std.enc.base64_str(node, .Standard)}"
+    let shown = load(fragment(timeline))?
+    let tags = markup.div(shown, anchor, 64 * 1024) ?? fail .Missing
+    let found = Remark.of(tags)
+    let title = "Comment"
+    let details = content.GitHub { repo: "$repo", context: "${if is_pull { "Pull request" } else { "Issue" }} #$id" }
+    if anchor.starts_with("pullrequestreview-") { title = verdict(tags) }
+    if anchor.starts_with("discussion_r") {
+        let (place, text) = thread(shown[..shown.find("id=\"$anchor\"") ?? 0]) ?? fail .Missing
+        title = place
+        details.code = .Some(.Patch { path: "", text, start: .None })
+    }
+    preview(details, title, found.body, found.author, found.published)
+}
+
+priv fn verdict(tags: Vec<markup.Tag>) -> str {
+    for tag in tags {
+        if tag.text.contains("approved these changes") { return "Approved" }
+        if tag.text.contains("requested changes") { return "Changes requested" }
+        if tag.is("relative-time") { break }
+    }
+    "Review"
+}
+
+priv fn thread(before: str) -> Option<(str, str)> {
+    let at = before.rfind("<review-thread-collapsible") ?? return .None
+    let diff: view str = before[..before.find_from("js-inline-comments", at) ?? before.len()]
+    let path = ""
+    let number = ""
+    let lines: Vec<str> = []
+    let inside = false
+    while markup.next_tag(diff, mut at, { _, _ => true }) is .Some(tag) {
+        let shown = markup.decode_entities(tag.text)
+        if path == "" && tag.has_class("text-mono") { path = shown.trim() }
+        if tag.attr("data-line-number") is .Some(n) { number = n }
+        if tag.is("/td") { inside = false }
+        if inside { lines[lines.len() - 1].push(shown) }
+        if tag.has_class("blob-code-inner") {
+            let sign = if tag.has_class("blob-code-marker-addition") { "+" } else if tag.has_class("blob-code-marker-deletion") { "-" } else { " " }
+            lines.push("$sign$shown")
+            inside = true
+        }
+    }
+    let shown = ["${words.trimmed_end(line)}" for line in lines.view_of()[lines.len().saturating_sub(DIFF_LINES)..]]
+    .Some((if number == "" { path } else { "$path · line $number" }, std.text.join(shown, "\n")))
+}

@@ -4,33 +4,14 @@ pub fn avatars(preview: content.Preview) -> cards.Avatars needs { web.Upstream }
     let .GitHub(details) = preview.extra else { return cards.Avatars {} }
     let .Some(repo) = details.repository else { return cards.Avatars {} }
     let owner = if cards.cover(preview.story, details).is_some() { avatar_id(preview.story.avatar ?? "") } else { Option<u64>.None }
-    let people = if repo.avatar_ids.is_empty() && (repo.authors ?? 0) > 0 { contributors(details.repo) } else { repo.avatar_ids.clone() }
-    people.truncate(3)
-    let wanted: Vec<u64> = []
-    if owner is .Some(id) { wanted.push(id) }
-    for id in people { if !wanted.contains(id) { wanted.push(id) } }
-    if wanted.is_empty() { return cards.Avatars {} }
-    let gets = [github.avatar(id) for id in wanted]
-    let replies = web.Upstream.send_all(gets)
-    let photos: Map<u64, Vec<u8>> = Map.new()
-    for i in 0..wanted.len() { if replies[i] is .Ok(reply) { photos.insert(wanted[i], reply.body.clone()) } }
-    let found = cards.Avatars {}
-    if owner is .Some(id) { found.owner = photos.lookup(id) ?? [] }
-    for id in people { if photos.remove(id) is .Some(photo) { found.contributors.push(photo) } }
-    found
+    let ids = repo.avatar_ids.clone()
+    if owner is .Some(id) { ids.push(id) }
+    let photos = [if reply is .Ok(photo) { photo.body.clone() } else { [] } for reply in web.Upstream.send_all([github.avatar(id) for id in ids])]
+    cards.Avatars { owner: if owner.is_some() { photos.pop() ?? [] } else { [] }, contributors: photos }
 }
 
 pub fn avatar_id(url: str) -> Option<u64> {
     let rest = url.strip_prefix("https://avatars.githubusercontent.com/u/") ?? return .None
     let id = std.num.parse_u64(rest[..rest.find("?") ?? rest.len()]) ?? return .None
     if id > 0 { .Some(id) } else { .None }
-}
-
-priv fn contributors(repo: str) -> Vec<u64> needs { web.Upstream } {
-    let found: Vec<u64> = []
-    let reply = web.send(github.sidebar("https://api.github.com/repos/$repo/contributors?per_page=3")) ?? return found
-    for person in json.items(std.json.Cursor.new(reply.body), [], 3) {
-        if avatar_id(json.text(person, ["avatar_url"]) ?? "") is .Some(id) { found.push(id) }
-    }
-    found
 }

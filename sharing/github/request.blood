@@ -1,29 +1,28 @@
 namespace github
 
-priv const JSON: (str, str) = ("Accept", "application/json")
-priv const API: (str, str) = ("Accept", "application/vnd.github.text+json")
+priv const PAGE_LIMIT: u64 = 1024 * 1024
+priv const CODE_LIMIT: u64 = 256 * 1024
 
-pub fn api(path: str) -> web.Get {
-    web.Get { url: "https://api.github.com/$path", header: .Some(API), ms: 2_500, read: .All(512 * 1024), follow: .GitHubApi }
+priv fn site(path: str, header: Option<(str, str)>) -> web.Get {
+    web.Get { url: "https://github.com/$path", header: header.clone(), read: .First(PAGE_LIMIT) }
 }
 
-pub fn count(path: str) -> web.Get {
-    let join = if path.contains("?") { "&" } else { "?" }
-    web.Get { url: "https://api.github.com/$path${join}per_page=1", header: .Some(API), ms: 1_250, read: .First(128) }
-}
+pub fn html(path: str) -> web.Get { site(path, .None) }
 
-pub fn site(path: str, bytes: u64) -> web.Get {
-    web.Get { follow: .GitHubPage, ..web.Get.prefix("https://github.com/$path", bytes) }
-}
+pub fn data(path: str) -> web.Get { site(path, .Some(("Accept", "application/json"))) }
 
-pub fn sidebar(url: str) -> web.Get {
-    web.Get { url: "$url", header: .Some(JSON), ms: 1_750, read: .All(16 * 1024), follow: .GitHubPage }
-}
+pub fn fragment(path: str) -> web.Get { site(path, .Some(("X-Requested-With", "XMLHttpRequest"))) }
 
-pub fn diff(path: str, bytes: u64) -> web.Get {
-    web.Get { url: "https://api.github.com/$path", header: .Some(("Accept", "application/vnd.github.diff")), ms: 2_000, read: .First(bytes) }
-}
+pub fn code(url: str) -> web.Get { web.Get { url: "$url", read: .First(CODE_LIMIT) } }
 
 pub fn avatar(id: u64) -> web.Get {
     web.Get { url: "https://avatars.githubusercontent.com/u/$id?s=84&v=4", ms: 750, read: .All(32 * 1024) }
+}
+
+pub fn text(reply: Result<web.Reply, web.Refused>) -> str {
+    if reply is .Ok(found) { std.text.from_utf8_lossy(found.body) } else { "" }
+}
+
+pub fn load(move get: web.Get) -> str needs { web.Upstream } fails { web.Refused } {
+    std.text.from_utf8_lossy(web.send(move get)?.body)
 }

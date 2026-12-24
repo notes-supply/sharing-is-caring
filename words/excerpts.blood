@@ -52,6 +52,8 @@ pub fn excerpt(raw: str, bytes: u64, lines: u64) -> str {
     "${without_end(text[..kept], "…")}…"
 }
 
+pub fn joined(parts: [str], gap: str) -> str { std.text.join([part.clone() for part in parts if part != ""], gap) }
+
 priv fn is_blank(text: view str, at: u64) -> bool { std.text.is_whitespace(text.decode_char(at).c) }
 
 priv fn line_end(text: str, lines: u64) -> u64 {

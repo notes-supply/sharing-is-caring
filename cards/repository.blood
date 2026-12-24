@@ -83,7 +83,7 @@ priv fn Canvas.metrics(mut c: Canvas, repo: content.Repository, photos: bool, to
         let icon: Icon = match metric {
             .Stars => .Star,
             .Forks => .Fork,
-            .Contributors | .Authors => .People,
+            .Contributors => .People,
             .Watchers => .Person,
             _ => .Tag,
         }
