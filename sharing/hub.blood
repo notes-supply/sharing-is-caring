@@ -2,29 +2,36 @@ namespace hub
 
 pub const SITE: str = "https://huggingface.co"
 priv const HEAD_BYTES: u64 = 32 * 1024
-priv const POST_BYTES: u64 = 192 * 1024
-priv const ABOUT_THE_SITE: str = "democratize artificial intelligence"
+priv const SLOGAN: str = "democratize artificial intelligence"
+priv const SPELLINGS: str = """
+    3D ML Hub A10G AGPL GFDL LGPL EUPL WTFPL GGUF JSON ONNX PEFT PyTorch timm vLLM OpenVINO OpenCLIP CoreML NeMo LeRobot spaCy
+    fastai fastText SetFit ESPnet ExecuTorch TensorBoard PaddlePaddle OpenRAIL OpenMDW CreativeML BigScience BigCode DeepFloyd
+    """
 
 pub fn fetch(kind: links.Hub, key: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    if kind is .Blog { return article(key)? }
-    if kind is .Post { return post(key)? }
-    let gets = [web.Get { url: "$SITE/api/$path", follow: .HubApi } for path in addresses(kind, key)]
-    for reply in web.Upstream.send_all(gets) {
-        if reply is .Ok(found) && read(kind, std.json.Cursor.new(found.body)) is .Some(preview) { return preview }
-    }
-    if kind is .Profile { fetch(.Model, key)? } else { fail .Missing }
-}
-
-priv fn addresses(kind: links.Hub, key: str) -> Vec<str> {
-    match kind {
-        .Model => [repository("models", key, "gated tags downloads pipeline_tag library_name safetensors gguf")],
+    let model = repository("models", key, "gated tags downloads pipeline_tag library_name safetensors gguf")
+    let paths: Vec<str> = match kind {
+        .Blog => return article(key)?,
+        .Post => return post(key)?,
+        .Model => [model],
         .Dataset => [repository("datasets", key, "gated tags downloads description")],
         .Space => [repository("spaces", key, "sdk runtime cardData visibility")],
-        .Paper => ["papers/$key"],
-        .Collection => ["collections/$key"],
-        .Profile => ["organizations/$key/overview", "users/$key/overview"],
-        .Blog | .Post => [],
+        .Paper | .Collection => ["${kind.prefix()}$key"],
+        .Profile => ["organizations/$key/overview", "users/$key/overview", model],
     }
+    let why = web.Refused.Missing
+    for reply in web.Upstream.send_all([web.Get { url: "$SITE/api/$path" } for path in paths]) {
+        let found = match reply {
+            .Ok(answer) => try read(kind, answer.body),
+            .Err(refused) => Result<content.Preview, web.Refused>.Err(refused),
+        }
+        match found {
+            .Ok(preview) => return preview.clone(),
+            .Err(.Missing | .Status(401 | 404)) => {}
+            .Err(refused) => why = refused,
+        }
+    }
+    fail why
 }
 
 priv fn repository(folder: str, key: str, fields: str) -> str {
@@ -34,20 +41,22 @@ priv fn repository(folder: str, key: str, fields: str) -> str {
     "$folder/$key?expand=$query"
 }
 
-pub fn read(kind: links.Hub, data: std.json.Cursor) -> Option<content.Preview> {
-    if is_closed(data) { return .None }
-    let id = text(data, "id")
-    let title = first([text(data, "cardData.title title fullname user name"), cards.after_last(id, "/")])
-    if title == "" { return .None }
+priv fn read(kind: links.Hub, body: [u8]) -> content.Preview fails { web.Refused } {
+    let data = std.json.Cursor.new(body)
+    if is_closed(data) { fail .Missing }
+    let title = first([text(data, "cardData.title title fullname user name"), last_part(text(data, "id"))])
+    if title == "" { fail .Invalid }
     let (shown, owner) = identity(kind, data)
     let about = first([text(data, "cardData.short_description summary details"), paragraph(text(data, "description"))])
-    let body = if about == "" { opening(data) } else { std.text.join(words.split(about), " ") }
+    let body = if about == "" { first_comment(data) } else { std.text.join(words.split(about), " ") }
     let story = content.Story {
         title: words.excerpt(title, 320, 1)
-        text: if shown is .Paper { body } else { words.excerpt(body, 600, 8) }
+        text: words.excerpt(body, if shown is .Paper { 6_000 } else { 600 }, 8)
     }
-    let details = content.Hub { kind: shown, owner, facts: facts(data), stats: stats(data), base_model: base_model(data, id) }
-    .Some(content.Preview { story, extra: .Hub(details) })
+    content.Preview {
+        story
+        extra: .Hub(content.Hub { kind: shown, owner, facts: facts(data), stats: stats(data), base_model: base_model(data) })
+    }
 }
 
 priv fn is_closed(data: std.json.Cursor) -> bool {
@@ -65,12 +74,13 @@ priv fn identity(kind: links.Hub, data: std.json.Cursor) -> (content.HubKind, st
         .Space => (.Space, owner),
         .Paper => (.Paper, "arXiv $id"),
         .Collection => (.Collection, text(data, "owner.name")),
-        .Profile => (if text(data, "user") == "" { .Organization } else { .Profile }, "@${text(data, "user name")}"),
+        .Profile if id == "" => (if text(data, "user") == "" { .Organization } else { .Profile }, "@${text(data, "user name")}"),
         _ => (.Model, owner),
     }
 }
 
 priv fn facts(data: std.json.Cursor) -> Vec<str> {
+    let first_item = if public_items(data).get_cloned(0) is .Some(item) { last_part(text(item, "id")) } else { "" }
     let shown: Vec<str> = []
     for fact in [
         sentence(first([text(data, "pipeline_tag"), tag(data, "task_categories:")])),
@@ -87,7 +97,7 @@ priv fn facts(data: std.json.Cursor) -> Vec<str> {
         sentence(text(data, "status")),
         text(data, "author.name"),
         if json.count(data, ["numFollowers"]) is .Some(n) { github.counted(n, "follower") } else { "" },
-        if public_items(data).get_cloned(0) is .Some(item) { cards.after_last(text(item, "id"), "/") } else { "" },
+        first_item,
     ] {
         let short = words.excerpt(fact, 120, 1)
         if !(short is "" | "Other" | "Unknown") && !shown.contains(short) { shown.push(short) }
@@ -96,27 +106,42 @@ priv fn facts(data: std.json.Cursor) -> Vec<str> {
 }
 
 priv fn stats(data: std.json.Cursor) -> Vec<content.Stat> {
-    let items = public_items(data)
+    let hardware = text(data, "runtime.hardware.current")
     let table: Vec<(str, str)> = [
-        ("Parameters", number(data, "safetensors.total gguf.total")),
-        ("Rows", rows(data)),
         ("Status", sentence(text(data, "runtime.stage"))),
-        ("Hardware", name(text(data, "runtime.hardware.current")).replace("Zero A10G", "ZeroGPU")),
-        ("Downloads (30d)", number(data, "downloads")),
-        ("Likes", number(data, "likes")),
-        ("Models", first([number(data, "numModels numTotalModels"), items_of(items, "model")])),
-        ("Datasets", first([number(data, "numDatasets"), items_of(items, "dataset")])),
-        ("Spaces", first([number(data, "numSpaces numTotalSpaces"), items_of(items, "space")])),
-        ("Papers", first([number(data, "numPapers"), items_of(items, "paper")])),
-        ("Collections", items_of(items, "collection")),
-        ("Upvotes", number(data, "upvotes")),
+        ("Hardware", if hardware.starts_with("zero-") { "ZeroGPU" } else { name(hardware) }),
+        counted("Row", rows(data)),
+        counted("Parameter", number(data, "safetensors.total gguf.total")),
+        counted("Download (30d)", number(data, "downloads")),
+        counted("Like", number(data, "likes")),
+        counted("Model", number(data, "numModels numTotalModels")),
+        counted("Dataset", number(data, "numDatasets")),
+        counted("Space", number(data, "numSpaces numTotalSpaces")),
+        counted("Paper", number(data, "numPapers")),
     ]
+    let items = Map.new<str, u64>()
+    for item in public_items(data) {
+        let unit = sentence(first([text(item, "type"), "item"]))
+        items.insert(unit.clone(), (items.lookup(unit) ?? 0) + 1)
+    }
+    items.for_each { unit, n => table.push(counted(unit, shortened(n))) }
+    table.push(counted("Upvote", number(data, "upvotes")))
     [content.Stat { label: "$label", value: "$value" } for (label, value) in table if value != ""]
+}
+
+priv fn counted(unit: str, value: str) -> (str, str) {
+    let end = unit.find(" ") ?? unit.len()
+    (if value == "1" { "$unit" } else { "${unit[..end]}s${unit[end..]}" }, "$value")
 }
 
 priv fn first(options: Vec<str>) -> str {
     for option in options { if option != "" { return option.clone() } }
     ""
+}
+
+priv fn last_part(path: str) -> str {
+    let parts = path.split("/")
+    parts[parts.len() - 1].clone()
 }
 
 priv fn text(data: std.json.Cursor, paths: str) -> str {
@@ -144,14 +169,19 @@ priv fn capitalised(text: str) -> str {
     "${text[..start].upper()}${text[start..]}"
 }
 
-priv fn sentence(id: str) -> str { capitalised(std.text.ascii_lower_str(id).replace("-", " ").replace("_", " ")) }
-
-priv fn name(id: str) -> str {
-    std.text.join([if is_initials(part) { part.upper() } else { capitalised(part) } for part in id.split("-")], " ")
+priv fn spelled(word: str) -> Option<str> {
+    for known in SPELLINGS.split_whitespace() { if known.eq_ignore_ascii_case(word) { return .Some(known.clone()) } }
+    .None
 }
 
-priv fn is_initials(part: str) -> bool {
-    part.len() <= 3 || part is "a10g" | "agpl" | "gfdl" | "gguf" | "json" | "lgpl" | "onnx" | "peft" | "timm"
+priv fn sentence(id: str) -> str {
+    let parts = std.text.ascii_lower_str(id).replace("_", "-").split("-")
+    capitalised(std.text.join([spelled(part) ?? part.clone() for part in parts], " "))
+}
+
+priv fn name(id: str) -> str {
+    let parts = id.replace("_", "").split("-")
+    std.text.join([spelled(part) ?? (if part.len() <= 3 { part.upper() } else { capitalised(part) }) for part in parts], " ")
 }
 
 priv fn license(id: str) -> str {
@@ -164,7 +194,7 @@ priv fn license(id: str) -> str {
 
 priv fn weights(data: std.json.Cursor) -> str {
     for format in ["gguf", "safetensors"] {
-        if tags(data).contains(format) || json.at(data, ["$format"]).is_some() { return name(format) }
+        if tags(data).contains(format) || number(data, "$format.total") != "" { return name(format) }
     }
     ""
 }
@@ -201,14 +231,10 @@ priv fn public_items(data: std.json.Cursor) -> Vec<std.json.Cursor> {
     json.items(data, ["items"], std.u64.MAX).filter { item => !flag(item, "private") }
 }
 
-priv fn items_of(items: Vec<std.json.Cursor>, kind: str) -> str {
-    shortened(items.filter({ item => text(item, "type") == kind }).len())
-}
-
-priv fn base_model(data: std.json.Cursor, id: str) -> Option<str> {
+priv fn base_model(data: std.json.Cursor) -> Option<str> {
     let base = tag(data, "base_model:")
     let link = links.Link.parse("/hf/$base") ?? return .None
-    if base != id && link.post == links.Post.HuggingFace(.Model, base.clone()) { .Some(base) } else { .None }
+    if base != text(data, "id") && link.post == links.Post.HuggingFace(.Model, base.clone()) { .Some(base) } else { .None }
 }
 
 priv fn paragraph(description: str) -> str {
@@ -220,10 +246,9 @@ priv fn paragraph(description: str) -> str {
     about
 }
 
-priv fn opening(data: std.json.Cursor) -> str {
+priv fn first_comment(data: std.json.Cursor) -> str {
     for event in json.items(data, ["events"], std.u64.MAX) {
-        if text(event, "type") != "comment" { continue }
-        return if flag(event, "data.hidden") { "" } else { text(event, "data.latest.raw") }
+        if text(event, "type") == "comment" { return if flag(event, "data.hidden") { "" } else { text(event, "data.latest.raw") } }
     }
     ""
 }
@@ -233,19 +258,20 @@ priv fn article(key: str) -> content.Preview needs { web.Upstream } fails { web.
     let head = markup.head(std.text.from_utf8_lossy(page.body), HEAD_BYTES)
     let about = head.property("og:description") ?? ""
     let story = content.Story {
-        title: words.excerpt(head.property("og:title") ?? fail .Missing, 200, 1)
-        text: if about.contains(ABOUT_THE_SITE) { "" } else { words.excerpt(about, 600, 8) }
+        title: words.excerpt(head.property("og:title") ?? fail .Invalid, 200, 1)
+        text: if about.contains(SLOGAN) { "" } else { words.excerpt(about, 600, 8) }
     }
     if web.cdn_url(head.property("og:image") ?? "", ["huggingface.co"]) is .Some(image) { story.media.push(content.Media { image }) }
     content.Preview { story }
 }
 
 priv fn post(key: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let path = "/posts/$key"
-    let props = web.Read.Between { start: "data-target=\"SocialPost\" data-props=\"", end: "\"", limit: POST_BYTES }
-    let raw = markup.decode_entities(web.text(web.Get { url: "$SITE$path", read: props })?)
-    let data = json.at(std.json.Cursor.new(raw), ["socialPost"]) ?? fail .Missing
-    if text(data, "url") != path || is_closed(data) { fail .Missing }
+    let props = web.Read.Between { start: "data-target=\"SocialPost\" data-props=\"", end: "\"", limit: web.BODY_LIMIT }
+    let raw = markup.decode_entities(web.text(web.Get { url: "$SITE/posts/$key", read: props })?)
+    let data = json.at(std.json.Cursor.new(raw), ["socialPost"]) ?? fail .Invalid
+    let author = text(data, "author.name")
+    if author == "" { fail .Invalid }
+    if is_closed(data) { fail .Missing }
     let full = text(data, "rawContent")
     let shown = words.excerpt(full, 6_000, 100)
     let story = content.Story {
@@ -255,7 +281,7 @@ priv fn post(key: str) -> content.Preview needs { web.Upstream } fails { web.Ref
         truncated: full != shown
         text: shown
         counts: content.Counts { replies: json.count(data, ["numComments"]), views: json.count(data, ["totalUniqueImpressions"]) }
-        ..content.Story.by(.Some(text(data, "author.fullname")), text(data, "author.name"))
+        ..content.Story.by(.Some(text(data, "author.fullname")), author)
     }
     for item in json.items(data, ["attachments"], 10) {
         let file = web.cdn_url(text(item, "url"), ["cdn-uploads.huggingface.co"]) ?? continue
@@ -263,7 +289,7 @@ priv fn post(key: str) -> content.Preview needs { web.Upstream } fails { web.Ref
         match text(item, "type") {
             "image" => story.media.push(content.Media { image: file, alt }),
             "video" if file.ends_with(".mp4") => {
-                let poster = "https://cdn-thumbnails.huggingface.co/social-thumbnails$path.png"
+                let poster = "https://cdn-thumbnails.huggingface.co/social-thumbnails${text(data, "url")}.png"
                 story.media.push(content.Media { image: poster, video: .Some(file), alt })
             }
             _ => {}

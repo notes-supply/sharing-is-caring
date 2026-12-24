@@ -24,3 +24,17 @@ pub enum HubKind {
 
 @derive(bind.Pack, std.Json, Eq, Show)
 pub struct Stat { pub label: str, pub value: str }
+
+pub fn HubKind.look(kind: HubKind) -> (str, u32) {
+    match kind {
+        .Model => ("Model", 0xffcb58),
+        .Dataset => ("Dataset", 0x5cded9),
+        .Space => ("Space", 0xb69bff),
+        .Profile => ("Profile", 0xffcb58),
+        .Organization => ("Organization", 0xffcb58),
+        .Paper => ("Paper", 0x80bbff),
+        .Collection => ("Collection", 0xffac74),
+        .Discussion => ("Discussion", 0x87baff),
+        .PullRequest => ("Pull request", 0x6de1a3),
+    }
+}

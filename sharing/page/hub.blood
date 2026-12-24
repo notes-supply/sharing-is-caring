@@ -1,28 +1,29 @@
 namespace page.hub
 
+priv const GAP: str = " · "
+
 pub fn render(r: page.Reading, preview: content.Preview, details: content.Hub) -> str {
     let story = preview.story
-    let (label, accent) = cards.hub_theme(details.kind)
-    let title = words.excerpt("${story.title} · ${details.owner}", 180, 1)
-    let stats = std.text.join([phrase(stat) for stat in details.stats], " · ")
-    let summary = "${words.trimmed("${std.text.join(details.facts, " · ")}\n$stats")}"
+    let (label, accent) = details.kind.look()
+    let title = words.joined([story.title.clone(), details.owner.clone()], GAP)
+    let summary = words.joined([words.joined(details.facts, GAP), words.joined([phrase(stat) for stat in details.stats], GAP)], "\n")
     let media: Vec<content.Media> = []
     if cards.can_draw(r.link, preview) && card_link.address(r.layout(), r.origin, r.link, preview) is .Some(image) {
-        media.push(content.Media { image, alt: words.excerpt("$label · $title\n$summary", 960, 4) })
+        media.push(content.Media { image, alt: words.excerpt("$label$GAP$title\n$summary", 960, 4) })
     }
     let heading = if media.is_empty() {
-        page.display("**${words.markdown(story.title)}**\n${words.markdown("${details.owner} · $label\n$summary")}")
+        page.display("**${words.markdown(story.title)}**\n${words.markdown("${details.owner}$GAP$label\n$summary")}")
     } else {
         page.gallery([page.picture(media[0].image, media[0].alt)])
     }
-    let footer = page.display(std.text.join(["[$name]($url)" for (name, url) in actions(r.link, details)], " · "))
-    let empty = page.component([heading.clone(), page.display(""), footer.clone()], accent)
-    let body = page.clipped(story.text, page.MAX_BYTES.saturating_sub(empty.len()))
+    let footer = page.display(words.joined(["[$name]($url)" for (name, url) in actions(r.link, details)], GAP))
+    let frame = page.component([heading.clone(), page.display(""), footer.clone()], accent)
+    let body = page.clipped(story.text, page.MAX_BYTES.saturating_sub(frame.len()))
     let component = page.component(if body == "" { [heading, footer] } else { [heading, page.display(body), footer] }, accent)
     let document = page.Document {
-        site: "Hugging Face · $label"
-        title
-        description: "${words.trimmed("$summary\n${story.text}")}"
+        site: "Hugging Face$GAP$label"
+        title: words.excerpt(title, 180, 1)
+        description: words.joined([summary, story.text.clone()], "\n")
         accent
         media
         component: if r.crawler.is_discord() && component.len() <= page.MAX_BYTES { .Some(component) } else { .None }
@@ -32,9 +33,7 @@ pub fn render(r: page.Reading, preview: content.Preview, details: content.Hub) -
 
 priv fn phrase(stat: content.Stat) -> str {
     if stat.label is "Status" | "Hardware" { return stat.value.clone() }
-    let (unit, period) = if stat.label == "Downloads (30d)" { ("Downloads", " in 30 days") } else { (stat.label.clone(), "") }
-    let counted = if stat.value == "1" { "${words.without_end(unit, "s")}" } else { unit }
-    "${stat.value} ${std.text.ascii_lower_str(counted)}$period"
+    "${stat.value} ${std.text.ascii_lower_str(stat.label).replace("(30d)", "in 30 days")}"
 }
 
 priv fn actions(link: links.Link, details: content.Hub) -> Vec<(str, str)> {
@@ -49,7 +48,7 @@ priv fn actions(link: links.Link, details: content.Hub) -> Vec<(str, str)> {
         .Dataset => "Dataset card",
         _ => "Model card",
     }
-    let here = part(original[root.len()..], cards.hub_theme(details.kind).0) ?? home
+    let here = shared_part(original.strip_prefix(root) ?? "", details.kind.look().0) ?? home
     let shown = [(here.clone(), original)]
     for (label, url) in [
         (home, root.clone())
@@ -63,7 +62,7 @@ priv fn actions(link: links.Link, details: content.Hub) -> Vec<(str, str)> {
     shown
 }
 
-priv fn part(route: str, thread: str) -> Option<str> {
+priv fn shared_part(route: str, thread: str) -> Option<str> {
     let steps = route.split("#")[0].split("?")[0].split("/")
     let last = steps[steps.len() - 1]
     match steps.get_cloned(1)? {
