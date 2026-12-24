@@ -8,8 +8,7 @@ priv fn file(repo: str, arg: str) -> content.Preview needs { web.Upstream } fail
     let (name, path) = cut(arg, "/")
     let title = filename(decoded(path))
     let details = content.GitHub { repo: "$repo", context: reference(decoded(name)) }
-    let kind = reply.header("Content-Type") ?? ""
-    if kind.starts_with("image/") && !kind.starts_with("image/svg") {
+    if (reply.header("Content-Type") ?? "") is "image/png" | "image/jpeg" | "image/gif" | "image/webp" | "image/avif" {
         let found = preview(details, title, "", Author {}, .None)
         found.story.media.push(content.Media { image: url, alt: title })
         return found
@@ -59,7 +58,7 @@ priv fn slug(name: str) -> str { std.text.lower(name).replace(".", "-").replace(
 
 pub fn filename(name: str) -> str {
     if name.len() <= 100 { return "$name" }
-    let tail = "${name[name.floor_char_boundary(name.len() - 96)..]}"
+    let tail = "${name[name.floor_char_boundary(name.len() - 93)..]}"
     let (_, rest) = cut(tail, "/")
     if rest == "" { "…$tail" } else { "…/$rest" }
 }

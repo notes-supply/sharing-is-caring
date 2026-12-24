@@ -60,7 +60,7 @@ priv fn Sheet.summary(s: Sheet, budget: u64) -> str {
     let facts = s.facts()
     for (label, _) in s.activity() { facts.push(label.clone()) }
     let line = if s.kind is .File | .Gist { "" } else { words.joined(facts, GAP) }
-    words.joined([words.excerpt(body, budget.saturating_sub(line.len() + 2), 16), line], "\n\n")
+    words.joined([words.excerpt(body, budget.saturating_sub(line.len() + 2), 18), line], "\n\n")
 }
 
 priv fn Sheet.picture(s: Sheet, budget: u64) -> Option<content.Media> {
