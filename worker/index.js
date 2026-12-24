@@ -27,7 +27,7 @@ export default {
       version: env.VERSION?.id,
       waitUntil: task => ctx.waitUntil(task),
       post: (id, signal) => {
-        const ask = () => env.POSTS.getByName(id).fetch('https://post/' + id, { signal })
+        const ask = async () => env.POSTS.getByName(id).fetch('https://post/' + id, { signal })
         return ask().catch(ask)
       }
     }

@@ -46,6 +46,13 @@ test('an update of the X object does not lose the post', async t => {
   assert.equal((await read('/x/' + thso)).status, 200)
 })
 
+test('a Worker without the X object reads the public pages', async t => {
+  const { read } = await site(t, { web: pages, patch: { 'index.js': source => source.replace('env.POSTS', 'env.MISSING') } })
+  const { status, body } = await read('/x/' + thso)
+  assert.equal(status, 200)
+  assert.match(body.toString(), /@thsottiaux/)
+})
+
 test('an expired post is served at once everywhere', async t => {
   let wait = 0
   const { read, calls, later, forget } = await site(t, { browser: () => post('thso', wait)() })
