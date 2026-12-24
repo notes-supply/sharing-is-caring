@@ -49,7 +49,7 @@ priv layer x.Posts.Edge: x.Posts needs { Js } {
 
 priv fn visit(input: [u8]) -> sharing.Visit {
     let lines = std.text.from_utf8_lossy(input).split("\n")
-    sharing.Visit { method: lines[0].clone(), url: lines[1].clone(), agent: lines[2].clone() }
+    sharing.Visit { method: lines[0].clone(), origin: lines[1].clone(), path: lines[2].clone(), agent: lines[3].clone() }
 }
 
 priv fn lines(headers: [(str, str)]) -> str { std.text.join(["${pair.0}: ${pair.1}" for pair in headers], "\n") }

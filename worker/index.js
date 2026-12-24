@@ -6,7 +6,8 @@ const unavailable = () => new Response('Unavailable.', { status: 503, headers: {
 
 export default {
   fetch(request, env, ctx) {
-    const input = [request.method, request.url, request.headers.get('User-Agent') ?? ''].join('\n')
+    const { origin, pathname, search } = new URL(request.url)
+    const input = [request.method, origin, pathname + search, request.headers.get('User-Agent') ?? ''].join('\n')
     const job = {
       request,
       version: env.VERSION?.id,

@@ -4,7 +4,8 @@ pub bundle Outside = { web.Upstream, web.Cache, x.Posts, std.sys.Clock }
 
 pub struct Visit {
     pub method: str
-    pub url: str
+    pub origin: str
+    pub path: str
     pub agent: str
     pub body: Vec<u8> = []
 }
@@ -37,20 +38,14 @@ priv fn go(target: str, cache: str) -> Answer {
 
 priv fn hand_over(file: str) -> Answer { Answer { status: 307, headers: [("Location", "$file")] } }
 
-priv fn origin_end(url: str) -> u64 {
-    if url.starts_with("/") { return 0 }
-    let start = url.find("://") ?? return url.len()
-    url.find_from("/", start + 3) ?? url.len()
-}
-
 pub fn redirect(v: Visit) -> Option<Answer> {
     if (v.method != "GET" && v.method != "HEAD") || Crawler.from_agent(v.agent).is_some() { return .None }
-    let link = links.Link.parse(v.url[origin_end(v.url)..]) ?? return .None
+    let link = links.Link.parse(v.path) ?? return .None
     .Some(go(link.into_destination(v.agent), REMEMBER))
 }
 
 pub fn without_preview(v: Visit) -> Answer {
-    let link = links.Link.parse(v.url[origin_end(v.url)..]) ?? return unavailable("Unavailable.")
+    let link = links.Link.parse(v.path) ?? return unavailable("Unavailable.")
     go(link.into_destination(v.agent), FORGET)
 }
 
@@ -62,10 +57,7 @@ pub fn answer(v: Visit) -> Answer needs { Outside } {
 }
 
 priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outside } {
-    let split = origin_end(v.url)
-    let origin: view str = v.url[..split]
-    let path: view str = v.url[split..]
-    let route = path[..path.find("?") ?? path.len()]
+    let route = v.path[..v.path.find("?") ?? v.path.len()]
     let posted = route is "/link" | "/preview" | "/receive"
     if posted && v.method != "POST" { return plain(405, "Use POST.") }
     if !posted && v.method != "GET" && v.method != "HEAD" { return plain(405, "Use GET or HEAD.") }
@@ -73,15 +65,18 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
         let builder = received(std.text.from_utf8_lossy(v.body))
         return Answer { status: 303, headers: [("Location", builder), ("Cache-Control", "$FORGET")] }
     }
-    if path.starts_with("/card/") { return card(path, origin, mut stale) }
-    if (try path.strip_prefix("/media/instagram/")) is .Ok(file) {
+    if v.path.starts_with("/card/") { return card(v, mut stale) }
+    if (try v.path.strip_prefix("/media/instagram/")) is .Ok(file) {
         return attachment(file, mut stale) ?? plain(404, "Media unavailable.")
     }
     if v.body.len() > links.LIMIT { return plain(413, "Invalid request body.") }
-    let input = if posted { std.text.from_utf8_slice(v.body) ?? return plain(400, "Invalid request body.") } else { path.to_owned() }
-    let link = find(input, origin) catch {
-        web.Refused.Missing => return plain(if posted { 400 } else { 404 }, "Unsupported post URL."),
-        _ => return unavailable("Upstream unavailable."),
+    let input = if posted { std.text.from_utf8_slice(v.body) ?? return plain(400, "Invalid request body.") } else { v.path.clone() }
+    let link = find(input, v.origin) catch {
+        why => return if why is .Missing {
+            plain(if posted { 400 } else { 404 }, "Unsupported post URL.")
+        } else {
+            unavailable("Upstream unavailable.")
+        },
     }
     if route == "/link" { return plain(200, link.share_path) }
     let reader = if posted { Option.Some(Crawler.Preview) } else { Crawler.from_agent(v.agent) }
@@ -90,8 +85,8 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
         return if posted { plain(404, "Preview unavailable.") } else { go(link.into_destination(v.agent), FORGET) }
     }
     if crawler is .Telegram && playable(link, preview.story) is .Some(video) { return go(video, FORGET) }
-    let translations = translate.fetch(link, preview, origin)
-    let shown = page.render(page.Reading { link, origin: "$origin", crawler, translations }, preview)
+    let translations = translate.fetch(link, preview, v.origin)
+    let shown = page.render(page.Reading { link, origin: v.origin.clone(), crawler, translations }, preview)
     let kind = if posted { "application/json" } else { "text/html; charset=utf-8" }
     let headers: Vec<(str, str)> = [("Vary", "User-Agent"), ("Cache-Control", "$FORGET"), ("Content-Type", kind)]
     Answer { status: 200, headers, body: std.bytes.of_str(shown) }
@@ -101,9 +96,9 @@ priv fn find(input: str, origin: str) -> links.Link needs { web.Upstream, web.Ca
     links.Link.parse(input) ?? resolve(links.Short.parse(input) ?? fail .Missing, origin)?
 }
 
-priv fn card(path: str, origin: str, mut stale: Option<links.Post>) -> Answer needs { Outside } {
-    let .Some(request) = card_link.Request.parse(path) else { return plain(404, "Unknown card.") }
-    let key = card_link.key(request.layout, origin, request.link)
+priv fn card(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outside } {
+    let .Some(request) = card_link.Request.parse(v.path) else { return plain(404, "Unknown card.") }
+    let key = card_link.key(request.layout, v.origin, request.link)
     let saved = web.Cache.get("cards", key) ?? {
         let .Some(preview) = lookup(request.link.post, mut stale) else { return plain(404, "Post unavailable.") }
         let avatars = provide { web.Upstream.Within(4_000) } { github.repository.avatars(preview) }

@@ -29,16 +29,16 @@ priv layer web.Cache.Never: web.Cache {
     fn put(_name: str, _key: str, _value: [u8], _ttl_s: u64) {}
 }
 
-priv fn shown(method: str, url: str, body: str = "") -> str {
+priv fn shown(method: str, path: str, body: str = "") -> str {
     provide { std.sys.Clock.Fixed, web.Upstream.Never, web.Cache.Never, x.Posts.Never } {
-        let found = answer(Visit { method: "$method", url: "$url", agent: "Discordbot/2.0", body: std.bytes.of_str(body) })
+        let found = answer(Visit { method: "$method", origin: "https://s.test", path: "$path", agent: "Discordbot/2.0", body: std.bytes.of_str(body) })
         let target = for (name, value) in found.headers { if name == "Location" { break value.clone() } } else { std.text.from_utf8_lossy(found.body) }
         "${found.status} $target"
     }
 }
 
 test "every request gets a plain answer, and a crawler always the link" {
-    assert shown("POST", "https://s.test/link", "https://youtu.be/jNQXAC9IVRw?si=x&t=1m5s") == "200 /jNQXAC9IVRw?t=65"
+    assert shown("POST", "/link", "https://youtu.be/jNQXAC9IVRw?si=x&t=1m5s") == "200 /jNQXAC9IVRw?t=65"
     assert shown("POST", "/link", "nope") == "400 Unsupported post URL."
     assert shown("POST", "/link", std.text.repeat("a", links.LIMIT + 1)) == "413 Invalid request body."
     assert shown("POST", "/receive", "url=https://a.test") == "303 /#share=https%3A%2F%2Fa.test"
