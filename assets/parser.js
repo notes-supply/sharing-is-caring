@@ -1,26 +1,39 @@
+import packed from './parser.wasm.js'
+
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
-const output = 8192
-let wasm
+const answer = 8192
 
-export default async function init({ module_or_path = fetch(new URL('parser.wasm', import.meta.url)) } = {}) {
-  const response = await module_or_path
-  const { instance } = await WebAssembly.instantiate(await response.arrayBuffer())
-  wasm = instance.exports
-  wasm.__wasm_call_ctors()
+async function start() {
+  const bytes = Uint8Array.from(atob(packed), letter => letter.charCodeAt(0))
+  const unpacked = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const { instance } = await WebAssembly.instantiate(await new Response(unpacked).arrayBuffer())
+  instance.exports.__wasm_call_ctors()
+  return instance.exports
 }
 
-function call(name, text) {
-  const size = text.length * 3 + output
+const parser = start()
+
+async function call(name, input) {
+  const wasm = await parser
+  const size = input.length * 3 + answer
   const start = wasm.blood_alloc(size, 16) >>> 0
-  const { written } = encoder.encodeInto(text, new Uint8Array(wasm.memory.buffer, start, size))
-  const end = start + written
-  const length = wasm[name](start, written, end, output)
-  const result = length ? decoder.decode(new Uint8Array(wasm.memory.buffer, end, length)) : undefined
+  const { written } = encoder.encodeInto(input, new Uint8Array(wasm.memory.buffer, start, size))
+  const length = wasm[name](start, written, start + written, answer)
+  const result = decoder.decode(new Uint8Array(wasm.memory.buffer, start + written, length))
   wasm.blood_free(start, size)
-  return result
+  return result || undefined
 }
 
-export const shorten = input => call('shorten', input)
-export const resolve_input = input => call('resolve_input', input)
 export const destination = (path, agent) => call('destination', agent + '\n' + path)
+
+export async function shorten(link, site = '') {
+  const path = await call('shorten', link).catch(() => {})
+  if (path) return path
+  const body = await call('resolve_input', link).catch(() => link)
+  if (!body) return
+  const response = await fetch(site + '/link', { method: 'POST', body })
+  if (response.status === 400 || response.status === 413) return
+  if (!response.ok) throw Error('Link service unavailable')
+  return response.text()
+}

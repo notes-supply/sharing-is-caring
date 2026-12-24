@@ -2,9 +2,9 @@
 /.blood/
 /.wrangler/
 /.dev.vars*
-/node_modules/
 /node_modules
-/assets/pkg/
-/assets/parser.wasm
+/assets/parser.wasm.js
+/assets/right-click.zip
 /assets/version.txt
+__pycache__/
 .env
