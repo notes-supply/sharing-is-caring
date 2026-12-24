@@ -35,13 +35,7 @@ priv fn named(tag: markup.Tag) -> Author {
 }
 
 priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    if anchor.starts_with("pullrequestreview-") {
-        let shown = load(fragment("$repo/pull/$id/partials/reviews/${cut(anchor, "-").1}"))?
-        let tags = markup.div(shown, anchor, REMARK_LIMIT) ?? fail .Missing
-        let found = said(tags, content.GitHub { repo: "$repo", context: "Pull request #$id" }, verdict(tags))?
-        if found.story.title == "Review" && found.story.text == "" { fail .Missing }
-        return found
-    }
+    if anchor.starts_with("pullrequestreview-") { return review(repo, id, anchor)? }
     let card = load(fragment("$repo/issues/$id/hovercard"))?
     let is_pull = card.contains("pull-request-hovercard")
     let key = "pullRequestOrIssueId&quot;:"
@@ -60,6 +54,14 @@ priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.U
         if text != "" { details.code = .Some(.Patch { path: place, text, start: .None }) }
     }
     said(markup.div(shown, anchor, REMARK_LIMIT) ?? fail .Missing, details, title)?
+}
+
+priv fn review(repo: str, id: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let shown = load(fragment("$repo/pull/$id/partials/reviews/${cut(anchor, "-").1}"))?
+    let tags = markup.div(shown, anchor, REMARK_LIMIT) ?? fail .Missing
+    let found = said(tags, content.GitHub { repo: "$repo", context: "Pull request #$id" }, verdict(tags))?
+    if found.story.title == "Review" && found.story.text == "" { fail .Missing }
+    found
 }
 
 priv fn said(tags: Vec<markup.Tag>, move details: content.GitHub, title: str) -> content.Preview fails { web.Refused } {
