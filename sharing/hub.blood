@@ -96,7 +96,7 @@ priv fn facts(data: std.json.Cursor) -> Vec<str> {
         text(data, "publishedAt").split("-")[0].clone(),
         sentence(text(data, "status")),
         text(data, "author.name"),
-        if json.count(data, ["numFollowers"]) is .Some(n) { github.counted(n, "follower") } else { "" },
+        if json.count(data, ["numFollowers"]) is .Some(n) && n > 0 { words.counted(n, "follower") } else { "" },
         first_item,
     ] {
         let short = words.excerpt(fact, 120, 1)
@@ -194,7 +194,7 @@ priv fn license(id: str) -> str {
 
 priv fn weights(data: std.json.Cursor) -> str {
     for format in ["gguf", "safetensors"] {
-        if tags(data).contains(format) || number(data, "$format.total") != "" { return name(format) }
+        if tags(data).contains(format) || json.count(data, "$format.total".split(".")).is_some() { return name(format) }
     }
     ""
 }
