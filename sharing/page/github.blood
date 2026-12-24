@@ -26,6 +26,7 @@ pub fn render(r: page.Reading, preview: content.Preview, details: content.GitHub
         accent: cards.theme(kind, details, story.title)
         card: if can_draw { card_link.address(r.layout(), r.origin, r.link, preview) } else { .None }
     }
+    let face = story.handle.clone() ?? story.title.clone()
     let is_slack = r.crawler is .Slack
     let document = page.Document {
         site: sheet.site()
@@ -33,7 +34,7 @@ pub fn render(r: page.Reading, preview: content.Preview, details: content.GitHub
         description: sheet.summary(if is_slack { 900 } else { 500 })
         accent: sheet.accent
         media: if sheet.picture(900) is .Some(media) { [media] } else { [] }
-        avatar: if story.avatar is .Some(url) { .Some((url.clone(), story.handle.clone() ?? story.title.clone())) } else { .None }
+        avatar: if story.avatar is .Some(url) { .Some((url.clone(), face)) } else { .None }
         component: if r.crawler.is_discord() { sheet.component() } else { .None }
     }
     document.answer(r)
@@ -63,7 +64,9 @@ priv fn Sheet.summary(s: Sheet, budget: u64) -> str {
 }
 
 priv fn Sheet.picture(s: Sheet, budget: u64) -> Option<content.Media> {
-    if s.story.media.get_cloned(0) is .Some(media) { return .Some(media) }
+    if s.story.media.get_cloned(0) is .Some(media) {
+        return .Some(content.Media { alt: words.excerpt(media.alt, budget, 8), ..media })
+    }
     let alt = words.joined([s.site(), s.title(), s.day()], GAP)
     .Some(content.Media { image: s.card.clone()?, alt: "$alt\n${s.summary(budget.saturating_sub(alt.len()))}" })
 }
@@ -106,7 +109,8 @@ priv fn Sheet.draw(s: Sheet, text: str) -> str {
     let speaks = s.card.is_some() && (s.details.repository is .None || cards.cover(s.story, s.details).is_some())
     let parts: Vec<str> = if speaks { [] } else { s.heading() }
     if speaks { add(mut parts, s.gallery()) }
-    if speaks && s.kind is .Commit | .Compare && s.details.code.is_some() { show(mut parts, "**${words.markdown(s.story.title)}**") }
+    let is_titled = s.kind is .Commit | .Compare && s.details.code.is_some()
+    if speaks && is_titled { show(mut parts, "**${words.markdown(s.story.title)}**") }
     if !(speaks && s.kind is .Repository | .Profile) { show(mut parts, text) }
     if !speaks {
         show(mut parts, s.fenced())
@@ -125,7 +129,7 @@ priv fn small(text: str) -> str { if text == "" { "" } else { "-# $text" } }
 
 priv fn Sheet.gallery(s: Sheet) -> str {
     let media = s.picture(450) ?? return ""
-    page.gallery([page.picture(media.image, words.excerpt(media.alt, 480, 18))])
+    page.gallery([page.picture(media.image, media.alt)])
 }
 
 priv fn Sheet.heading(s: Sheet) -> Vec<str> {
@@ -152,7 +156,8 @@ priv fn Sheet.lines(s: Sheet, speaks: bool) -> Vec<str> {
         for section in repo.readme_sections { line.push(linked(section.label, "$base#${section.value}")) }
     }
     for (label, target) in s.shortcuts(base) { line.push(linked(label, target)) }
-    if speaks && (s.details.code.is_some() || s.author() == "") { line.push(words.joined([words.markdown(s.author()), s.day()], GAP)) }
+    let has_byline = s.details.code.is_some() || s.author() == ""
+    if speaks && has_byline { line.push(words.joined([words.markdown(s.author()), s.day()], GAP)) }
     let tabs = [linked(label, "$base/$path") for (label, path) in s.activity()]
     [words.joined(line, GAP), words.joined(tabs, GAP)]
 }
@@ -178,7 +183,8 @@ priv fn linked(label: str, url: str) -> str { "[${if is_safe(label) { label.clon
 
 priv fn is_safe(label: str) -> bool {
     for c in label.chars() {
-        if c >= 0x10000 || !std.text.is_alphanumeric(c) && !" ._@/-'’#·+&?".contains(std.text.from_scalar(c)) { return false }
+        let is_letter = c < 0x10000 && std.text.is_alphanumeric(c)
+        if !is_letter && !" ._@/-'’#·+&?".contains(std.text.from_scalar(c)) { return false }
     }
     label != ""
 }

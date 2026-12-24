@@ -7,7 +7,9 @@ priv const DULL: [str; 13] = [
     "readme", "contents", "table of contents", "about", "license", "licence", "credits", "contribute", "contributing",
     "contributors", "contributions", "acknowledgments", "acknowledgements",
 ]
-priv const USEFUL: [str; 10] = ["getting started", "quickstart", "quick start", "try", "install", "download", "usage", "how to use", "demo", "doc"]
+priv const USEFUL: [str; 10] = [
+    "getting started", "quickstart", "quick start", "try", "install", "download", "usage", "how to use", "demo", "doc",
+]
 
 pub fn fetch(repo: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let gets: Vec<web.Get> = [github.html(repo)]
@@ -101,6 +103,10 @@ priv fn license(files: std.json.Cursor) -> Option<str> {
     if known == "" { .None } else { .Some(known) }
 }
 
+priv fn is_anchor(text: str) -> bool {
+    text != "" && text.skip_bytes(0, { b => std.text.is_ascii_alnum(b) || b == '-' || b == '_' }) == text.len()
+}
+
 priv struct Section { rank: u64, name: str, anchor: str }
 
 priv fn sections(files: std.json.Cursor, repo: str) -> Vec<content.Stat> {
@@ -112,8 +118,8 @@ priv fn sections(files: std.json.Cursor, repo: str) -> Vec<content.Stat> {
             let level = json.count(entry, ["level"]) ?? 0
             let lower = std.text.lower(name)
             let is_dull = lower == std.text.lower(repo) || DULL.any({ dull => lower == dull })
-            let is_safe = anchor != "" && anchor.skip_bytes(0, { b => std.text.is_ascii_alnum(b) || b == '-' || b == '_' }) == anchor.len()
-            if is_dull || !is_safe || !(level is 2 | 3) || found.any({ other => other.name.eq_ignore_ascii_case(name) }) { continue }
+            let is_known = found.any({ other => other.name.eq_ignore_ascii_case(name) })
+            if is_dull || is_known || !is_anchor(anchor) || !(level is 2 | 3) { continue }
             let is_useful = USEFUL.any({ useful => lower.starts_with(useful) })
             found.push(Section { rank: level * 2 + (if is_useful { 0 } else { 1 }), name, anchor })
         }

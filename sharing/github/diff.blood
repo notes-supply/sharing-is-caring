@@ -5,7 +5,7 @@ priv const HUNK_LINES: u64 = 10
 priv struct Change {
     name: str
     place: str
-    lines: content.Changes
+    size: Option<content.Changes>
     text: str
     start: content.Start
 }
@@ -16,14 +16,15 @@ priv fn files(repo: str, id: str, selected: str) -> content.Preview needs { web.
     let details = content.GitHub {
         repo: "$repo"
         context: "Pull request #$id · Files"
-        changes: .Some(found.lines)
+        changes: found.size
         code: .Some(.Patch { path: found.place.clone(), text: found.text.clone(), start: .Some(found.start) })
     }
     preview(details, filename(found.name), "", Author {}, .None)
 }
 
 priv fn commit(repo: str, hash: str, selected: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let replies = web.Upstream.send_all([data("$repo/commit/$hash"), code("https://github.com/$repo/commit/$hash.diff")])
+    let path = "$repo/commit/$hash"
+    let replies = web.Upstream.send_all([data(path), code("https://github.com/$path.diff")])
     if replies[0] is .Err(why) { fail why }
     let body = text(replies[0])
     let about = std.json.Cursor.new(body)
@@ -44,7 +45,8 @@ priv fn commit(repo: str, hash: str, selected: str) -> content.Preview needs { w
 }
 
 priv fn compare(repo: str, range: str, selected: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let replies = web.Upstream.send_all([html("$repo/compare/$range"), code("https://github.com/$repo/compare/$range.diff")])
+    let path = "$repo/compare/$range"
+    let replies = web.Upstream.send_all([html(path), code("https://github.com/$path.diff")])
     if replies[0] is .Err(why) { fail why }
     let shown = text(replies[0])
     let details = content.GitHub {
@@ -72,16 +74,23 @@ priv fn patch(diff: str, selected: str) -> Option<content.Code> {
 
 priv fn change(diff: str, selected: str) -> Option<Change> {
     let line = if selected.len() > 64 { cut(selected[64..], "-").0 } else { "" }
-    for file in "\n$diff".split("\ndiff --git ") {
-        let lines = file.lines()
+    let files = "\n$diff".split("\ndiff --git ")
+    for i in 0..files.len() {
+        let lines = files[i].lines()
         let name = if lines.is_empty() { "" } else { cut(lines[0], " b/").1 }
         if name == "" || selected != "" && !selected.starts_with(hash(name)) { continue }
         let first = lines.find_index({ line => line.starts_with("@@ ") }) ?? continue
         let hunks = lines.slice(first, lines.len())
         let (text, start) = hunk(hunks, line)?
-        let place = if line == "" { "" } else { "${if line.starts_with("L") { "Original line" } else { "Line" }} ${line[1..]}" }
-        let lines = content.Changes { added: marked(hunks, "+"), removed: marked(hunks, "-") }
-        return .Some(Change { name, place, lines, text, start })
+        let side = if line.starts_with("L") { "Original line" } else { "Line" }
+        let is_whole = i + 1 < files.len() || diff.len() < CODE_LIMIT
+        return .Some(Change {
+            name
+            place: if line == "" { "" } else { "$side ${line[1..]}" }
+            size: if is_whole { .Some(content.Changes { added: marked(hunks, "+"), removed: marked(hunks, "-") }) } else { .None }
+            text
+            start
+        })
     }
     .None
 }
@@ -104,7 +113,9 @@ priv fn hunk(lines: Vec<str>, target: str) -> Option<(str, content.Start)> {
         }
         let is_added = line.starts_with("+")
         let is_removed = line.starts_with("-")
-        let is_wanted = if target == "" { is_added || is_removed } else if is_old { !is_added && at.old == wanted } else { !is_removed && at.new == wanted }
+        let is_wanted = if target == "" { is_added || is_removed }
+            else if is_old { !is_added && at.old == wanted }
+            else { !is_removed && at.new == wanted }
         if is_wanted {
             let leads = !lines[i - 1].starts_with("@@") && lines[i - 1].trim() != ""
             let from = if leads { i - 1 } else { i }

@@ -13,7 +13,7 @@ pub fn Remark.of(tags: Vec<markup.Tag>) -> Remark {
     for i in 0..tags.len() {
         let tag = tags[i]
         if found.author.login == "" { found.author = named(tag) }
-        if found.published is .None && tag.is("relative-time") { found.published = words.seconds(tag.attr("datetime") ?? "") }
+        if found.published is .None { found.published = words.seconds(tag.attr("datetime") ?? "") }
         if tag.has_class("markdown-body") {
             found.body = prose(std.text.join(markup.text(tags, i), ""))
             break
@@ -26,7 +26,8 @@ priv fn named(tag: markup.Tag) -> Author {
     if tag.has_class("author") {
         let path = (tag.attr("href") ?? "").strip_prefix("/") ?? return Author {}
         let login = cards.after_last(path, "/")
-        return Author { avatar: if login == path { "https://avatars.githubusercontent.com/$login?s=96" } else { "" }, login }
+        let avatar = if login == path { "https://avatars.githubusercontent.com/$login?s=96" } else { "" }
+        return Author { login, avatar }
     }
     let login = (tag.attr("alt") ?? "").strip_prefix("@") ?? return Author {}
     if tag.is("img") { Author { login, avatar: tag.attr("src") ?? "" } } else { Author {} }
@@ -37,7 +38,8 @@ priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.U
     let is_pull = card.contains("pull-request-hovercard")
     let key = "pullRequestOrIssueId&quot;:"
     let from = (card.find(key) ?? fail .Missing) + key.len()
-    let node = "${if is_pull { "011:PullRequest" } else { "05:Issue" }}${card[from..card.skip_bytes(from, std.text.is_ascii_digit)]}"
+    let number = card[from..card.skip_bytes(from, std.text.is_ascii_digit)]
+    let node = if is_pull { "011:PullRequest$number" } else { "05:Issue$number" }
     let timeline = "$repo/timeline_focused_item?anchor=$anchor&id=${std.enc.base64_str(node, .Standard)}"
     let shown = load(fragment(timeline))?
     let tags = markup.div(shown, anchor, 64 * 1024) ?? fail .Missing
@@ -77,8 +79,8 @@ priv fn thread(before: str) -> Option<(str, str)> {
         if tag.is("/td") { inside = false }
         if inside { lines[lines.len() - 1].push(shown) }
         if tag.has_class("blob-code-inner") {
-            let sign = if tag.has_class("blob-code-marker-addition") { "+" } else if tag.has_class("blob-code-marker-deletion") { "-" } else { " " }
-            lines.push("$sign$shown")
+            let class = tag.attr("class") ?? ""
+            lines.push("${if class.contains("addition") { "+" } else if class.contains("deletion") { "-" } else { " " }}$shown")
             inside = true
         }
     }

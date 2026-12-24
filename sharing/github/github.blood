@@ -8,7 +8,7 @@ pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstr
     let (id, _) = cut(arg, "/")
     let change = if (try anchor.strip_prefix("diff-")) is .Ok(change) { change } else { "" }
     if anchor != "" && change == "" && kind is .Issue | .Pull | .Files { return remark(repo, id, anchor)? }
-    match kind {
+    let found = match kind {
         .Profile => profile(route)?,
         .Repository => github.repository.fetch(repo)?,
         .Gist => gist(route, anchor)?,
@@ -16,12 +16,14 @@ pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstr
         .Directory => directory(repo, arg)?,
         .Issue => issue(repo, id) ?? pull(repo, id)?,
         .Pull => pull(repo, id) ?? issue(repo, id)?,
-        .Files => files(repo, id, change)?,
+        .Files => files(repo, id, change) ?? pull(repo, id)?,
         .Commit => commit(repo, cards.after_last(arg, "/"), change)?,
         .Compare => compare(repo, arg, change)?,
         .Release => release(repo, arg)?,
         .Discussion => discussion(repo, id)?,
     }
+    if kind is .File | .Commit && is_full_hash(id) { found.keep_s = 3_600 }
+    found
 }
 
 pub struct Author { pub login: str = "", pub avatar: str = "" }
@@ -30,7 +32,9 @@ pub fn Author.of(user: std.json.Cursor) -> Author {
     Author { login: json.text(user, ["login"]) ?? "", avatar: json.text(user, ["avatarUrl"]) ?? "" }
 }
 
-pub fn preview(move details: content.GitHub, title: str, body: str, author: Author, published: Option<i64>) -> content.Preview {
+pub fn preview(
+    move details: content.GitHub, title: str, body: str, author: Author, published: Option<i64>,
+) -> content.Preview {
     content.Preview {
         story: content.Story {
             title: words.excerpt(title, 240, 1)

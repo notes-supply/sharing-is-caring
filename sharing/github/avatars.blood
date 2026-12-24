@@ -3,11 +3,13 @@ namespace github.repository
 pub fn avatars(preview: content.Preview) -> cards.Avatars needs { web.Upstream } {
     let .GitHub(details) = preview.extra else { return cards.Avatars {} }
     let .Some(repo) = details.repository else { return cards.Avatars {} }
-    let owner = if cards.cover(preview.story, details).is_some() { avatar_id(preview.story.avatar ?? "") } else { Option<u64>.None }
     let ids = repo.avatar_ids.clone()
-    if owner is .Some(id) { ids.push(id) }
-    let photos = [if reply is .Ok(photo) { photo.body.clone() } else { [] } for reply in web.Upstream.send_all([github.avatar(id) for id in ids])]
-    cards.Avatars { owner: if owner.is_some() { photos.pop() ?? [] } else { [] }, contributors: photos }
+    let is_covered = cards.cover(preview.story, details).is_some()
+    if is_covered { ids.push(avatar_id(preview.story.avatar ?? "") ?? 0) }
+    let replies = web.Upstream.send_all([github.avatar(id) for id in ids])
+    let photos = [if reply is .Ok(photo) { photo.body.clone() } else { [] } for reply in replies]
+    let owner: Vec<u8> = if is_covered { photos.pop() ?? [] } else { [] }
+    cards.Avatars { owner, contributors: photos }
 }
 
 pub fn avatar_id(url: str) -> Option<u64> {

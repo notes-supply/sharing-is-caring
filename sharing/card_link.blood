@@ -58,6 +58,7 @@ pub fn address(layout: cards.Layout, origin: str, link: links.Link, preview: con
     let packed = std.buf.new<u8>()
     preview.pack(mut packed)
     let url = key(layout, origin, link)
-    url.push("${if url.contains("?") { "&" } else { "?" }}r=${std.text.fmt_hex_u64(std.hash.xxh64(packed.view_of(), 0), 16)}")
+    let tag = std.text.fmt_hex_u64(std.hash.xxh64(packed.view_of(), 0), 16)
+    url.push(if url.contains("?") { "&r=$tag" } else { "?r=$tag" })
     if url.len() <= 2048 { .Some(url) } else { .None }
 }

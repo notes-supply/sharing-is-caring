@@ -22,10 +22,11 @@ priv fn file(repo: str, arg: str) -> content.Preview needs { web.Upstream } fail
 priv fn directory(repo: str, arg: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let body = load(data("$repo/tree/$arg"))?
     let found = json.at(std.json.Cursor.new(body), ["payload", "codeViewTreeRoute"]) ?? fail .Invalid
-    let names = [
-        "${words.excerpt(json.text(item, ["name"]) ?? "", 90, 1)}${if json.text(item, ["contentType"]) == .Some("directory") { "/" } else { "" }}"
-        for item in json.items(found, ["tree", "items"], NAMES)
-    ]
+    let names: Vec<str> = []
+    for item in json.items(found, ["tree", "items"], NAMES) {
+        let name = words.excerpt(json.text(item, ["name"]) ?? "", 90, 1)
+        names.push(if json.text(item, ["contentType"]) == .Some("directory") { "$name/" } else { name })
+    }
     let total = json.count(found, ["tree", "totalCount"]) ?? names.len()
     let details = content.GitHub {
         repo: "$repo"
@@ -64,7 +65,7 @@ pub fn filename(name: str) -> str {
 }
 
 priv fn source(bytes: [u8]) -> Option<content.Code> {
-    if std.bytes.find_byte_opt(bytes, 0).is_some() || bytes.starts_with(b"version https://git-lfs.github.com/spec/") { return .None }
+    if std.bytes.find_byte_opt(bytes, 0).is_some() || bytes.starts_with(b"version https://git-lfs.") { return .None }
     let is_whole = bytes.len() < CODE_LIMIT
     let kept = if is_whole { bytes } else { bytes[..std.bytes.rfind_byte(bytes, '\n') ?? bytes.len()] }
     let shown = std.text.from_utf8_slice(kept) ?? return .None
