@@ -14,9 +14,8 @@ test "each chat app is known by its name, in any case" {
 
 test "a shared form opens the builder with its first link" {
     assert received("text=Watch+htTps%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw%3Ft%3D5%26v%3D1") == "/#share=htTps%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw%3Ft%3D5%26v%3D1"
-    assert received("text=https://b.test&url=no+link&title=https://a.test") == "/#share=https%3A%2F%2Fb.test"
+    assert received("text=(見てhttps://b.test/a)&url=no+link.org&title=https://a.test") == "/#share=https%3A%2F%2Fb.test%2Fa"
     assert received("url=https%3A%2F%2F&text=ftp://a.test") == "/#share="
-    assert receive(Vec.filled(FORM_LIMIT + 1, 'x')).headers[0].1 == "/#share="
 }
 
 priv layer x.Posts.Never: x.Posts { fn find(_id: str) -> Option<content.Preview> fails { web.Refused } { fail .Timeout } }
@@ -42,6 +41,7 @@ test "every request gets a plain answer, and a crawler always the link" {
     assert shown("POST", "https://s.test/link", "https://youtu.be/jNQXAC9IVRw?si=x&t=1m5s") == "200 /jNQXAC9IVRw?t=65"
     assert shown("POST", "/link", "nope") == "400 Unsupported post URL."
     assert shown("POST", "/link", std.text.repeat("a", links.LIMIT + 1)) == "413 Invalid request body."
+    assert shown("POST", "/receive", "url=https://a.test") == "303 /#share=https%3A%2F%2Fa.test"
     assert shown("GET", "/link") == "405 Use POST." && shown("POST", "/x/20") == "405 Use GET or HEAD."
     assert shown("GET", "/example.org/p/abc") == "404 Unsupported post URL."
     assert shown("GET", "/x/20") == "307 https://x.com/i/status/20"

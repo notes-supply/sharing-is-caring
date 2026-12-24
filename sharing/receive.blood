@@ -1,20 +1,18 @@
 namespace sharing
 
 pub fn received(form: str) -> str {
+    let path = "/#share="
     for key in ["url", "text", "title"] {
-        for word in words.split(field(form, key)) {
-            if word.len() > links.LIMIT || !is_web(word) { continue }
-            let path = "/#share="
-            std.enc.push_percent(mut path, word, .Component)
+        let text = field(form, key)
+        for span in words.urls(text) {
+            let url: view str = text[span.from..span.to]
+            let scheme = (url.split_once("://") ?? continue).before
+            if url.len() > links.LIMIT || !["https", "http"].any({ name => scheme.eq_ignore_ascii_case(name) }) { continue }
+            std.enc.push_percent(mut path, url, .Component)
             return path
         }
     }
-    "/#share="
-}
-
-priv fn is_web(word: str) -> bool {
-    let parts = word.split_once("://") ?? return false
-    parts.after != "" && std.text.ascii_lower_str(parts.before) is "http" | "https"
+    path
 }
 
 priv fn field(form: str, wanted: str) -> str {

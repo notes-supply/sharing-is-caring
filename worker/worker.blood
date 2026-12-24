@@ -66,7 +66,7 @@ pub fn on_trouble(input: [u8]) needs { Js } { reply(sharing.without_preview(visi
 pub fn on_visit(input: [u8]) needs { Js } {
     let seen = visit(input)
     if seen.method == "POST" {
-        let sent = try receive_one(Js.visitor(), .First(sharing.FORM_LIMIT + 1))
+        let sent = try receive_one(Js.visitor(), .First(sharing.FORM_LIMIT))
         if move sent is .Ok(form) { seen.body = form.body }
     }
     provide { Clock.Edge, web.Upstream.Edge, web.Cache.Edge, x.Posts.Edge } {

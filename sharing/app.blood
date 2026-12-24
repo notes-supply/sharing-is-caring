@@ -16,7 +16,7 @@ pub struct Answer {
     pub stale: Option<links.Post> = .None
 }
 
-pub const FORM_LIMIT: u64 = 4 * links.LIMIT
+pub const FORM_LIMIT: u64 = 256 * 1024
 priv const FORGET: str = "no-store"
 priv const REMEMBER: str = "private, max-age=86400"
 priv const TELEGRAM_VIDEO_LIMIT: u64 = 15 * 1024 * 1024
@@ -69,7 +69,10 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
     let posted = route is "/link" | "/preview" | "/receive"
     if posted && v.method != "POST" { return plain(405, "Use POST.") }
     if !posted && v.method != "GET" && v.method != "HEAD" { return plain(405, "Use GET or HEAD.") }
-    if route == "/receive" { return receive(v.body) }
+    if route == "/receive" {
+        let builder = received(std.text.from_utf8_lossy(v.body))
+        return Answer { status: 303, headers: [("Location", builder), ("Cache-Control", "$FORGET")] }
+    }
     if path.starts_with("/card/") { return card(path, origin, mut stale) }
     if (try path.strip_prefix("/media/instagram/")) is .Ok(file) {
         return attachment(file, mut stale) ?? plain(404, "Media unavailable.")
@@ -96,11 +99,6 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
 
 priv fn find(input: str, origin: str) -> links.Link needs { web.Upstream, web.Cache } fails { web.Refused } {
     links.Link.parse(input) ?? resolve(links.Short.parse(input) ?? fail .Missing, origin)?
-}
-
-priv fn receive(body: Vec<u8>) -> Answer {
-    let form = if body.len() > FORM_LIMIT { "" } else { std.text.from_utf8_slice(body) ?? "" }
-    Answer { status: 303, headers: [("Location", received(form)), ("Cache-Control", "$FORGET")] }
 }
 
 priv fn card(path: str, origin: str, mut stale: Option<links.Post>) -> Answer needs { Outside } {
