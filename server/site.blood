@@ -1,6 +1,6 @@
 namespace server
 
-priv const ASSETS: [(str, str, str); 17] = [
+priv const ASSETS: [(str, str, str); 18] = [
     ("/", "index.html", "text/html; charset=utf-8"),
     ("/index.md", "index.md", "text/markdown; charset=utf-8"),
     ("/llms.txt", "llms.txt", "text/plain; charset=utf-8"),
@@ -14,8 +14,9 @@ priv const ASSETS: [(str, str, str); 17] = [
     ("/social.png", "social.png", "image/png"),
     ("/share.js", "share.js", "text/javascript"),
     ("/preview.js", "preview.js", "text/javascript"),
-    ("/redirect.js", "receive.js", "text/javascript"),
-    ("/shorten.js", "shorten.js", "text/javascript"),
+    ("/redirect.js", "redirect.js", "text/javascript"),
+    ("/parser.js", "parser.js", "text/javascript"),
+    ("/parser.wasm.js", "parser.wasm.js", "text/javascript"),
     ("/app.webmanifest", "app.webmanifest", "application/manifest+json"),
     ("/right-click.zip", "right-click.zip", "application/zip"),
 ]

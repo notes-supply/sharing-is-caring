@@ -1,5 +1,3 @@
-import { shorten } from './shorten.js?v=6'
-
 const prefix = /^\/(?!(?:gh|hf|sc|rd|tt)\/)([a-z]{2}(?:,[a-z]{2})?)\/(?!status(?:es)?\/)/i
 
 function inputPath(raw, origin) {
@@ -47,6 +45,18 @@ export function selectLines(raw, origin, from, to) {
   if (!from) return base
   const sep = base.startsWith(origin + '/') || base.startsWith('/') ? (base.includes('?') ? '&' : '?') : '#'
   return base + sep + 'L' + from + (to && to !== from ? '-L' + to : '')
+}
+
+async function shorten(link) {
+  const parser = await import('./parser.js')
+  const path = await parser.shorten(link)
+  if (path) return path
+  const body = await parser.resolve_input(link)
+  if (!body) return
+  const response = await fetch('/link', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body })
+  if (response.status === 400 || response.status === 413) return
+  if (!response.ok) throw new Error('Link service unavailable')
+  return response.text()
 }
 
 export async function shareLink(raw, origin, languages) {

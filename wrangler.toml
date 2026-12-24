@@ -38,6 +38,6 @@ simple = { limit = 10, period = 60 }
 name = "POSTS"
 class_name = "PublicPost"
 
-[[migrations]]
-tag = "v1"
-new_sqlite_classes = ["PublicPost"]
+[exports.PublicPost]
+type = "durable-object"
+storage = "sqlite"

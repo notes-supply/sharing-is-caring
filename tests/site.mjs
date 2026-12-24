@@ -62,7 +62,7 @@ export function inspect() {
 
 export async function site(t, { browser, web = () => new Response(null, { status: 503 }), limited = false, patch = {} } = {}) {
   const calls = []
-  const names = ['index', 'sandbox', 'video', 'post', 'widget']
+  const names = ['index', 'sandbox', 'post', 'widget']
   const sources = Object.fromEntries(names.map(name => [name + '.js', built(name + '.js').toString()]))
   sources['sandbox.js'] += inspect
   for (const [name, change] of Object.entries(patch)) sources[name] = change(sources[name])
