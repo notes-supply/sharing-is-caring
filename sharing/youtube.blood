@@ -18,13 +18,14 @@ pub fn preview(about: str, page: str) -> Option<content.Preview> {
         views: json.count(player, ["videoDetails", "viewCount"]),
     }
     let is_partial = counts == content.Counts {}
+    let image = web.cdn_url(json.text(video, ["thumbnail_url"])?, ["ytimg.com"])?
     let player_size = content.Size.checked(json.count(video, ["width"]), json.count(video, ["height"]))
     let cover_size = content.Size.checked(json.count(video, ["thumbnail_width"]), json.count(video, ["thumbnail_height"]))
     .Some(content.Preview {
         story: content.Story {
             title: json.text(video, ["title"])?,
             text: "${words.trimmed("$author\n\n$description")}",
-            media: [content.Media { image: web.cdn_url(json.text(video, ["thumbnail_url"])?, ["ytimg.com"])?, size: cover_size }],
+            media: [content.Media { image, size: cover_size }],
             counts,
         }
         extra: if player_size is .Some(size) { .Player(size) } else { .Nothing }

@@ -46,8 +46,9 @@ priv fn hub(url: Url) -> Link fails { NotFound } {
         "collections" => Hub.Collection,
         "blog" => Hub.Blog,
         "posts" => Hub.Post,
-        "api" | "oauth" | "login" | "logout" | "join" | "settings" | "new" | "notifications" | "users" | "search" => fail NotFound {},
-        "organizations" | "orgs" | "docs" | "models" | "pricing" | "chat" | "inference" | "assets" | "tasks" => fail NotFound {},
+        "api" | "oauth" | "login" | "logout" | "join" | "settings" | "new" | "notifications" => fail NotFound {},
+        "organizations" | "orgs" | "users" | "search" | "docs" | "models" | "pricing" => fail NotFound {},
+        "chat" | "inference" | "assets" | "tasks" => fail NotFound {},
         _ => if url.len() == 1 { Hub.Profile } else { Hub.Model },
     }
     let page = if kind is .Model | .Profile { url } else { url.skip(1) }

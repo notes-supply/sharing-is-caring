@@ -98,7 +98,8 @@ pub fn doi_path(doi: view str) -> str from {} fails { NotFound } {
 }
 
 priv const VIEWS: [str; 8] = [
-    ".full.pdf", ".full", ".full-text", ".abstract", ".article-info", ".article-metrics", ".figures-only", ".supplementary-material",
+    ".full.pdf", ".full", ".full-text", ".abstract",
+    ".article-info", ".article-metrics", ".figures-only", ".supplementary-material",
 ]
 
 priv fn preprint(alias: view str, url: Url) -> Link fails { NotFound } {
