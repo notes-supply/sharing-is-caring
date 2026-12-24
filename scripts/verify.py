@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check a running site. Undoing a release depends on it, so one preview source being down is no failure."""
 import argparse
+import html
 import http.client
 import re
 import time
@@ -31,7 +32,7 @@ CLICKS = {
 PREVIEWS = {
     "/x/jack/20": ["just setting up my twttr"],
     "/jNQXAC9IVRw?t=5": ["Me at the zoo", "https://www.youtube.com/embed/jNQXAC9IVRw?start=5"],
-    "/gh/notes-supply/sharing-is-caring": ["commits", "open PR", "Rust ", "/card/"],
+    "/gh/rust-lang/rust": ["stars", "Rust ", "/card/"],
     "/gh/anomalyco/thorn/b/dev/cli/ui.blood?L21-L23": ["Lines 21–23", "/card/"],
     "/hf/Qwen/Qwen4-35B-A3B": ["parameters", "downloads", "/card/"],
 }
@@ -76,7 +77,7 @@ def wait_for(commit):
 
 def problems(path, needles, agent):
     response, body = ask(path, agent)
-    page = body.decode("utf-8", "replace")
+    page = html.unescape(body.decode("utf-8", "replace"))
     if response.status != 200:
         yield f"{path} has no preview, only status {response.status}"
         return
