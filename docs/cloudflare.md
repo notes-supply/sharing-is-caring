@@ -37,4 +37,6 @@ The extension always uses sharing.sh.
 - **Everything else is one Worker request.** That covers other clicks, `/link`, `/preview`, crawlers and PNG cards. Previews and cards stay in the [cache](https://developers.cloudflare.com/workers/runtime-apis/cache/) of each Cloudflare location, usually for five minutes.
 - **An X post starts a browser.** X gives posts to its own widget, so [Browser Run](https://developers.cloudflare.com/browser-run/) loads that widget once. A second engine helps when the first is slow, and X's public pages when both are. One [Durable Object](https://developers.cloudflare.com/durable-objects/) per post shares the answer between locations and deletes itself afterwards. Each engine may start ten times a minute per location.
 
+One running copy of the Worker can wait for about 57 previews at the same time. Further chat apps get the original link without a preview until one is done, and clicks are never held back. The limit is `MOST_BUSY_BYTES` in [sandbox.js](../worker/sandbox.js), which keeps a copy within its 128 MB of memory.
+
 [wrangler.toml](../wrangler.toml) limits the CPU time and the outgoing requests of each visit. Requests, CPU time and errors are under **Workers & Pages** in the **Metrics** tab. On Workers Paid, set a [spending alert](https://developers.cloudflare.com/billing/manage/spend-management/).
