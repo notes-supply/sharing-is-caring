@@ -5,7 +5,6 @@ priv const DESCRIPTION_BYTES: u64 = 350
 priv const SLACK_TITLE_BYTES: u64 = 180
 priv const SLACK_DESCRIPTION_BYTES: u64 = 900
 priv const MAX_MEDIA: u64 = 10
-priv const GAP: str = " · "
 
 pub struct Post {
     pub link: links.Link
@@ -37,15 +36,17 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
     let text = post.text(budget.saturating_sub(stats.len() + 2))
     let (title, site) = post.headline(r.crawler, text)
     let media = post.media.clone()
-    if post.extra is .Quoted(quote) && media.is_empty() && post.link.media_index.is_none() { media = quote.story.media.clone() }
+    if post.extra is .Quoted(quote) && media.is_empty() && post.link.media_index.is_none() {
+        media = quote.story.media.clone()
+    }
     let document = page.Document {
         site
         description: words.joined([after_title(text, title), stats], "\n\n")
         title
         accent: post.accent
-        player: player(post.link, preview.extra)
+        player: page.player.tags(post.link, preview.extra)
         media
-        avatar: if is_slack && story.avatar is .Some(url) { .Some((url.clone(), author(story))) } else { .None }
+        avatar: if is_slack { portrait(story) } else { .None }
         component: if is_player || !r.crawler.is_discord() { .None } else { page.discord.component(post, r.origin) }
     }
     let shown = document.answer(page.Reading { link: post.link.clone(), ..r.clone() })
@@ -56,6 +57,10 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
 }
 
 pub fn author(story: content.Story) -> str { story.handle.clone() ?? story.title.clone() }
+
+priv fn portrait(story: content.Story) -> Option<content.Media> {
+    .Some(content.Media { image: story.avatar.clone()?, alt: author(story) })
+}
 
 priv fn selected(link: links.Link, story: content.Story) -> Vec<content.Media> {
     match link.media_index {
@@ -93,7 +98,7 @@ priv fn Post.headline(post: Post, crawler: sharing.Crawler, text: str) -> (str, 
     let limit = if crawler is .Slack { SLACK_TITLE_BYTES } else { TITLE_BYTES }
     let source = "${words.excerpt(author(story), 72, 1)} · $site"
     match post.link.post {
-        .YouTube(_) => (post.video_title(limit, crawler.is_discord()), site),
+        .YouTube(_) => (page.player.title(post, limit, crawler.is_discord()), site),
         .SoundCloud(_) => (words.excerpt(story.title, limit, 1), if story.handle.is_some() { source } else { site }),
         .Shared(_, _) | .HuggingFace(.Blog, _) => (words.excerpt(story.title, limit, 1), site),
         _ => {
@@ -106,50 +111,6 @@ priv fn Post.headline(post: Post, crawler: sharing.Crawler, text: str) -> (str, 
             (words.excerpt(name, limit, 1), site)
         }
     }
-}
-
-priv fn Post.video_title(post: Post, limit: u64, with_counts: bool) -> str {
-    let counts = if with_counts { page.counts_line(post.link.post, post.story.counts, true) } else { "" }
-    let kept = if counts == "" || post.versions.len() > 1 { 0 } else { GAP.len() + counts.len() }
-    let title = post.translated_title(limit.saturating_sub(kept))
-    for count in counts.split(GAP) {
-        if count == "" || title.len() + GAP.len() + count.len() > limit { break }
-        title.push("$GAP$count")
-    }
-    title
-}
-
-priv fn Post.translated_title(post: Post, budget: u64) -> str {
-    let versions = post.versions
-    if versions.is_empty() { return words.excerpt(post.story.title, budget, 1) }
-    let room = budget.saturating_sub("SV ".len() * versions.len() + GAP.len() * (versions.len() - 1))
-    let titles: Vec<str> = []
-    for i in 0..versions.len() {
-        let (language, text) = versions[i]
-        let others = if i + 1 < versions.len() { versions[i + 1].1.len() } else { 0 }
-        let title = words.excerpt(text, page.portion(room, others), 1)
-        room = room.saturating_sub(title.len())
-        titles.push("${std.text.ascii_upper_str(language.code)} $title")
-    }
-    std.text.join(titles, GAP)
-}
-
-priv fn player(link: links.Link, extra: content.Extra) -> str {
-    let .YouTube(id) = link.post else { return "" }
-    let options: Vec<str> = []
-    if link.start_seconds is .Some(seconds) { options.push("start=$seconds") }
-    for option in link.share_path.replace("?", "&").split("&") {
-        if option.starts_with("list=") { options.push("listType=playlist&$option") }
-        if option.starts_with("index=") { options.push(option.clone()) }
-    }
-    let url = "https://www.youtube.com/embed/$id${if options.is_empty() { "" } else { "?" }}${std.text.join(options, "&")}"
-    let size = if extra is .Player(size) { size } else { content.Size { width: 640, height: 360 } }
-    let out = ""
-    for key in ["og:video", "og:video:url", "og:video:secure_url", "twitter:player"] { page.tag(mut out, key, url) }
-    for key in ["og:video", "twitter:player"] { page.size_tags(mut out, key, size) }
-    let about = "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D$id&amp;format=json"
-    out.push("<link rel=\"alternate\" type=\"application/json+oembed\" href=\"$about\">\n")
-    out
 }
 
 priv fn accent(post: links.Post) -> u32 {

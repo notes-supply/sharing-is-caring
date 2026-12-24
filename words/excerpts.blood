@@ -43,7 +43,7 @@ pub fn split(text: str) -> Vec<str> {
     found
 }
 
-pub fn excerpt(raw: str, bytes: u64, lines: u64) -> str {
+pub fn excerpt(raw: str, bytes: u64, lines: u64 = std.u64.MAX) -> str {
     let text = trimmed(raw)
     let end = line_end(text, lines)
     if end == text.len() && end <= bytes { return "$text" }

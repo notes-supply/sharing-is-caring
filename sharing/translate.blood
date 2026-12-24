@@ -1,20 +1,20 @@
 namespace translate
 
 priv const SHELF: str = "translations-1"
-priv const URL: str = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t"
+priv const URL: str = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto"
 
 pub fn fetch(link: links.Link, preview: content.Preview, origin: str) -> Vec<Option<str>> needs { web.Upstream, web.Cache } {
     let story = preview.story
     let codes = [language.code.clone() for language in link.languages if !is_original(story, language)]
     let has_only_title = link.post is .YouTube(_) || preview.extra is .Music(_) && words.trimmed(story.text) == ""
     let source = page.translation_source(if has_only_title { story.title } else { story.text })
-    let masked = Masked.new(source)
-    if codes.is_empty() || !has_letters(masked.text) { return [] }
+    let request = masked(source)
+    if codes.is_empty() || !has_letters(request.text) { return [] }
     let key = "$origin/${std.text.join(codes, ",")}/${std.text.fmt_hex_u64(std.hash.xxh64(source, 0), 16)}"
     if web.Cache.get(SHELF, key) is .Some(saved) && unpack(saved.body) is .Some(found) { return found }
-    let replies = web.Upstream.send_all([masked.request(code) for code in codes])
+    let replies = web.Upstream.send_all([request.get(code) for code in codes])
     let found: Vec<Option<str>> = []
-    for i in 0..codes.len() { found.push(if replies[i] is .Ok(reply) { masked.read(reply.body, codes[i]) } else { .None }) }
+    for i in 0..codes.len() { found.push(if replies[i] is .Ok(reply) { request.read(reply.body, codes[i]) } else { .None }) }
     let packed = std.buf.new<u8>()
     found.pack(mut packed)
     web.Cache.put(SHELF, key, packed.view_of(), if found.all({ text => text.is_some() }) { 3_600 } else { 60 })
@@ -50,7 +50,7 @@ priv fn has_letters(text: str) -> bool {
 
 priv struct Masked { text: str = "", kept: Vec<str> = [] }
 
-priv fn Masked.new(raw: str) -> Masked {
+priv fn masked(raw: str) -> Masked {
     let m = Masked {}
     let at: u64 = 0
     for span in words.links(raw) {
@@ -81,7 +81,7 @@ priv fn Masked.mask(mut m: Masked, text: str) {
 
 priv fn in_name(c: std.text.Char) -> bool { std.text.is_alphanumeric(c) || c == '_' || c == '-' || c == '.' }
 
-priv fn Masked.restore(m: Masked, text: str) -> Option<str> {
+priv fn restore(m: Masked, text: str) -> Option<str> {
     let pieces = text.split("[")
     let out = pieces[0].clone()
     let used: Vec<u64> = []
@@ -96,19 +96,19 @@ priv fn Masked.restore(m: Masked, text: str) -> Option<str> {
     if used.len() == m.kept.len() { .Some(out) } else { .None }
 }
 
-priv fn Masked.request(m: Masked, code: str) -> web.Get {
-    let url = "$URL&tl=$code&q="
-    std.enc.push_percent(mut url, m.text, .Component)
+priv fn Masked.get(m: Masked, code: str) -> web.Get {
+    let url = "$URL&tl=$code&dt=t&q="
+    std.enc.push_percent(mut url, m.text, .Form)
     web.Get { url, ms: 2_500 }
 }
 
 priv fn Masked.read(m: Masked, body: [u8], code: str) -> Option<str> {
     let answer = json.items(std.json.Cursor.new(body), [], 3)
-    if answer.len() == 3 && json.text(answer[2], []) == .Some("$code") { return m.restore(m.text) }
+    if answer.len() == 3 && json.text(answer[2], []) == .Some("$code") { return restore(m, m.text) }
     let text = ""
     for segment in json.items(answer.get_view(0)?, [], std.u64.MAX) {
         text.push(json.text(json.items(segment, [], 1).get_view(0)?, [])?)
     }
     let shown = "${words.trimmed(text)}"
-    if shown == "" { .None } else { m.restore(shown) }
+    if shown == "" { .None } else { restore(m, shown) }
 }
