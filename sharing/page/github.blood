@@ -100,8 +100,8 @@ priv fn Sheet.work(s: Sheet) -> Vec<(str, str)> {
         (repo.releases, "release", "releases")
         (tags, "tag", "tags")
         (repo.commits, "commit", "commits")
-        (repo.issues, "issue", "issues")
-        (repo.pulls, "PR", "pulls")
+        (repo.issues, "open issue", "issues")
+        (repo.pulls, "open PR", "pulls")
     ])
 }
 

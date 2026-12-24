@@ -9,7 +9,7 @@ You need [Blood](https://github.com/anomalyco/blood) in the version that the [wo
 ```sh
 npm ci
 npm run build
-blood build pages.main -o build/pages
+blood build pack.main -o build/pack
 npm test
 npm run dev
 ```

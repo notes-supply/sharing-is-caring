@@ -16,8 +16,8 @@ test('every kind of card looks like its saved image and draws within the stack',
   t.after(() => rmSync(dir, { recursive: true }))
   const text = brotliDecompressSync(fixture('cards.jsonl.br')).toString()
   writeFileSync(join(dir, 'cards.jsonl'), text)
-  const pack = new URL('../build/pages', import.meta.url).pathname
-  const packed = execFileSync(pack, ['pack', join(dir, 'cards.jsonl')], { maxBuffer: 1 << 26 }).toString().split('\n')
+  const pack = new URL('../build/pack', import.meta.url).pathname
+  const packed = execFileSync(pack, [join(dir, 'cards.jsonl')], { maxBuffer: 1 << 26 }).toString().split('\n')
   const { read, kept, keep, memory } = await site(t, {
     web: ({ host, pathname }) => host === 'avatars.githubusercontent.com'
       ? new Response(fixture('avatars/' + pathname.split('/').pop()))

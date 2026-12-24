@@ -1,5 +1,0 @@
-Package {
-    name: "pages"
-    entry: "pages.main"
-    deps: [Dep { name: "content" }, Dep { name: "links" }, Dep { name: "sharing", caps: [.Clock] }]
-}

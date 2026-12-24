@@ -82,12 +82,12 @@ priv fn github(url: Url, short: bool) -> Link fails { NotFound } {
         "" if url.len() == 2 => (GitHub.Repository, ""),
         "blob" => {
             let path = repository_path(tail.path)?
-            require(path.contains("/"))?;
+            require(path.contains("/"))?
             (GitHub.File, path)
         }
         "tree" => (GitHub.Directory, repository_path(tail.path)?),
         "issues" | "discussions" | "pull" => {
-            ordinal(tail.at(0), SERIAL_LIMIT)?;
+            ordinal(tail.at(0), SERIAL_LIMIT)?
             (match (kind, tail.len(), tail.at(1)) {
                 ("issues", 1, _) => GitHub.Issue,
                 ("discussions", 1, _) => GitHub.Discussion,
@@ -101,7 +101,7 @@ priv fn github(url: Url, short: bool) -> Link fails { NotFound } {
         "compare" => {
             let range = repository_path(tail.path)?
             let dots = range.find("...")?
-            require(dots > 0 && dots + 3 < range.len())?;
+            require(dots > 0 && dots + 3 < range.len())?
             (GitHub.Compare, range)
         }
         "releases" if tail.path == "latest" => (GitHub.Release, "latest"),

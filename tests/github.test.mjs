@@ -52,7 +52,7 @@ const cases = {
   ],
   'https://github.com/react/react/pull/28643#pullrequestreview-1960762302': ['react/react · Pull request #28643 · @kassens · Approved · 26 Mar 2024'],
   'https://github.com/rust-lang/rust': [
-    'rust-lang/rust\nEmpowering everyone', '122K stars · 16.2K forks · 7.2K contributors · 1.6K watchers · Apache-2.0 · MIT · Rust 90.8% · HTML 6.2%', '160 releases · 352.9K commits · 5K+ issues · 1.6K PRs'
+    'rust-lang/rust\nEmpowering everyone', '122K stars · 16.2K forks · 7.2K contributors · 1.6K watchers · Apache-2.0 · MIT · Rust 90.8% · HTML 6.2%', '160 releases · 352.9K commits · 5K+ open issues · 1.6K open PRs'
   ],
   'https://github.com/sindresorhus': ['@sindresorhus · Sindre Sorhus\nFull-Time Open-Sourcerer. Focused on Swift & JavaScript.', '1.1K public repos · 85.3K followers'],
   'https://github.com/vercel': ['@vercel · Vercel\nAgentic infrastructure for every app and agent.\n\n248 public repos · 32.9K followers'],
@@ -88,7 +88,7 @@ test('a repository links its chapters and tabs', async t => {
   const rust = 'https://github.com/rust-lang/rust'
   const { texts } = await preview(t, rust)
   assert.equal(texts[0], `[rust-lang/rust](${rust}) · [README](${rust}#readme) · [Quick Start](${rust}#quick-start) · [Installing from Source](${rust}#installing-from-source) · [Why Rust?](${rust}#why-rust)`)
-  assert.equal(texts[1], `[160 releases](${rust}/releases) · [352.9K commits](${rust}/commits) · [5K+ issues](${rust}/issues) · [1.6K PRs](${rust}/pulls)`)
+  assert.equal(texts[1], `[160 releases](${rust}/releases) · [352.9K commits](${rust}/commits) · [5K+ open issues](${rust}/issues) · [1.6K open PRs](${rust}/pulls)`)
 })
 
 test('a link that GitHub redirects shows the page where it ends', async t => {

@@ -43,7 +43,7 @@ jobs:
           blood test
       - name: Test the finished site
         run: |
-          blood build pages.main -o build/pages
+          blood build pack.main -o build/pack
           npm test
           npx wrangler versions upload --dry-run
       - if: github.ref == 'refs/heads/main'

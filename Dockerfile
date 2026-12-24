@@ -10,7 +10,7 @@ RUN archive="blood-$BLOOD-linux-$(uname -m | sed s/aarch64/arm64/).tar.gz" \
 ENV PATH="/blood:$PATH"
 WORKDIR /app
 COPY . .
-RUN blood pkg fetch && sh build.sh && blood build server.main -o build/server
+RUN sh build.sh && blood build server.main -o build/server
 
 FROM docker.io/library/debian:trixie-slim
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
