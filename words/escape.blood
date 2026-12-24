@@ -2,23 +2,11 @@ namespace words
 
 pub fn markdown(raw: str) -> str {
     let out = ""
-    let from: u64 = 0
-    for i in 0..raw.len() {
-        if is_mark(raw.byte(i)) {
-            out.push(raw[from..i])
-            out.push("\\")
-            from = i
-        }
+    for c in raw.chars() {
+        if "\\*_~`|[]<>#".contains(std.text.from_scalar(c)) { out.push("\\") }
+        out.push_char(c)
     }
-    out.push(raw[from..])
     out
-}
-
-pub fn is_mark(b: u8) -> bool {
-    match b {
-        '\\' | '*' | '_' | '~' | '`' | '|' | '[' | ']' | '<' | '>' | '#' => true,
-        _ => false,
-    }
 }
 
 pub fn json_len(text: [u8]) -> u64 {

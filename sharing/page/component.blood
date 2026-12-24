@@ -9,6 +9,10 @@ pub fn component(parts: Vec<str>, accent: u32) -> str {
 
 pub fn display(text: str) -> str { "{\"content\":${std.json.encode(text)},\"type\":10}" }
 
+pub fn show(mut parts: Vec<str>, text: str) { if text != "" { parts.push(display(text)) } }
+
+pub fn small(text: str) -> str { if text == "" { "" } else { "-# $text" } }
+
 pub fn gallery(items: Vec<str>) -> str { "{\"items\":[${std.text.join(items, ",")}],\"type\":12}" }
 
 pub fn picture(url: str, alt: str = "") -> str {
@@ -17,5 +21,13 @@ pub fn picture(url: str, alt: str = "") -> str {
 }
 
 pub fn beside(parts: Vec<str>, avatar: str) -> str {
-    "{\"accessory\":{\"media\":{\"url\":${std.json.encode(avatar)}},\"type\":11},\"components\":[${std.text.join(parts, ",")}],\"type\":9}"
+    let picture = "{\"media\":{\"url\":${std.json.encode(avatar)}},\"type\":11}"
+    "{\"accessory\":$picture,\"components\":[${std.text.join(parts, ",")}],\"type\":9}"
 }
+
+pub fn is_label(text: str) -> bool {
+    let end = words.skip(text, 0, { c => is_letter(c) || " ._@/-'’#·+&?".contains(std.text.from_scalar(c)) })
+    text != "" && end == text.len()
+}
+
+pub fn is_letter(c: std.text.Char) -> bool { c < 0x10000 && std.text.is_alphanumeric(c) }

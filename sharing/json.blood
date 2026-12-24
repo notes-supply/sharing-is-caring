@@ -13,16 +13,11 @@ pub fn time(c: std.json.Cursor, path: [str]) -> Option<i64> { .Some(at(c, path)?
 
 pub fn items(c: std.json.Cursor, path: [str], limit: u64) -> Vec<std.json.Cursor> {
     let found: Vec<std.json.Cursor> = []
-    let list = at(c, path) ?? return found
-    let bytes = list.raw() ?? return found
+    let bytes = (at(c, path) ?? return found).raw() ?? return found
     let walk = std.json.Cursor.new(bytes)
-    let spans: Vec<(u64, u64)> = []
-    while spans.len() < limit {
-        let next = walk.next_elem() ?? break
-        let size = if next is .Some(item) { (item.raw() ?? break).len() } else { break }
-        let end = walk.offset()
-        spans.push((end - size, end))
+    while found.len() < limit {
+        let size = if (walk.next_elem() ?? break) is .Some(item) { (item.raw() ?? break).len() } else { break }
+        found.push(std.json.Cursor.new(bytes[walk.offset() - size..walk.offset()]))
     }
-    for (start, end) in spans { found.push(std.json.Cursor.new(bytes[start..end])) }
     found
 }

@@ -2,30 +2,110 @@ namespace page.social
 
 priv const TITLE_BYTES: u64 = 70
 priv const DESCRIPTION_BYTES: u64 = 350
+priv const SLACK_TITLE_BYTES: u64 = 180
+priv const SLACK_DESCRIPTION_BYTES: u64 = 900
+pub const MAX_MEDIA: u64 = 10
+
+pub struct Post {
+    pub link: links.Link
+    pub story: content.Story
+    pub extra: content.Extra
+    pub media: Vec<content.Media>
+    pub versions: Vec<(links.Language, str)>
+    pub caption: page.Captions
+    pub accent: u32
+}
 
 pub fn render(r: page.Reading, preview: content.Preview) -> str {
     let story = preview.story
-    let name = story.title.clone()
-    if story.handle is .Some(handle) { name.push(" ($handle)") }
-    let stats = page.counts_line(r.link.post, story.counts, false)
-    let description = page.Captions.new(story).open_graph(DESCRIPTION_BYTES.saturating_sub(stats.len() + 2))
-    if stats != "" && description != "" { description.push("\n\n") }
-    description.push(stats)
-    let document = page.Document {
-        site: r.link.post.site()
-        title: words.excerpt(name, TITLE_BYTES, 1)
-        description
-        accent: accent(r.link.post)
-        media: attachments(r.link, story)
+    let link = r.link.with_x_author(author(story)) ?? r.link.clone()
+    let versions = translate.versions(link, story, r.translations)
+    let is_player = link.post is .YouTube(_)
+    let is_slack = r.crawler is .Slack
+    let post = Post {
+        media: selected(link, story)
+        caption: page.Captions.new(story, if is_player { [] } else { versions.clone() })
+        accent: accent(link.post)
+        story: story.clone()
+        extra: preview.extra.clone()
+        versions
+        link
     }
-    document.answer(r)
+    let stats = page.counts_line(post.link.post, story.counts, is_slack)
+    let budget = if is_slack { SLACK_DESCRIPTION_BYTES } else { DESCRIPTION_BYTES }
+    let text = post.text(budget.saturating_sub(stats.len() + 2))
+    let (title, site) = post.headline(r.crawler, text)
+    let media = post.media.clone()
+    if post.extra is .Quoted(quote) && media.is_empty() && post.link.media_index.is_none() {
+        media = quote.story.media.clone()
+    }
+    let document = page.Document {
+        site
+        description: words.joined([after_title(text, title), stats], "\n\n")
+        title
+        accent: post.accent
+        player: page.player.tags(post.link, preview.extra)
+        media
+        avatar: if is_slack && story.avatar is .Some(url) { .Some((url.clone(), author(story))) } else { .None }
+        component: if is_player || !r.crawler.is_discord() { .None } else { page.discord.component(post, r.origin) }
+        extra: page.discord.track_message(post).map { move message => ("discord_message", std.json.encode(message)) }
+    }
+    document.answer(page.Reading { link: post.link.clone(), ..r.clone() })
 }
 
-pub fn attachments(link: links.Link, story: content.Story) -> Vec<content.Media> {
+pub fn author(story: content.Story) -> str { story.handle.clone() ?? story.title.clone() }
+
+priv fn selected(link: links.Link, story: content.Story) -> Vec<content.Media> {
     match link.media_index {
         .Some(i) => if story.attachment(i) is .Some(item) { [item.to_owned()] } else { [] },
-        .None => story.media.slice(0, std.num.min(story.media.len(), 10)),
+        .None => story.media.slice(0, std.num.min(story.media.len(), MAX_MEDIA)),
     }
+}
+
+priv fn after_title(text: str, title: str) -> str {
+    let rest = text.strip_prefix(title) ?? return text.clone()
+    if rest == "" || rest.starts_with("\n\n") { "${words.trimmed(rest)}" } else { text.clone() }
+}
+
+priv fn Post.text(post: Post, budget: u64) -> str {
+    let (label, aside) = match post.extra {
+        .Quoted(quote) => ("${words.excerpt(author(quote.story), 72, 1)}: ", page.Captions.new(quote.story)),
+        .Music(music) => ("", page.Captions.new(content.Story { title: "", text: about(music, post.link) })),
+        _ => return post.caption.open_graph(budget),
+    }
+    let room = budget.saturating_sub(label.len() + 2)
+    let first = post.caption.open_graph(page.portion(room, aside.open_graph(room).len()))
+    let second = "$label${aside.open_graph(room.saturating_sub(first.len()))}"
+    words.joined([first, "${words.without_end(second, ": ")}"], "\n\n")
+}
+
+priv fn about(music: content.Music, link: links.Link) -> str {
+    let titles = std.text.join([track.title.clone() for track in music.tracks], " · ")
+    let tracks = if titles == "" { "" } else { "Tracks include $titles" }
+    words.joined([music_line(music, link), music.facts.clone(), music.credits.clone(), tracks], "\n")
+}
+
+pub fn music_line(music: content.Music, link: links.Link) -> str {
+    let start = if link.start_seconds is .Some(seconds) { "From ${links.playback_time(seconds)}" } else { "" }
+    words.joined([music.summary.clone(), start], " · ")
+}
+
+priv fn Post.headline(post: Post, crawler: sharing.Crawler, text: str) -> (str, str) {
+    let story = post.story
+    let has_title = post.link.post is .SoundCloud(_) | .Shared(_, _) | .HuggingFace(.Blog, _)
+    let by = if has_title { story.handle.clone() ?? "" } else { author(story) }
+    let site = post.link.post.site()
+    let source = words.joined([words.excerpt(by, 72, 1), site.clone()], " · ")
+    let limit = if crawler is .Slack { SLACK_TITLE_BYTES } else { TITLE_BYTES }
+    if post.link.post is .YouTube(_) { return (page.player.title(post, limit, crawler.is_discord()), site) }
+    if has_title { return (words.excerpt(story.title, limit, 1), source) }
+    if crawler is .Slack {
+        let is_repost = post.extra is .Quoted(quote) && quote.repost
+        let title = words.excerpt(page.slack.headline(post, text), limit, 1)
+        return (title, if is_repost { "Reposted by $source" } else { source })
+    }
+    let name = if story.handle is .Some(handle) { "${story.title} ($handle)" } else { story.title.clone() }
+    (words.excerpt(name, limit, 1), site)
 }
 
 priv fn accent(post: links.Post) -> u32 {

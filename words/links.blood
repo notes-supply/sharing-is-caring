@@ -1,212 +1,88 @@
 namespace words
 
 @derive(Copy, Eq, Show)
-pub struct Span { pub from: u64, pub to: u64, pub email: bool = false }
+pub struct Span { pub from: u64, pub to: u64 }
 
-pub fn links(text: str) -> Vec<Span> { all(text, true) }
-
-pub fn urls(text: str) -> Vec<Span> { all(text, false) }
-
-priv fn all(text: str, emails: bool) -> Vec<Span> {
+pub fn links(text: str) -> Vec<Span> {
     let found: Vec<Span> = []
-    let from: u64 = 0
-    while next_link(text, from, emails) is .Some(span) {
-        found.push(span)
-        from = span.to
+    let at: u64 = 0
+    while at < text.len() {
+        let next = text.decode_char(at)
+        if !std.text.is_alphanumeric(next.c) {
+            at += next.len
+            continue
+        }
+        let end = skip(text, at, { c => std.text.is_alphanumeric(c) || "._-+%".contains(std.text.from_scalar(c)) })
+        let span = link_at(text, at, end)
+        at = end
+        if span is .Some(link) {
+            found.push(link)
+            at = link.to
+        }
     }
     found
 }
 
-pub fn has_link(text: str) -> bool { next_link(text, 0, true).is_some() }
+pub fn has_link(text: str) -> bool { !links(text).is_empty() }
 
-priv fn next_link(text: str, from: u64, emails: bool) -> Option<Span> {
-    for at in from + 1..text.len() {
-        let found = match text.byte(at) {
-            ':' => url_at(text, from, at),
-            '.' => domain_at(text, from, at),
-            '@' if emails => email_at(text, from, at),
-            _ => Option<Span>.None,
-        }
-        if found.is_some() { return found }
+priv fn link_at(text: str, from: u64, end: u64) -> Option<Span> {
+    if text.matches_at(end, "://") {
+        let scheme = text.rskip_bytes(end, std.text.is_ascii_alpha)
+        let host = end + "://".len()
+        let to = host_end(text, host)
+        return if scheme == end || to == host { .None } else { .Some(Span { from: scheme, to: address_end(text, to) }) }
     }
-    .None
+    let email = text.matches_at(end, "@")
+    let host = if email { end + 1 } else { from }
+    let to = host_end(text, host)
+    let is_part = from > 0 && (text.byte(from - 1) == '/' || text.byte(from - 1) == '@')
+    if is_part || !is_domain(text[host..to]) { return .None }
+    .Some(Span { from, to: if email { to } else { address_end(text, to) } })
 }
 
-priv fn letter(c: u32) -> bool { c >= 128 || std.text.is_ascii_alpha(c.to_u8()) }
-
-priv fn digit(c: u32) -> bool { c < 128 && std.text.is_ascii_digit(c.to_u8()) }
-
-@derive(Copy)
-priv struct Host { end: u64 = 0, dotted: bool = false }
-
-// https://docs.rs/linkify/0.11.0/src/linkify/domains.rs.html
-priv fn authority(s: str, start: u64, user: bool, host: bool, port: bool) -> Option<Host> {
-    let found = Host {}
-    let user_allowed = user
-    let after_dot: u64 = 0
-    let last_dot: u64 = 0
-    let dots: u64 = 0
-    let dot_ok = false
-    let hyphen_ok = false
-    let numeric = true
-    let valid = true
-    let ended = false
-    let at = start
-    while at < s.len() {
-        let next = s.decode_char(at)
-        let c = next.c
-        let ends = false
-        if letter(c) || digit(c) {
-            dot_ok = true
-            hyphen_ok = true
-            if digit(c) && last_dot != after_dot { dots += 1 }
-            last_dot = after_dot
-            if !digit(c) { numeric = false }
-            if ended { valid = false }
-            ends = !host || !ended
-        } else if c == '-' {
-            if !hyphen_ok { valid = false }
-            dot_ok = false
-            numeric = false
-            ends = !host
-        } else if c == '.' {
-            if !dot_ok { ended = true }
-            dot_ok = false
-            hyphen_ok = false
-            after_dot = at + 1
-        } else if c == '_' || c == '~' {
-            valid = false
-        } else if c == ':' {
-            if !user_allowed && !port { break }
-            after_dot = last_dot
-        } else if c == '@' {
-            if !user_allowed { return .None }
-            user_allowed = false
-            after_dot = 0
-            last_dot = 0
-            dot_ok = false
-            hyphen_ok = false
-            numeric = true
-            valid = true
-            ended = false
-        } else if c < 128 && "!$&'()*+,;=".contains(std.text.from_scalar(c)) {
-            ended = true
-            if !user_allowed && host { break }
-        } else {
-            if c == '/' && !host { found.end = at - start }
-            break
-        }
+priv fn host_end(text: str, from: u64) -> u64 {
+    let end = from
+    let at = from
+    while at < text.len() {
+        let next = text.decode_char(at)
         at += next.len
-        if ends { found.end = at - start }
-    }
-    found.dotted = last_dot > 0
-    if !host { return .Some(found) }
-    if !valid || numeric && dots != 3 { return .None }
-    if !numeric && last_dot > 0 {
-        let tld = s.skip_bytes(last_dot, { b => std.text.is_ascii_alpha(b) }) - last_dot
-        if tld < 2 { return .None }
-    }
-    .Some(found)
-}
-
-priv fn url_at(s: str, from: u64, colon: u64) -> Option<Span> {
-    if !s.matches_at(colon, "://") || colon + 3 >= s.len() { return .None }
-    let first = colon
-    let special = colon
-    let quote: u32 = 0
-    let at = colon
-    while at > from {
-        let b = s.byte(at - 1)
-        if b == '@' { return .None }
-        if std.text.is_ascii_alpha(b) {
-            first = at - 1
-        } else if std.text.is_ascii_digit(b) {
-            special = at - 1
-        } else if b == '\'' || b == '"' {
-            quote = b.to_u32()
-            break
-        } else if b != '+' && b != '-' && b != '.' {
+        if std.text.is_alphanumeric(next.c) || next.c == '_' {
+            end = at
+        } else if next.c != '-' && (next.c != '.' || at > end + 1) {
             break
         }
-        at -= 1
     }
-    if first == colon || first > from && special == first - 1 { return .None }
-    let host = s[first..colon] is "https" | "http" | "ftp" | "ssh"
-    let start = colon + 3 + authority(s, colon + 3, true, host, true)?.end
-    let to = url_end(s, start, quote)
-    if to == colon + 3 { .None } else { .Some(Span { from: first, to }) }
+    end
 }
 
-priv fn domain_at(s: str, from: u64, dot: u64) -> Option<Span> {
-    if s.len() - from < 4 { return .None }
-    let first = dot
-    let quote: u32 = 0
-    let at = dot
-    while at > from {
-        let start = s.char_start_before(at)
-        let c = s.decode_char(start).c
-        if c == '/' || c == '@' || c == '.' || c == '-' && first == dot { return .None }
-        if c == '\'' { quote = '\'' }
-        if c == '"' { quote = '"' }
-        if !letter(c) && !digit(c) && c != '-' { break }
-        first = start
-        at = start
-    }
-    if first == dot || s.byte(first) == '-' { return .None }
-    let host = authority(s, first, false, true, true)?
-    if host.dotted { .Some(Span { from: first, to: url_end(s, first + host.end, quote) }) } else { .None }
+priv fn is_domain(host: str) -> bool {
+    let dot = host.rfind(".") ?? return false
+    host.len() - dot > 2 && host.skip_bytes(dot + 1, std.text.is_ascii_alpha) == host.len()
 }
 
-priv fn email_at(s: str, from: u64, sign: u64) -> Option<Span> {
-    let first = sign
-    let at = sign
-    let split = true
-    while at > from {
-        let start = s.char_start_before(at)
-        let c = s.decode_char(start).c
-        if c == '@' { return .None }
-        if c == '.' {
-            if split { break }
-            split = true
-        } else if letter(c) || digit(c) || "!#$$%&'*+-/=?^_`{|}~".contains(s[start..at]) {
-            split = false
-            first = start
-        } else {
-            break
-        }
-        at = start
-    }
-    if first == sign { return .None }
-    let host = authority(s, sign + 1, false, true, false)?
-    if host.dotted { .Some(Span { from: first, to: sign + 1 + host.end, email: true }) } else { .None }
-}
-
-priv fn url_end(s: str, start: u64, quote: u32) -> u64 {
-    let end = start
-    if !s.matches_at(start, "/") && !s.matches_at(start, "?") { return end }
-    let (round, square, curly): (i64, i64, i64) = (0, 0, 0)
-    let paired = true
-    let at = start
-    while at < s.len() {
-        let next = s.decode_char(at)
-        let c = next.c
+priv fn address_end(text: str, host: u64) -> u64 {
+    let port = if text.matches_at(host, ":") { text.skip_bytes(host + 1, std.text.is_ascii_digit) } else { host }
+    let end = if port > host + 1 { port } else { host }
+    if !["/", "?", "#"].any({ mark => text.matches_at(end, mark) }) { return end }
+    let depth: u64 = 0
+    let at = end
+    while at < text.len() {
+        let next = text.decode_char(at)
         at += next.len
-        if c <= ' ' || c >= 127 && c < 160 { break }
-        let last = match c {
-            '|' | '"' | '<' | '>' | '`' => break,
-            '?' | '!' | '.' | ',' | ':' | ';' | '*' => false,
-            '(' => { round += 1; false }
-            '[' => { square += 1; false }
-            '{' => { curly += 1; false }
-            ')' => { round -= 1; true }
-            ']' => { square -= 1; true }
-            '}' => { curly -= 1; true }
-            c if c == quote => break,
-            '\'' => { paired = !paired; paired }
-            _ => true,
+        match next.c {
+            '(' | '[' | '{' => { depth += 1 }
+            ')' | ']' | '}' => {
+                if depth == 0 { break }
+                depth -= 1
+                end = at
+            }
+            '?' | '!' | '.' | ',' | ':' | ';' | '*' | '\'' => {}
+            '"' | '<' | '>' | '`' | '|' => break,
+            _ => {
+                if next.c < ' ' || std.text.is_whitespace(next.c) { break }
+                end = at
+            }
         }
-        if round < 0 || square < 0 || curly < 0 { break }
-        if last { end = at }
     }
     end
 }

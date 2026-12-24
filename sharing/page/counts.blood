@@ -1,25 +1,22 @@
 namespace page
 
 pub fn counts_line(post: links.Post, counts: content.Counts, short: bool) -> str {
-    let comments = post is .Instagram(_) | .YouTube(_) | .SoundCloud(_)
-    let likes = (counts.likes, "like", "likes")
-    let replies = (counts.replies, if comments { "comment" } else { "reply" }, if comments { "comments" } else { "replies" })
-    let reposts = (counts.reposts, "repost", "reposts")
-    let quotes = (counts.quotes, "quote", "quotes")
-    let bookmarks = (counts.bookmarks, "bookmark", "bookmarks")
-    let views = (counts.views, "view", "views")
-    let order = match post {
-        .SoundCloud(_) => [(counts.views, "play", "plays"), likes, reposts, replies, quotes, bookmarks],
-        .YouTube(_) => [views, likes, replies, reposts, quotes, bookmarks],
-        _ => [likes, replies, reposts, quotes, bookmarks, views],
+    let (view, reply, repost) = match post {
+        .SoundCloud(_) => ("play", "comment", "repost"),
+        .YouTube(_) | .Instagram(_) => ("view", "comment", "repost"),
+        _ => ("view", "reply", "repost"),
     }
-    let shown: Vec<str> = []
-    for (value, one, many) in order {
-        if value is .Some(n) { shown.push("${if short { words.compact(n) } else { words.exact(n) }} ${if n == 1 { one } else { many }}") }
-    }
-    std.text.join(shown, " · ")
+    let views = phrase(counts.views, view, short)
+    let others = words.joined([
+        phrase(counts.likes, "like", short)
+        phrase(counts.replies, reply, short)
+        phrase(counts.reposts, repost, short)
+        phrase(counts.quotes, "quote", short)
+        phrase(counts.bookmarks, "bookmark", short)
+    ], " · ")
+    words.joined(if post is .YouTube(_) | .SoundCloud(_) { [views, others] } else { [others, views] }, " · ")
 }
 
-pub fn byline(music: content.Music, link: links.Link) -> str {
-    if link.start_seconds is .Some(seconds) { "${music.summary} · From ${links.playback_time(seconds)}" } else { music.summary.clone() }
+priv fn phrase(count: Option<u64>, unit: str, short: bool) -> str {
+    if count is .Some(n) { words.counted(n, unit, short) } else { "" }
 }

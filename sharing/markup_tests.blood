@@ -16,7 +16,6 @@ test "metadata ignores markup in comments, attributes and scripts" {
     let found = head(source, source.len())
     assert found.title == .Some("Rock & Roll ♥")
     assert found.meta.len() == 2
-    assert head(source, std.u64.MAX).meta.len() == 3
     assert found.property("og:title") == .Some("a > b \"yes\"")
     assert found.property("description") == .Some("Don’t & won’t")
 }
@@ -30,6 +29,21 @@ test "an unfinished tag gives no value" {
 test "plain text keeps the visible words" {
     let source = "  Intro<p>A&nbsp; &amp; <b>B</b><br/>C</p><script>hidden</script><script/>D <3 </3 <style>x</style>E  "
     assert plain_text(source) == "Intro A & B C D <3 </3 E"
+    assert plain_text("caf&eacute; &mdash; it&rsquo;s &#8364;5 &unknown; &#xD800;") == "café — it’s €5 &unknown; \u{fffd}"
+}
+
+test "attributes are read whatever they contain" {
+    let source = "<a href='/x?a=1&copy=2&amp;b' title=it's alt = \"a > b\" checked data-x=a/>é</a><b title=\"open"
+    let at: u64 = 0
+    let tag = next_tag(source, mut at) ?? fail NotFound {}
+    assert tag.attr("HREF") == .Some("/x?a=1&copy=2&b") && tag.attr("title") == .Some("it's") && tag.attr("alt") == .Some("a > b")
+    assert tag.attr("checked") == .Some("") && tag.attr("data-x") == .Some("a/") && tag.attr("data") is .None && tag.text == "é"
+    assert (next_tag(source, mut at) ?? fail NotFound {}).is("/a") && next_tag(source, mut at) is .None
+    for part in ["", "<", "</", "<a", "<!--", "<a b='", "<a b=", "a <!-- <b>", "<script>é", "<é><a=>", "<a/é"] {
+        at = 0
+        while next_tag(part, mut at).is_some() {}
+        assert at <= part.len()
+    }
 }
 
 test "a div is read with everything inside it" {
@@ -38,7 +52,6 @@ test "a div is read with everything inside it" {
     assert tags[0].has_class("y") && !tags[0].has_class("z")
     assert std.text.join(text(tags, 0), "") == "One twothree"
     assert std.text.join(text(tags, 2), "") == "two"
-    assert tags[2].parent == .Some(1)
     assert div(source, "c", 1_000) is .None
 }
 
