@@ -4,8 +4,8 @@ pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstr
     let (page, anchor) = cut(path, "#")
     show(kind, page, anchor) catch {
         why => {
-            let is_gone = why is .Missing | .Invalid | .Status(404)
-            if is_gone && moved(page) is .Some((place, target)) { return fetch(place, "$target#$anchor")? }
+            let is_elsewhere = why is .Invalid | .Status(404)
+            if is_elsewhere && moved(page) is .Some((place, target)) { return fetch(place, "$target#$anchor")? }
             if anchor == "" { fail why }
             show(kind, page, "")?
         }
@@ -88,7 +88,10 @@ pub fn between(text: str, start: str, end: str) -> str {
 
 pub fn without_last(title: str, mark: str) -> str { title[..title.rfind(mark) ?? title.len()].clone() }
 
-pub fn number(text: str) -> Option<u64> { .Some(std.num.parse_u64(text.replace(",", "").trim()) ?? return .None) }
+pub fn number(text: str) -> Option<u64> {
+    let n = std.num.parse_u64(text.replace(",", "").trim()) ?? return .None
+    if n <= std.u32.MAX { .Some(n) } else { .None }
+}
 
 pub fn decoded(raw: str) -> str {
     let text = ""

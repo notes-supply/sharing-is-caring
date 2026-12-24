@@ -131,6 +131,8 @@ priv fn hunk(lines: Vec<str>, target: str) -> Option<(str, content.Start)> {
 
 priv fn opening(line: str) -> Option<content.Start> {
     let parts = line.split(" ")
-    if parts.len() < 3 { return .None }
-    .Some(content.Start { old: number(cut(parts[1], ",").0[1..])?, new: number(cut(parts[2], ",").0[1..])? })
+    .Some(content.Start {
+        old: number(cut(parts.get_cloned(1)?.replace("-", ""), ",").0)?
+        new: number(cut(parts.get_cloned(2)?.replace("+", ""), ",").0)?
+    })
 }

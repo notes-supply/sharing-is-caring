@@ -7,7 +7,7 @@ priv const OPENINGS: [str; 6] = [
 priv fn issue(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let body = load(data("$repo/issues/$id"))?
     let route = ["payload", "issueViewerRoute", "data", "repository", "issue"]
-    let found = json.at(std.json.Cursor.new(body), route) ?? fail .Missing
+    let found = json.at(std.json.Cursor.new(body), route) ?? fail .Invalid
     let facts = [
         words.excerpt(json.text(label, ["node", "name"]) ?? "", 36, 1)
         for label in json.items(found, ["labels", "edges"], 2)

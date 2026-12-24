@@ -22,6 +22,20 @@ test "an anchor picks its file by the hash of the name" {
     assert change(diff, hash("three")) is .None && change("diff --git a/x b/x\nBinary files differ", "") is .None
 }
 
+test "damaged numbers are left out" {
+    for line in ["@@", "@@  ", "@@ - + @@", "@@ -a,1 +1 @@", "@@ -1 +99999999999999999999 @@", "@@ -1 +18446744073709551615 @@"] {
+        assert hunk([line.clone(), "+1", "+2"], "") is .None
+    }
+    assert number("8,545") == .Some(8545) && number("Not available") is .None && number("") is .None
+}
+
+test "a comparison counts in tabs or in its short list" {
+    let tabs = "Commits\n<span title=\"1,024\" class=\"Counter\">1,024</span>"
+    let list = "<b class=\"text-emphasized\">\n 10\n</b> commits <b class=\"text-emphasized\">67</b> files changed"
+    assert total(tabs, "Commits\n", 1) == .Some(1024) && total(tabs, "Files changed\n", 2) is .None
+    assert total(list, "Commits\n", 1) == .Some(10) && total(list, "Files changed\n", 2) == .Some(67)
+}
+
 test "prose starts after an empty heading and keeps single gaps" {
     assert prose("\nSummary:\n\n  One \n\n\n two\nSummary") == "One\n\ntwo\nSummary"
     assert visible("<h2>Description</h2>\n<p>a &amp; <b>b</b><br>\nc</p>") == "a & b\nc"
