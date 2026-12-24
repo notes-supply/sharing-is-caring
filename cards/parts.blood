@@ -21,7 +21,8 @@ pub fn Canvas.text_before(mut c: Canvas, end: f64, y: f64, style: Style, s: str)
 }
 
 pub fn Canvas.trail(mut c: Canvas, x: f64, y: f64, style: Style, path: str, room: f64) -> f64 {
-    let shown = style.fit(path, room, true)
+    let fitting = style.fit(path, room, true)
+    let shown = if fitting == path { fitting } else { words.whole_folders(fitting["…".len()..]) }
     let part = shown.rsplit_once("/") ?? return c.text(x, y, style, shown)
     let slash = c.text(x, y, sans(style.px, GREY), part.before)
     c.text(c.text(slash, y, sans(style.px, DIM), "/"), y, style, part.after)

@@ -23,7 +23,7 @@ pub fn read_page(page: str, id: str) -> Option<content.Story> {
     let user = author(link)
     let post = record(page, id) ?? ""
     let full = string(words.after(post, ",screenName:\"$user\",status:\"available\",") ?? "", "text")
-    let text = full.clone() ?? head.property("og:description")?
+    let text = (full.clone() ?? head.property("og:description")?).replace(OLD_SHORT, SHORT)
     let name = head.property("og:title") ?? ""
     let media: Vec<content.Media> = []
     if picture(post, head) is .Some(image) { media.push(image) }
@@ -56,7 +56,7 @@ pub fn read_embed(raw: str, id: str) -> Option<content.Story> {
     let data = std.json.Cursor.new(raw)
     let own = post_at(json.text(data, ["url"])?)?
     if own.post != links.Post.X("$id") || !is_by_author(own) { return .None }
-    let html = json.text(data, ["html"])?
+    let html = json.text(data, ["html"])?.replace(OLD_SHORT, SHORT)
     let start = html.find("<p ") ?? return .None
     let paragraph = "${html[start + 1..html.find_from("</p>", start) ?? return .None]}"
     let text = ""

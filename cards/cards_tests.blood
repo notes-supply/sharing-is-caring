@@ -37,6 +37,13 @@ test "long names break after a separator, then shrink, then end in an ellipsis" 
     assert !cut.whole && cut.lines[0].ends_with("…") && cut.style.width(cut.lines[0]) <= 900.0
 }
 
+test "code that ends inside a line says so" {
+    let line = highlight("word ".repeat(40), "")
+    let l = listing(.Full, [Row { number: .Some(n), kind: .Selected, cells: line.clone() } for n in 1..=12u64], false, true)
+    let last = l.rows[l.rows.len() - 1].cells
+    assert l.clipped && last[last.len() - 1].ch == 0x2026
+}
+
 priv fn patch(path: str, place: str = "") -> content.GitHub {
     content.GitHub { repo: "o/r", context: "#1", code: .Some(.Patch { path: "$path", place: "$place", text: "+a", start: .None }) }
 }

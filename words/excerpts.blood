@@ -46,6 +46,11 @@ pub fn excerpt(raw: str, bytes: u64, lines: u64 = std.u64.MAX) -> str {
     "${unfinished(kept)}…"
 }
 
+pub fn whole_folders(tail: str) -> str {
+    let at = tail.find("/") ?? return "…$tail"
+    if at + 1 == tail.len() { "…$tail" } else { "…${tail[at..]}" }
+}
+
 pub fn joined(parts: [str], gap: str) -> str { std.text.join([part.clone() for part in parts if part != ""], gap) }
 
 pub fn first(parts: [str]) -> str {

@@ -6,7 +6,7 @@ priv const SLOGAN: str = "democratize artificial intelligence"
 priv const SPELLINGS: str = """
     3D ML Hub A10G GGUF JSON ONNX PEFT PyTorch timm vLLM OpenVINO OpenCLIP CoreML NeMo LeRobot spaCy fastai fastText
     SetFit ESPnet ExecuTorch TensorBoard PaddlePaddle AGPL LGPL EUPL GFDL WTFPL OpenRAIL OpenMDW CreativeML BigScience
-    BigCode DeepFloyd
+    BigCode DeepFloyd OpenRAIL++
     """
 
 pub fn fetch(kind: links.Hub, key: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {

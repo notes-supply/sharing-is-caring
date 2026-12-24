@@ -2,6 +2,7 @@ namespace x
 
 priv const SITE: str = "https://x.com/"
 priv const SHORT: str = "https://t.co/"
+priv const OLD_SHORT: str = "http://t.co/"
 
 pub struct Shortened {
     pub known: Vec<(str, str)> = []

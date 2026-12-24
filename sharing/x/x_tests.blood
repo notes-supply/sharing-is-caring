@@ -66,7 +66,7 @@ priv fn embed(html: str) -> content.Story fails { std.NotFound } {
 }
 
 test "an embed keeps its language and shows where its short links are" {
-    let linked = embed("Hi<br>&lt;you&gt; <a href=\"https://x.com/hashtag/a\">#a</a>.<a href=\"https://t.co/a\">pic.x.com/a</a>")?
+    let linked = embed("Hi<br>&lt;you&gt; <a href=\"https://x.com/hashtag/a\">#a</a>.<a href=\"http://t.co/a\">pic.x.com/a</a>")?
     assert linked.text == "Hi\n<you> #a.https://t.co/a" && linked.language == .Some("en") && !linked.truncated
     assert embed("Hi… <a href=\"https://t.co/a\">a</a>")?.truncated && !embed("Hi… you")?.truncated
     assert web_links("a https://t.co/a本 (https://a.test/b).") == [(2, 16), (21, 37)]
@@ -84,7 +84,7 @@ priv fn answer(url: str) -> Result<web.Reply, web.Refused> {
         _ => "",
     }
     if target != "" { return .Ok(web.Reply { status: 301, headers: [("Location", target)] }) }
-    let post = if url.contains("/21") { ("ana", "21", "Web https://t.co/web") } else { ("sam", "20", "Hi https://t.co/pic https://t.co/quote") }
+    let post = if url.contains("/21") { ("ana", "21", "Web https://t.co/web") } else { ("sam", "20", "Hi http://t.co/pic https://t.co/quote") }
     let page = "<meta property=\"og:url\" content=\"https://x.com/${post.0}/status/${post.1}\"/><meta property=\"og:description\" content=\"${post.2}\"/>"
     if url.starts_with("https://x.com/") { .Ok(web.Reply { status: 200, body: std.bytes.of_str(page) }) } else { .Err(.Offline) }
 }
