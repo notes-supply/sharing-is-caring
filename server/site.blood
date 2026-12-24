@@ -15,7 +15,7 @@ priv const KINDS: [(str, str); 10] = [
 priv const DEEPEST: u64 = 16
 priv const FORM_LIMIT: u64 = 256 * 1024
 
-priv struct File { path: str, kind: str, body: Vec<u8> }
+priv struct File { path: str, kind: str, body: Vec<u8>, etag: str }
 
 pub struct Site {
     pub origin: str
@@ -30,9 +30,14 @@ pub fn Site.load(dir: str, origin: str) -> Site needs { std.sys.Fs } fails { std
         if origin != "" && (kind.starts_with("text/") || kind is "application/json" | "application/xml") {
             body = std.bytes.of_str(moved(std.text.from_utf8_lossy(body), origin))
         }
-        site.files.push(File { path: if entry.name == "index.html" { "/" } else { "/${entry.name}" }, kind, body })
+        site.files.push(file(if entry.name == "index.html" { "/" } else { "/${entry.name}" }, kind, body))
     }
     site
+}
+
+priv fn file(path: str, kind: str, move body: Vec<u8>) -> File {
+    let etag = "\"${std.text.fmt_hex_u64(std.hash.xxh64(body, 0), 16)}\""
+    File { path: "$path", kind: "$kind", body, etag }
 }
 
 priv fn kind_of(name: str) -> str {
@@ -62,9 +67,9 @@ pub fn Site.routes(site: Site, mut b: http.RouterBuilder) fails { http.RouteConf
         id += 1
     }
     let policy = http.RoutePolicy { encoding: .Encoded, body_plan: .Worker { max_bytes: .Some(links.LIMIT) } }
-    for scheme in ["", "/https:/", "/http:/"] {
+    for scheme in ["", "/https:/", "/http:/", "/{p0}/https:/", "/{p0}/http:/"] {
         let pattern = scheme.clone()
-        for depth in 0..DEEPEST {
+        for depth in scheme.count("{")..DEEPEST {
             pattern.push("/{p$depth}")
             b.add(.Get, pattern, id, policy)?
             id += 1
@@ -79,5 +84,7 @@ pub fn Site.serve(site: Site, req: http.Request) -> http.Response {
     if req.match_status == 404 { return http.Response.text(404, "Unsupported post URL.") }
     if http.unmatched_response(req) is .Some(answer) { return answer }
     let file = site.files[req.route_id.to_u64()]
-    http.Response.bytes(200, file.body.clone()).with_content_type(file.kind)
+    let is_known = req.header("if-none-match") == .Some(file.etag.clone())
+    let found = if is_known { http.Response.empty(304) } else { http.Response.bytes(200, file.body.clone()) }
+    found.with_content_type(file.kind).with_added_header("ETag", file.etag).with_added_header("Cache-Control", "no-cache")
 }
