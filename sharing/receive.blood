@@ -4,7 +4,7 @@ pub fn received(form: str) -> str {
     let path = "/#share="
     for key in ["url", "text", "title"] {
         let text = field(form, key)
-        for span in words.urls(text) {
+        for span in words.links(text) {
             let url: view str = text[span.from..span.to]
             let scheme = (url.split_once("://") ?? continue).before
             if url.len() > links.LIMIT || !["https", "http"].any({ name => scheme.eq_ignore_ascii_case(name) }) { continue }
