@@ -85,7 +85,7 @@ priv fn answered(path: str) -> Result<web.Reply, web.Refused> {
         "/posts/jane/1" => POST.replace("\"", "&quot;"),
         "/posts/jane/2" => "{}",
         "/api/organizations/slow/overview" => return .Err(.Timeout),
-        path => return .Err(.Status(if path.starts_with("/api/models/") { 401 } else { 404 })),
+        missing => return .Err(.Status(if missing.starts_with("/api/models/") { 401 } else { 404 })),
     }
     .Ok(web.Reply { status: 200, body: std.bytes.of_str(body) })
 }
