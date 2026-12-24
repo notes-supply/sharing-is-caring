@@ -42,7 +42,7 @@ priv fn gist(route: str, anchor: str) -> content.Preview needs { web.Upstream } 
     let found = std.json.Cursor.new(body)
     let parts = route.split("/")
     let owner = json.text(found, ["owner"]) ?? fail .Missing
-    let is_public = json.at(found, ["public"]) is .Some(flag) && (flag.as_bool() ?? false)
+    let is_public = json.flag(found, ["public"]) ?? false
     if !is_public || !owner.eq_ignore_ascii_case(parts[0]) { fail .Missing }
     let names = [json.text(name, []) ?? "" for name in json.items(found, ["files"], 300)]
     let index = names.find_index({ name => anchor == "" || "file-${slug(name)}" == anchor }) ?? fail .Missing

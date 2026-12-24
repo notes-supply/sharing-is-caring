@@ -33,9 +33,9 @@ pub fn render(r: page.Reading, preview: content.Preview, details: content.Paper)
         accent: accent(site)
         media: story.media.clone()
         component: if r.crawler.is_discord() { paper.component() } else { .None }
+        extra: if r.crawler is .Preview { .Some(("research", paper.record())) } else { .None }
     }
-    let shown = document.answer(r)
-    if r.crawler is .Preview { "${shown[..shown.len() - 1]},\"research\":${paper.record()}}" } else { shown }
+    document.answer(r)
 }
 
 priv fn Paper.lines(p: Paper, limits: Limits) -> Lines {

@@ -23,7 +23,7 @@ pub fn fetch(repo: str) -> content.Preview needs { web.Upstream } fails { web.Re
     let name = json.text(about, ["repoName"]) ?? fail .Invalid
     let title = "$owner/$name"
     let files = embedded(shown, "overviewFiles")
-    let is_archived = json.at(about, ["repo", "isArchived"]) is .Some(flag) && (flag.as_bool() ?? false)
+    let is_archived = json.flag(about, ["repo", "isArchived"]) ?? false
     let details = content.GitHub {
         repo: title.clone()
         context: if is_archived { "Archived repository" } else { "GitHub" }
@@ -117,7 +117,7 @@ priv fn sections(files: std.json.Cursor, repo: str) -> Vec<content.Stat> {
             let lower = std.text.lower(label)
             let is_dull = lower == std.text.lower(repo) || DULL.any({ dull => lower == dull })
             let is_known = found.any({ other => other.1.label.eq_ignore_ascii_case(label) })
-            if is_dull || is_known || value == "" || !page.github.is_safe(label) || !(level is 2 | 3) { continue }
+            if is_dull || is_known || value == "" || !page.is_label(label) || !(level is 2 | 3) { continue }
             let is_useful = USEFUL.any({ useful => lower.starts_with(useful) })
             found.push((level * 2 + (if is_useful { 0 } else { 1 }), content.Stat { label, value }))
         }

@@ -31,11 +31,14 @@ pub fn versions(link: links.Link, story: content.Story, translations: Vec<Option
     let shown: Vec<(links.Language, str)> = []
     if !translations.any({ text => text.is_some() }) { return shown }
     let next: u64 = 0
+    let source = page.translation_source(story.text)
     for language in link.languages {
         if is_original(story, language) {
             shown.push((language.clone(), "${words.trimmed(story.text)}"))
         } else {
-            if (translations.get_cloned(next) ?? .None) is .Some(text) { shown.push((language.clone(), text)) }
+            if (translations.get_cloned(next) ?? .None) is .Some(text) {
+                shown.push((language.clone(), if text == source { "${words.trimmed(story.text)}" } else { text }))
+            }
             next += 1
         }
     }

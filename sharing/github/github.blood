@@ -45,7 +45,7 @@ priv fn show(
         .Discussion => discussion(repo, id)?,
     }
     let is_fixed = kind is .File | .Commit && is_full_hash(id)
-    if is_fixed && found.keep_s != PARTIAL_S { found.keep_s = 3_600 }
+    if is_fixed && !found.is_partial() { found.keep_s = 3_600 }
     found
 }
 
@@ -79,7 +79,7 @@ pub fn counts(found: [(Option<u64>, str)]) -> Vec<str> {
 
 pub fn counted(n: u64, unit: str) -> str {
     if n == CAPPED { return "5K+ ${unit}s" }
-    "${words.compact(n)} $unit${if n == 1 { "" } else { "s" }}"
+    words.counted(n, unit)
 }
 
 pub fn cut(text: view str, mark: str) -> (str, str) from {} {

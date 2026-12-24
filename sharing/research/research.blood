@@ -56,8 +56,7 @@ pub fn fetch(site: links.Research, id: str) -> content.Preview needs { web.Upstr
         let read = asked[i].read
         match replies[i] {
             .Ok(reply) => if read(std.text.from_utf8_lossy(reply.body), id) is .Some(record) { found.add(record) },
-            .Err(.Status(404)) => {}
-            .Err(why) => { refused = .Some(why) }
+            .Err(why) => if !why.is_gone() { refused = .Some(why) },
         }
     }
     let Record { title, text, paper, notes, media } = found
@@ -70,7 +69,7 @@ pub fn fetch(site: links.Research, id: str) -> content.Preview needs { web.Upstr
     paper.links.retain { link => !link.url.eq_ignore_ascii_case(here) }
     let story = content.Story { title: title.clone(), text }
     if media is .Some(item) { story.media.push(content.Media { alt: title, ..item }) }
-    content.Preview { story, extra: .Paper(paper), keep_s: if refused.is_some() { 60 } else { 1_800 } }
+    content.Preview { story, extra: .Paper(paper), keep_s: if refused.is_some() { content.PARTIAL_S } else { 1_800 } }
 }
 
 priv fn Record.add(mut r: Record, other: Record) {

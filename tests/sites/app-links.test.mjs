@@ -30,6 +30,6 @@ cases('App links', {
     ...Object.fromEntries([200, 302,
       404].flatMap(status => [['link ' + link + status, 400], ['click /' + link + status, 404]])),
     ...Object.fromEntries([403, 408, 429,
-      500].flatMap(status => [['link ' + link + status, 503], ['click /' + link + status, 503]]))
+      500].flatMap(status => [['link ' + link + status, 503], ['discord /' + link + status, 'https://' + link + status]]))
   }]))
 })

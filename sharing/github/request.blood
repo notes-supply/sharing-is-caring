@@ -1,6 +1,5 @@
 namespace github
 
-pub const PARTIAL_S: u64 = 60
 priv const CODE_LIMIT: u64 = 256 * 1024
 priv const SIDE_MS: u64 = 2_400
 
@@ -32,7 +31,7 @@ pub fn load(move get: web.Get) -> str needs { web.Upstream } fails { web.Refused
 pub struct Answers { pub texts: Vec<str>, priv is_whole: bool }
 
 pub fn Answers.told(answers: Answers, move found: content.Preview) -> content.Preview {
-    if answers.is_whole { found } else { content.Preview { keep_s: PARTIAL_S, ..found } }
+    if answers.is_whole { found } else { found.partial() }
 }
 
 pub fn load_all(main: web.Get, sides: [web.Get]) -> Answers needs { web.Upstream } fails { web.Refused } {

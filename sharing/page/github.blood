@@ -128,23 +128,22 @@ priv fn Sheet.draw(s: Sheet, text: str, budget: u64) -> str {
     let speaks = s.card.is_some() && (s.details.repository is .None || cards.cover(s.story, s.details).is_some())
     let is_diff = s.kind is .Commit | .Compare && s.details.code.is_some()
     let picture = s.gallery(budget)
-    let parts: Vec<str> = if speaks {
-        [
-            picture
-            if is_diff { show("**${words.markdown(s.story.title)}**") } else { "" }
-            if s.kind is .Repository | .Profile { "" } else { show(text) }
-        ]
+    let parts: Vec<str> = []
+    if speaks {
+        parts.push(picture)
+        if is_diff { page.show(mut parts, "**${words.markdown(s.story.title)}**") }
+        if !(s.kind is .Repository | .Profile) { page.show(mut parts, text) }
     } else {
+        parts.push(s.heading())
+        page.show(mut parts, text)
+        page.show(mut parts, s.fenced())
+        if picture != "" { parts.push(picture) }
         let facts = words.joined([linked(s.fame()), words.markdown(words.joined(s.facts(), GAP))], GAP)
-        [s.heading(), show(text), show(s.fenced()), picture, if s.card.is_none() { show(small(facts)) } else { "" }]
+        if s.card.is_none() { page.show(mut parts, page.small(facts)) }
     }
-    for line in s.lines(speaks) { parts.push(show(line)) }
-    page.component([part.clone() for part in parts if part != ""], s.accent)
+    for line in s.lines(speaks) { page.show(mut parts, line) }
+    page.component(parts, s.accent)
 }
-
-priv fn show(text: str) -> str { if text == "" { "" } else { page.display(text) } }
-
-priv fn small(text: str) -> str { if text == "" { "" } else { "-# $text" } }
 
 priv fn Sheet.gallery(s: Sheet, budget: u64) -> str {
     let media = s.picture(budget) ?? return ""
@@ -154,8 +153,8 @@ priv fn Sheet.gallery(s: Sheet, budget: u64) -> str {
 priv fn Sheet.heading(s: Sheet) -> str {
     let context = if s.details.context == "GitHub" || !s.has_name() { "" } else { s.details.context.clone() }
     let line = words.joined([words.markdown(context), s.state(), words.markdown(s.author()), s.day()], GAP)
-    let title = if is_safe(s.story.title) { link(s.story.title, s.link.original) } else { words.markdown(s.story.title) }
-    let heading = page.display(words.joined(["## $title", small(line)], "\n"))
+    let title = if page.is_label(s.story.title) { link(s.story.title, s.link.original) } else { words.markdown(s.story.title) }
+    let heading = page.display(words.joined(["## $title", page.small(line)], "\n"))
     if s.story.avatar is .Some(url) { page.beside([heading], url) } else { heading }
 }
 
@@ -175,7 +174,7 @@ priv fn Sheet.lines(s: Sheet, speaks: bool) -> Vec<str> {
     let repo = s.repo()
     if repo != "" && repo != s.story.title { line.push((repo, "https://github.com/$repo")) }
     let name = if s.has_name() { s.story.title.clone() } else { s.details.context.clone() }
-    if speaks || !s.has_name() || !is_safe(name) { line.push((name, s.link.original.clone())) }
+    if speaks || !s.has_name() || !page.is_label(name) { line.push((name, s.link.original.clone())) }
     if s.details.repository is .Some(found) {
         for section in found.readme_sections { line.push((section.label.clone(), "$home#${section.value}")) }
     }
@@ -202,12 +201,4 @@ priv fn Sheet.shortcuts(s: Sheet, url: str) -> Vec<(str, str)> {
     ]
 }
 
-priv fn link(label: str, url: str) -> str { "[${if is_safe(label) { label.clone() } else { "GitHub" }}]($url)" }
-
-pub fn is_safe(label: str) -> bool {
-    for c in label.chars() {
-        let is_letter = c < 0x10000 && std.text.is_alphanumeric(c)
-        if !is_letter && !" ._@/-'’#·+&?".contains(std.text.from_scalar(c)) { return false }
-    }
-    label != ""
-}
+priv fn link(label: str, url: str) -> str { "[${if page.is_label(label) { label.clone() } else { "GitHub" }}]($url)" }

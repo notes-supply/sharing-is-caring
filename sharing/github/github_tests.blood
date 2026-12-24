@@ -56,7 +56,7 @@ test "a remark takes its writer, date and words from its own part of the page" {
     assert found.author.name == "@robot" && found.author.avatar.contains("/in/1")
     assert found.published == words.seconds("2026-01-02T00:00:00Z") && found.body == "One two"
     assert verdict(tags) == "Changes requested"
-    let app = named(markup.Tag { name: "a", attrs: [("class", "author"), ("href", "/apps/robot")] })
+    let app = named(markup.Tag { name: "a", source: "class=author href=/apps/robot" })
     assert app.name == "@robot" && app.avatar == ""
 }
 

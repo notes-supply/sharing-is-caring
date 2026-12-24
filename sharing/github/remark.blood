@@ -34,8 +34,9 @@ priv fn named(tag: markup.Tag) -> Author {
     if tag.is("img") && name.starts_with("@") { Author { name, avatar: tag.attr("src") ?? "" } } else { Author {} }
 }
 
-priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    if anchor.starts_with("pullrequestreview-") { return review(repo, id, anchor)? }
+priv fn remark(repo: str, id: str, given: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    if given.starts_with("pullrequestreview-") { return review(repo, id, given)? }
+    let anchor = if given.starts_with("r") { "discussion_$given" } else { given.clone() }
     let card = load(fragment("$repo/issues/$id/hovercard"))?
     let is_pull = card.contains("pull-request-hovercard")
     let key = "pullRequestOrIssueId&quot;:"
@@ -94,7 +95,7 @@ priv fn thread(before: str) -> Option<(str, str)> {
     let number = ""
     let lines: Vec<str> = []
     let inside = false
-    while markup.next_tag(diff, mut at, { _, _ => true }) is .Some(tag) {
+    while markup.next_tag(diff, mut at) is .Some(tag) {
         let shown = markup.decode_entities(tag.text)
         if path == "" && tag.has_class("text-mono") { path = shown.trim() }
         if tag.attr("data-line-number") is .Some(n) { number = n }

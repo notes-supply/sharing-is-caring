@@ -16,7 +16,7 @@ pub enum GitHub {
     Gist
 }
 
-priv const ANCHORS: [str; 6] = ["issuecomment-", "discussion_r", "pullrequestreview-", "diff-", "file-", "L"]
+priv const ANCHORS: [str; 7] = ["issuecomment-", "discussion_r", "pullrequestreview-", "r", "diff-", "file-", "L"]
 
 @derive(Copy, Eq, Show)
 pub struct Lines {
@@ -136,7 +136,7 @@ priv fn github(url: Url, short: bool) -> Link fails { NotFound } {
 }
 
 priv fn comment(anchor: view str) -> bool {
-    for prefix in ANCHORS[..3] {
+    for prefix in ANCHORS[..4] {
         if anchor.starts_with(prefix) { return (try ordinal(anchor[prefix.len()..], std.u64.MAX)).is_ok() }
     }
     false
