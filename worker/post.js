@@ -36,13 +36,11 @@ export class PublicPost {
 
   async find(id) {
     const first = this.widget(id)
-    const second = async () => await within(1300, first) ?? this.widget(id, true)
-    const browsed = Promise.any([first, second()])
-    const early = await within(400, browsed)
+    const early = await within(1300, first)
     if (early) return early
     const pages = this.read(id)
     pages.catch(() => {})
-    return await within(4250, browsed) ?? pages
+    return await within(2950, Promise.any([first, this.widget(id, true)])) ?? pages
   }
 
   async read(id, tweet = '') {
