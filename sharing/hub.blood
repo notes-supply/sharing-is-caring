@@ -138,7 +138,7 @@ priv fn counted(unit: str, value: str) -> (str, str) {
 }
 
 priv fn text(data: std.json.Cursor, paths: str) -> str {
-    words.first(["${words.trimmed(json.text(data, path.split(".")) ?? "")}" for path in paths.split(" ")])
+    words.first([words.trimmed(json.text(data, path.split(".")) ?? "") for path in paths.split(" ")])
 }
 
 priv fn number(data: std.json.Cursor, paths: str) -> str {

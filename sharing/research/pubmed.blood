@@ -45,7 +45,7 @@ priv fn from_europe_pmc(body: str, id: str) -> Option<Record> {
     }
     let ids = Ids { pubmed: text(hit, ["pmid"]), pmc: text(hit, ["pmcid"]), doi: text(hit, ["doi"]) }
     if !identify(mut paper, ids, id) { return .None }
-    if ids.pmc != "" && text(hit, ["hasPDF"]) == "Y" { paper.link("PDF", "${home(.Pmc, ids.pmc)}pdf/") }
+    if ids.pmc != "" && text(hit, ["hasPDF"]) == "Y" { paper.link("PDF", "${links.Research.Pmc.url(ids.pmc)}pdf/") }
     .Some(Record {
         title: words.first(strings(hit, ["title"]))
         text: abstract_text(text(hit, ["abstractText"]))
@@ -85,8 +85,8 @@ priv struct Ids { pubmed: str, pmc: str, doi: str }
 priv fn identify(mut paper: content.Paper, ids: Ids, id: str) -> bool {
     paper.topics.truncate(TOPICS)
     if ids.doi != "" { paper.doi = .Some(ids.doi.clone()) }
-    if ids.pubmed != "" { paper.link("PubMed", home(.PubMed, ids.pubmed)) }
-    if ids.pmc != "" { paper.link("Full text", home(.Pmc, ids.pmc)) }
+    if ids.pubmed != "" { paper.link("PubMed", links.Research.PubMed.url(ids.pubmed)) }
+    if ids.pmc != "" { paper.link("Full text", links.Research.Pmc.url(ids.pmc)) }
     ids.pubmed == id || ids.pmc == id || ids.doi.eq_ignore_ascii_case(id)
 }
 

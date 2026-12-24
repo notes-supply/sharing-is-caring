@@ -1,10 +1,10 @@
 namespace page.social
 
-priv const DISCORD: sharing.Crawler = .Discord
+priv const DISCORD: page.Crawler = .Discord
 
 priv fn story(title: str, text: str) -> content.Story { content.Story { title: "$title", text: "$text" } }
 
-priv fn shown(path: str, crawler: sharing.Crawler, preview: content.Preview, translations: Vec<Option<str>> = []) -> str fails { NotFound } {
+priv fn shown(path: str, crawler: page.Crawler, preview: content.Preview, translations: Vec<Option<str>> = []) -> str fails { NotFound } {
     let reading = page.Reading { link: links.Link.parse(path)?, origin: "https://s.test", crawler, translations: translations.clone() }
     page.render(reading, preview)
 }
@@ -119,7 +119,11 @@ test "a track can be copied with only its own link" {
     let track = story("Robo Kitty (VIP)", "")
     track.handle = .Some("Excision & @here")
     track.counts.views = .Some(1_400)
-    let music = content.Music { summary: "Track · 4:10", facts: "House · example.org/release", credits: "Released 3 Feb 2015 · www.a.test" }
+    let music = content.Music {
+        length: .Some("4:10")
+        facts: ["House", "example.org/release"]
+        credits: ["Released 3 Feb 2015", "www.a.test"]
+    }
     let answer = shown("/sc/excision/track?t=83", .Preview, content.Preview { story: track, extra: .Music(music) })?
     let message = json.text(std.json.Cursor.new(answer), ["discord_message"]) ?? ""
     assert message == "**Excision & ＠here** · 4:10 · Timestamp 1:23 · House\n-# Released 3 Feb 2015\n1.4K plays\nhttps://soundcloud.com/excision/track#t=1:23"

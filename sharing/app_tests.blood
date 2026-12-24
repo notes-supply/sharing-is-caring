@@ -2,14 +2,14 @@ namespace sharing
 
 test "each chat app is known by its name, in any case" {
     for (agent, crawler) in [
-        ("Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)", Crawler.Discord),
+        ("Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)", page.Crawler.Discord),
         ("SLACKBOT WhatsApp", .Slack),
         ("TelegramBot (like TwitterBot)", .Telegram),
         ("client/1.0 bLuEsKy CaRdYb", .OpenGraph),
     ] {
-        assert Crawler.from_agent(agent) == .Some(crawler)
+        assert page.Crawler.from_agent(agent) == .Some(crawler)
     }
-    assert Crawler.from_agent("Mozilla/5.0 (Android) Slack/26.1") is .None
+    assert page.Crawler.from_agent("Mozilla/5.0 (Android) Slack/26.1") is .None
 }
 
 priv layer x.Posts.Never: x.Posts { fn find(_id: str) -> Option<content.Preview> fails { web.Refused } { fail .Timeout } }

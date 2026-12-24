@@ -3,7 +3,7 @@ namespace github
 pub const MOST_COUNTED: u64 = 5_000
 
 pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let (page, anchor) = cut(path, "#")
+    let (page, anchor) = words.cut(path, "#")
     show(kind, page, anchor) catch {
         why => {
             let is_elsewhere = why is .Invalid | .Status(301 | 302 | 404 | 406)
@@ -27,7 +27,7 @@ priv fn show(
     let parts = page.splitn("/", 4)
     let repo = std.text.join(parts.slice(0, std.num.min(parts.len(), 2)), "/")
     let arg = parts.get_cloned(3) ?? ""
-    let (id, _) = cut(arg, "/")
+    let (id, _) = words.cut(arg, "/")
     let change = if (try anchor.strip_prefix("diff-")) is .Ok(change) { change } else { "" }
     if anchor != "" && change == "" && kind is .Issue | .Pull | .Files { return remark(repo, id, anchor)? }
     let found = match kind {
@@ -81,11 +81,6 @@ pub fn counted(n: u64, unit: str, most: u64 = std.u64.MAX) -> str {
     if n > most { "${words.compact(most)}+ ${unit}s" } else { words.counted(n, unit) }
 }
 
-pub fn cut(text: view str, mark: str) -> (str, str) from {} {
-    let pair = text.split_once(mark) ?? return ("$text", "")
-    (pair.before, pair.after)
-}
-
 pub fn between(text: str, start: str, end: str) -> str {
     let from = (text.find(start) ?? return "") + start.len()
     "${text[from..text.find_from(end, from) ?? return ""]}"
@@ -97,18 +92,6 @@ pub fn number(text: str) -> Option<u64> {
     let shown = text.replace(",", "").trim()
     let n = std.num.parse_u64(words.without_end(shown, "+")) ?? return .None
     if n > std.u32.MAX { .None } else if shown.ends_with("+") { .Some(n + 1) } else { .Some(n) }
-}
-
-pub fn decoded(raw: str) -> str {
-    let text = ""
-    std.enc.push_percent_decode_lossy(mut text, raw)
-    text
-}
-
-pub fn encoded(raw: str) -> str {
-    let url = ""
-    std.enc.push_percent(mut url, raw, .Component)
-    url
 }
 
 pub fn reference(name: str) -> str {

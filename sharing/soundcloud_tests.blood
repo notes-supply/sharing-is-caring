@@ -43,11 +43,12 @@ test "details come from the public item at the same address" {
     let item = "\"permalink_url\":\"$TRACK\",\"duration\":83000,\"genre\":\"Rock\",\"bpm\":120,\"release_date\":\"2003-06-02T00:00:00Z\",\"label_name\":\"Label\",\"playback_count\":7"
     let track = shown("Song", "", item)?
     let details = music(track)
-    assert details.summary == "Track · 1:23" && details.facts == "Rock · 120 BPM" && details.credits == "Released 2 Jun 2003 · Label"
+    assert details.kind == "Track" && details.length == .Some("1:23")
+    assert details.facts == ["Rock", "120 BPM"] && details.credits == ["Released 2 Jun 2003", "Label"]
     assert track.keep_s == 300 && track.story.counts.views == .Some(7)
     for bad in [item.replace("/song", "/other"), "$item,\"public\":false", "$item,\"secret_token\":\"s-link\""] {
         let bare = shown("Song", "", bad)?
-        assert music(bare).summary == "Track" && bare.is_partial
+        assert music(bare).length is .None && bare.is_partial
     }
 }
 
@@ -57,7 +58,7 @@ test "a set lists its first public tracks under their own numbers" {
     let item = "\"permalink_url\":\"$SET\",\"set_type\":\"ep\",\"track_count\":9,\"tracks\":[{\"id\":5},$song,${song.replace("public", "private")}]"
     let found = shown("Mix", "", item)?
     let details = music(found)
-    assert details.summary == "EP · 9 tracks" && details.track_count == .Some(9)
+    assert details.kind == "EP" && details.track_count == .Some(9)
     assert details.tracks == [content.Track { number: 2, title: "Song", artist: .Some("Bo"), url: "$TRACK" }]
     assert found.story.media == [content.Media { image: "https://i1.sndcdn.com/one-t500x500.jpg", alt: "Bo - Song" }]
 }

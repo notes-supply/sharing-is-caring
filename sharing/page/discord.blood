@@ -55,8 +55,8 @@ priv fn draw(post: page.social.Post, origin: str, plan: Plan, text: str, inner: 
     let link = post.link
     let parts: Vec<str> = [page.display(header(post))]
     if post.extra is .Music(music) {
-        let credits = page.small(words.markdown(music.credits))
-        page.show(mut parts, words.joined([words.markdown(music.facts), credits], "\n"))
+        let credits = page.small(words.markdown(words.dotted(music.credits)))
+        page.show(mut parts, words.joined([words.markdown(words.dotted(music.facts)), credits], "\n"))
     }
     page.show(mut parts, text)
     if plan.avatar && story.avatar is .Some(url) {
@@ -109,12 +109,12 @@ priv fn header(post: page.social.Post) -> str {
     if post.story.handle != .Some(site.clone()) { facts.push(site) }
     if post.extra is .Quoted(quote) && quote.repost { facts.push("Reposted") }
     facts.push(ago(post.story))
-    "## $name\n${page.small(words.joined(facts, " · "))}"
+    "## $name\n${page.small(words.dotted(facts))}"
 }
 
 priv fn quote_block(quote: content.Quote, text: str) -> str {
     let (name, by) = byline(quote.story, quote.url, "Post")
-    let author = words.joined([words.joined([">>> **$name**", by], "  "), ago(quote.story)], " · ")
+    let author = words.dotted([words.joined([">>> **$name**", by], "  "), ago(quote.story)])
     words.joined([author, if quote.story.text == "" { "" } else { "$text" }], "\n")
 }
 
@@ -125,11 +125,11 @@ priv fn byline(story: content.Story, url: str, action: str) -> (str, str) {
     let handle = words.excerpt(story.handle.clone() ?? "", 72, 1)
     let (from, to) = inside_decoration(title)
     let name = title[from..to]
-    if page.is_label(name) {
+    if words.is_label(name) {
         return ("${words.markdown(title[..from])}[$name]($url)${words.markdown(title[to..])}", words.markdown(handle))
     }
-    if action == "Post" && page.is_label(handle) { return (words.markdown(title), "[$handle]($url)") }
-    (words.markdown(title), words.joined([words.markdown(handle), "[$action]($url)"], " · "))
+    if action == "Post" && words.is_label(handle) { return (words.markdown(title), "[$handle]($url)") }
+    (words.markdown(title), words.dotted([words.markdown(handle), "[$action]($url)"]))
 }
 
 priv fn inside_decoration(title: str) -> (u64, u64) {
@@ -137,7 +137,7 @@ priv fn inside_decoration(title: str) -> (u64, u64) {
     let at: u64 = 0
     while at < title.len() {
         let next = title.decode_char(at)
-        if page.is_letter(next.c) || next.c == '@' || next.c == '_' {
+        if words.is_letter(next.c) || next.c == '@' || next.c == '_' {
             if to == 0 { from = at }
             to = at + next.len
         }
@@ -148,7 +148,7 @@ priv fn inside_decoration(title: str) -> (u64, u64) {
 
 priv fn followers(music: content.Music) -> str {
     let .Some(artist) = music.profile else { return "" }
-    let name = if page.is_label(artist.name) { "[${artist.name}](${artist.url})" } else { words.markdown(artist.name) }
+    let name = if words.is_label(artist.name) { "[${artist.name}](${artist.url})" } else { words.markdown(artist.name) }
     "$name · ${words.counted(artist.followers, "follower")}"
 }
 
@@ -158,12 +158,12 @@ priv fn tracklist(music: content.Music, limit: u64, url: str) -> str {
     for track in shown {
         let number = ""
         number.push_u64_pad_start(track.number, 2, std.text.Char('0'))
-        let line = if page.is_label(track.title) {
+        let line = if words.is_label(track.title) {
             "$number  [${track.title}](${track.url})"
         } else {
             "[$number](${track.url})  ${words.markdown(track.title)}"
         }
-        list.push(words.joined([line, words.markdown(track.artist.clone() ?? ""), track.duration.clone() ?? ""], " · "))
+        list.push(words.dotted([line, words.markdown(track.artist.clone() ?? ""), track.duration.clone() ?? ""]))
     }
     if music.track_count is .Some(count) && !shown.is_empty() && count > shown.len() {
         list.push(page.small("[All $count tracks]($url)"))
@@ -175,19 +175,18 @@ pub fn track_message(post: page.social.Post) -> Option<str> {
     let .SoundCloud(path) = post.link.post else { return .None }
     let .Music(music) = post.extra else { return .None }
     if path.contains("/sets/") { return .None }
-    let artist = unlinked(words.excerpt(post.story.handle.clone() ?? "", 100, 1))
-    let facts: Vec<str> = [if artist == "" { "" } else { "**$artist**" }]
-    if (try music.summary.split_once(" · ")) is .Ok(parts) { facts.push(parts.after) }
+    let artist = unlinked([words.excerpt(post.story.handle.clone() ?? "", 100, 1)])
+    let facts: Vec<str> = [if artist == "" { "" } else { "**$artist**" }, music.length.clone() ?? ""]
     if post.link.start_seconds is .Some(start) { facts.push("Timestamp ${links.playback_time(start)}") }
     facts.push(unlinked(music.facts))
     let stats = page.counts_line(post.link.post, post.story.counts, true)
     let credits = page.small(unlinked(music.credits))
-    .Some(words.joined([words.joined(facts, " · "), credits, stats, post.link.original.clone()], "\n"))
+    .Some(words.joined([words.dotted(facts), credits, stats, post.link.original.clone()], "\n"))
 }
 
-priv fn unlinked(text: str) -> str {
-    let plain = text.replace("@", "＠").replace("<", "").replace(">", "")
-    words.markdown(std.text.join([part.clone() for part in plain.split(" · ") if !has_address(part)], " · "))
+priv fn unlinked(parts: [str]) -> str {
+    let plain = words.dotted([part.clone() for part in parts if !has_address(part)])
+    words.markdown(plain.replace("@", "＠").replace("<", "").replace(">", ""))
 }
 
 priv fn has_address(text: str) -> bool { text.contains("www.") || text.contains("/") && words.has_link(text) }

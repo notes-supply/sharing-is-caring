@@ -28,6 +28,20 @@ pub fn Research.site(research: Research) -> str {
     }
 }
 
+pub fn Research.url(site: Research, id: str) -> str {
+    match site {
+        .Arxiv => "https://arxiv.org/abs/$id",
+        .AlphaXiv | .AlphaXivSlug => "https://www.alphaxiv.org/abs/$id",
+        .PubMed => "https://pubmed.ncbi.nlm.nih.gov/$id/",
+        .Pmc => "https://pmc.ncbi.nlm.nih.gov/articles/$id/",
+        .Doi => "https://doi.org/${doi_path(id) ?? ""}",
+        .BioRxiv => "https://www.biorxiv.org/content/$id",
+        .MedRxiv => "https://www.medrxiv.org/content/$id",
+        .Archive => "https://archive.org/details/$id",
+        .OpenReview => "https://openreview.net/forum?id=$id",
+    }
+}
+
 priv fn research_host(host: view str, url: Url) -> Link fails { NotFound } {
     match (host, url.at(0), url.at(1)) {
         ("arxiv.org" | "export.arxiv.org", "abs" | "pdf" | "html", _) => research("arxiv", url)?,
@@ -71,23 +85,20 @@ priv fn research(alias: view str, url: Url) -> Link fails { NotFound } {
 
 priv fn pubmed(id: view str) -> Link fails { NotFound } {
     ordinal(id, 9_999_999_999)?
-    Link { post: .Research(.PubMed, "$id"), original: "https://pubmed.ncbi.nlm.nih.gov/$id/", share_path: "/pubmed/$id" }
+    Link { post: .Research(.PubMed, "$id"), original: Research.PubMed.url(id), share_path: "/pubmed/$id" }
 }
 
 priv fn pmc(id: view str) -> Link fails { NotFound } {
     let serial = id.strip_prefix("PMC") ?? id.strip_prefix("pmc") ?? id.clone()
     ordinal(serial, 9_999_999_999)?
-    Link {
-        post: .Research(.Pmc, "PMC$serial")
-        original: "https://pmc.ncbi.nlm.nih.gov/articles/PMC$serial/"
-        share_path: "/pmc/PMC$serial"
-    }
+    let whole = "PMC$serial"
+    Link { post: .Research(.Pmc, whole.clone()), original: Research.Pmc.url(whole), share_path: "/pmc/$whole" }
 }
 
 priv fn doi(raw: view str) -> Link fails { NotFound } {
     let id = percent_decode(raw)?
     let path = doi_path(id)?
-    Link { post: .Research(.Doi, id), original: "https://doi.org/$path", share_path: "/doi/$path" }
+    Link { original: Research.Doi.url(id), post: .Research(.Doi, id), share_path: "/doi/$path" }
 }
 
 pub fn doi_path(doi: view str) -> str from {} fails { NotFound } {
@@ -128,7 +139,7 @@ priv fn archive(url: Url) -> Link fails { NotFound } {
     require(mode.path is "" | "mode/1up" | "mode/2up")?
     Link {
         post: .Research(.Archive, "$id")
-        original: "https://archive.org/details/${url.path}"
+        original: Research.Archive.url(url.path)
         share_path: "/archive/${url.path}"
     }
 }

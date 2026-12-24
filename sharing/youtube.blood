@@ -19,12 +19,12 @@ pub fn preview(about: str, page: str) -> Option<content.Preview> {
     }
     let is_partial = counts == content.Counts {}
     let image = web.cdn_url(json.text(video, ["thumbnail_url"])?, ["ytimg.com"])?
-    let player_size = content.Size.checked(json.count(video, ["width"]), json.count(video, ["height"]))
-    let cover_size = content.Size.checked(json.count(video, ["thumbnail_width"]), json.count(video, ["thumbnail_height"]))
+    let player_size = json.size(video, [])
+    let cover_size = json.size(video, [], "thumbnail_width", "thumbnail_height")
     let found = content.Preview {
         story: content.Story {
             title: json.text(video, ["title"])?,
-            text: "${words.trimmed("$author\n\n$description")}",
+            text: words.trimmed("$author\n\n$description"),
             media: [content.Media { image, size: cover_size }],
             counts,
         }

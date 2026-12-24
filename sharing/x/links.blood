@@ -21,12 +21,6 @@ pub fn author(link: links.Link) -> str {
     rest[..rest.find("/") ?? rest.len()]
 }
 
-pub fn is_web_url(raw: str) -> bool {
-    let is_plain = raw.skip_bytes(0) { b => b > ' ' && b != '<' && b != '>' && b != '"' } == raw.len()
-    let url = std.url.parse(raw) ?? return false
-    is_plain && raw.len() <= links.LIMIT && url.scheme is "https" | "http" && url.host != "" && url.userinfo == ""
-}
-
 pub fn web_links(text: str) -> Vec<(u64, u64)> {
     [
         (span.from, if text.matches_at(span.from, SHORT) { short_end(text, span.from) } else { span.to })

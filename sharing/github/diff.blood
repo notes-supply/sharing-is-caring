@@ -54,14 +54,14 @@ priv fn compare(repo: str, range: str, selected: str) -> content.Preview needs {
         ], MOST_COUNTED)
         code: patch(answers.texts[1], selected)
     }
-    let (base, head) = cut(range, "...")
-    let title = "${decoded(base)} → ${decoded(head)}"
+    let (base, head) = words.cut(range, "...")
+    let title = "${words.decoded(base)} → ${words.decoded(head)}"
     answers.told(preview(details, title, "", Author {}, .None))
 }
 
 priv fn total(shown: str, tab: str, place: u64) -> Option<u64> {
     if counter(shown, tab) is .Some(n) { return .Some(n) }
-    number(cut(shown.splitn("class=\"text-emphasized\">", 4).get_cloned(place) ?? "", "<").0)
+    number(words.cut(shown.splitn("class=\"text-emphasized\">", 4).get_cloned(place) ?? "", "<").0)
 }
 
 priv fn patch(diff: str, selected: str) -> Option<content.Code> {
@@ -71,11 +71,11 @@ priv fn patch(diff: str, selected: str) -> Option<content.Code> {
 }
 
 priv fn change(diff: str, selected: str) -> Option<Change> {
-    let line = if selected.len() > 64 { cut(selected[64..], "-").0 } else { "" }
+    let line = if selected.len() > 64 { words.cut(selected[64..], "-").0 } else { "" }
     let files = "\n$diff".split("\ndiff --git ")
     for i in 0..files.len() {
         let lines = files[i].lines()
-        let name = if lines.is_empty() { "" } else { cut(lines[0], " b/").1 }
+        let name = if lines.is_empty() { "" } else { words.cut(lines[0], " b/").1 }
         if name == "" || selected != "" && !selected.starts_with(hash(name)) { continue }
         let first = lines.find_index({ line => line.starts_with("@@ ") }) ?? continue
         let hunks = lines.slice(first, lines.len())
@@ -135,7 +135,7 @@ priv fn hunk(lines: Vec<str>, target: str) -> Option<(str, content.Start)> {
 priv fn opening(line: str) -> Option<content.Start> {
     let parts = line.split(" ")
     .Some(content.Start {
-        old: number(cut(parts.get_cloned(1)?.replace("-", ""), ",").0)?
-        new: number(cut(parts.get_cloned(2)?.replace("+", ""), ",").0)?
+        old: number(words.cut(parts.get_cloned(1)?.replace("-", ""), ",").0)?
+        new: number(words.cut(parts.get_cloned(2)?.replace("+", ""), ",").0)?
     })
 }

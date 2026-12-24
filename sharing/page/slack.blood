@@ -2,7 +2,7 @@ namespace page.slack
 
 pub fn headline(post: page.social.Post, text: str) -> str {
     let source = if post.versions.len() > 0 { post.versions[0].1.clone() } else { "$text" }
-    let paragraphs = ["${words.trimmed(part)}" for part in source.split("\n\n") if words.trimmed(part) != ""]
+    let paragraphs = [words.trimmed(part) for part in source.split("\n\n") if words.trimmed(part) != ""]
     if paragraphs.is_empty() { return unwritten(post) }
     let line = paragraphs[0].clone()
     let introduces = post.extra is .Quoted(_) && line == words.trimmed(post.story.text)

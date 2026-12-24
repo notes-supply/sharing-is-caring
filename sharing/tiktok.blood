@@ -21,7 +21,7 @@ pub fn story(detail: str, id: str) -> Option<content.Story> {
     .Some(content.Story {
         avatar: web.cdn_url(json.text(post, ["author", "avatarThumb"]) ?? "", CDNS),
         published: json.count(post, ["createTime"]).map { move seconds => seconds.to_i64() },
-        text: "${words.trimmed("$title\n\n$description")}",
+        text: words.trimmed("$title\n\n$description"),
         language: json.text(post, ["textLanguage"]).filter { code => code.len() == 2 && code != "un" },
         media,
         counts: content.Counts {
@@ -42,14 +42,14 @@ priv fn count(post: std.json.Cursor, key: str) -> Option<u64> {
 priv fn picture(image: std.json.Cursor) -> Option<content.Media> {
     .Some(content.Media {
         image: first_image([json.text(url, []) for url in json.items(image, ["imageURL", "urlList"], 10)])?,
-        size: content.Size.checked(json.count(image, ["imageWidth"]), json.count(image, ["imageHeight"])),
+        size: json.size(image, [], "imageWidth", "imageHeight"),
     })
 }
 
 priv fn cover(post: std.json.Cursor, user: str) -> Option<content.Media> {
     .Some(content.Media {
         image: first_image([json.text(post, ["video", "cover"]), json.text(post, ["video", "originCover"])])?,
-        size: content.Size.checked(json.count(post, ["video", "width"]), json.count(post, ["video", "height"])),
+        size: json.size(post, ["video"]),
         alt: "Video by @$user",
     })
 }

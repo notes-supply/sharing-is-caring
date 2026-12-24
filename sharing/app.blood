@@ -31,7 +31,7 @@ priv fn go(target: str, cache: str) -> Answer {
 }
 
 pub fn redirect(v: Visit) -> Option<Answer> {
-    if (v.method != "GET" && v.method != "HEAD") || Crawler.from_agent(v.agent).is_some() { return .None }
+    if (v.method != "GET" && v.method != "HEAD") || page.Crawler.from_agent(v.agent).is_some() { return .None }
     let link = links.Link.parse(v.path) ?? return .None
     .Some(go(link.into_destination(v.agent), REMEMBER))
 }
@@ -76,7 +76,7 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
         }
     }
     if route == "/link" { return plain(200, link.share_path) }
-    let reader = if posted { Option.Some(Crawler.Preview) } else { Crawler.from_agent(v.agent) }
+    let reader = if posted { Option.Some(page.Crawler.Preview) } else { page.Crawler.from_agent(v.agent) }
     let .Some(crawler) = reader else { return go(link.into_destination(v.agent), REMEMBER) }
     let .Some(preview) = lookup(link.post, mut stale) else {
         return if posted { plain(404, "Preview unavailable.") } else { go(link.into_destination(v.agent), FORGET) }

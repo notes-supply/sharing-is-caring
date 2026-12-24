@@ -46,8 +46,8 @@ priv fn cell(page: str, mark: str) -> str {
 
 priv fn add_copies(mut paper: content.Paper, id: str) {
     paper.link("PDF", "https://arxiv.org/pdf/$id")
-    paper.link("arXiv", home(.Arxiv, id))
-    paper.link("alphaXiv", home(.AlphaXiv, id))
+    paper.link("arXiv", links.Research.Arxiv.url(id))
+    paper.link("alphaXiv", links.Research.AlphaXiv.url(id))
 }
 
 priv fn add_projects(mut paper: content.Paper, page: str) {
@@ -83,19 +83,19 @@ priv fn from_alphaxiv_slug(page: str, id: str) -> Option<Record> {
     let head = markup.head(page, HEAD_BYTES)
     if paper_shown(head)? != id { return .None }
     let found = overview(page, head, id, id)
-    let pdf = "${home(.AlphaXivSlug, id)}.pdf"
+    let pdf = "${links.Research.AlphaXivSlug.url(id)}.pdf"
     if (head.property("citation_pdf_url") ?? "") == pdf { found.paper.link("PDF", pdf) }
     .Some(found)
 }
 
 priv fn overview(page: str, head: markup.Head, id: str, name: str) -> Record {
     let article = scholarly_article(page, name) ?? std.json.Cursor.new("{}")
-    let activity = words.joined([
+    let activity = words.dotted([
         counted(citations(page, name), "citation"),
         counted(interactions(article, "ViewAction"), "view"),
         counted(interactions(article, "LikeAction"), "like"),
         counted(json.count(article, ["commentCount"]), "comment"),
-    ], " · ")
+    ])
     Record {
         title: words.on_one_line(head.property("citation_title") ?? text(article, ["headline"]))
         text: paragraphs(text(article, ["abstract"]))
@@ -123,9 +123,8 @@ priv fn scholarly_article(page: str, name: str) -> Option<std.json.Cursor> {
 
 priv fn citations(page: str, name: str) -> Option<u64> {
     let entry = words.after(page, "url={https://arxiv.org/abs/$name}")?
-    let digits = words.after(entry[..entry.floor_char_boundary(std.num.min(entry.len(), 40))], ",citationsCount:")?
-    let at: u64 = 0
-    .Some(std.bytes.parse_u64(digits, 10, mut at) ?? return .None)
+    let near = entry[..entry.floor_char_boundary(std.num.min(entry.len(), 40))]
+    words.leading_number(words.after(near, ",citationsCount:")?)
 }
 
 priv fn interactions(article: std.json.Cursor, action: str) -> Option<u64> {

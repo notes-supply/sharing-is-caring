@@ -13,10 +13,10 @@ priv struct Source { url: str, read: fn(str, str) -> Option<Record>, ms: u64 = 2
 priv fn sources(site: links.Research, id: str) -> Vec<Source> {
     match site {
         .Arxiv | .AlphaXiv => [
-            Source { url: home(.Arxiv, id), read: from_arxiv },
-            Source { url: home(.AlphaXiv, id), read: from_alphaxiv },
+            Source { url: links.Research.Arxiv.url(id), read: from_arxiv },
+            Source { url: links.Research.AlphaXiv.url(id), read: from_alphaxiv },
         ],
-        .AlphaXivSlug => [Source { url: home(site, id), read: from_alphaxiv_slug }],
+        .AlphaXivSlug => [Source { url: site.url(id), read: from_alphaxiv_slug }],
         .PubMed => [europe_pmc("EXT_ID:$id AND SRC:MED"), medline("pubmed", id)],
         .Pmc => [europe_pmc("PMCID:$id"), medline("pmc", id[3..])],
         .Doi => [
@@ -29,21 +29,7 @@ priv fn sources(site: links.Research, id: str) -> Vec<Source> {
             [Source { url: "https://api.biorxiv.org/details/$server/${versioned(id).0}", read: from_biorxiv }]
         }
         .Archive => [Source { url: "https://archive.org/metadata/$id", read: from_archive, ms: 6_000 }],
-        .OpenReview => [dblp(home(site, id))],
-    }
-}
-
-pub fn home(site: links.Research, id: str) -> str {
-    match site {
-        .Arxiv => "https://arxiv.org/abs/$id",
-        .AlphaXiv | .AlphaXivSlug => "https://www.alphaxiv.org/abs/$id",
-        .PubMed => "https://pubmed.ncbi.nlm.nih.gov/$id/",
-        .Pmc => "https://pmc.ncbi.nlm.nih.gov/articles/$id/",
-        .Doi => "https://doi.org/${doi_path(id)}",
-        .BioRxiv => "https://www.biorxiv.org/content/$id",
-        .MedRxiv => "https://www.medrxiv.org/content/$id",
-        .Archive => "https://archive.org/details/$id",
-        .OpenReview => "https://openreview.net/forum?id=$id",
+        .OpenReview => [dblp(site.url(id))],
     }
 }
 
@@ -64,8 +50,8 @@ pub fn fetch(site: links.Research, id: str) -> content.Preview needs { web.Upstr
     paper.facts.append_cloned(notes)
     paper.facts = filled(paper.facts)
     paper.topics.dedup()
-    if paper.doi is .Some(doi) && doi_path(doi) != "" { paper.link("DOI", home(.Doi, doi)) }
-    let here = home(site, id)
+    if paper.doi is .Some(doi) && doi_path(doi) != "" { paper.link("DOI", links.Research.Doi.url(doi)) }
+    let here = site.url(id)
     paper.links.retain { link => !link.url.eq_ignore_ascii_case(here) }
     let story = content.Story { title: title.clone(), text }
     if media is .Some(item) { story.media.push(content.Media { alt: title, ..item }) }
@@ -95,7 +81,7 @@ pub fn versioned(id: str) -> (str, str) {
     (parts.before, version)
 }
 
-priv fn text(c: std.json.Cursor, path: [str]) -> str { "${words.trimmed(json.text(c, path) ?? "")}" }
+priv fn text(c: std.json.Cursor, path: [str]) -> str { words.trimmed(json.text(c, path) ?? "") }
 
 priv fn strings(c: std.json.Cursor, path: [str]) -> Vec<str> {
     let values = json.items(c, path, std.u64.MAX)

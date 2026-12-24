@@ -5,9 +5,9 @@ priv const NAMES: u64 = 12
 priv fn file(repo: str, arg: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let url = "https://raw.githubusercontent.com/$repo/$arg"
     let reply = web.send(code(url))?
-    let (name, path) = cut(arg, "/")
-    let title = filename(decoded(path))
-    let details = content.GitHub { repo: "$repo", context: reference(decoded(name)) }
+    let (name, path) = words.cut(arg, "/")
+    let title = filename(words.decoded(path))
+    let details = content.GitHub { repo: "$repo", context: reference(words.decoded(name)) }
     if (reply.header("Content-Type") ?? "") is "image/png" | "image/jpeg" | "image/gif" | "image/webp" | "image/avif" {
         let found = preview(details, title, "", Author {}, .None)
         found.story.media.push(content.Media { image: url, alt: title })
@@ -29,7 +29,7 @@ priv fn directory(repo: str, arg: str) -> content.Preview needs { web.Upstream }
     let total = json.count(found, ["tree", "totalCount"]) ?? names.len()
     let details = content.GitHub {
         repo: "$repo"
-        context: reference(json.text(found, ["refInfo", "name"]) ?? decoded(cut(arg, "/").0))
+        context: reference(json.text(found, ["refInfo", "name"]) ?? words.decoded(words.cut(arg, "/").0))
         facts: [content.Fact { text: "${words.exact(total)} ${if total == 1 { "entry" } else { "entries" }}", unit: "entry" }]
         code: .Some(.Directory { names: std.text.join(names, "\n") })
     }
@@ -48,7 +48,7 @@ priv fn gist(route: str, anchor: str) -> content.Preview needs { web.Upstream } 
     let index = names.find_index({ name => anchor == "" || "file-${slug(name)}" == anchor }) ?? fail .Missing
     let url = "https://gist.githubusercontent.com/${parts[0]}/${parts[1]}/raw/"
     if parts.len() > 2 { url.push("${parts[2]}/") }
-    url.push(encoded(names[index]))
+    url.push(words.encoded(names[index]))
     let details = content.GitHub { repo: owner, context: "Gist", code: source(web.send(code(url))?.body) }
     let about = words.excerpt(json.text(found, ["description"]) ?? "", 160, 1)
     preview(details, filename(names[index]), about, Author {}, words.seconds(json.text(found, ["created_at"]) ?? ""))

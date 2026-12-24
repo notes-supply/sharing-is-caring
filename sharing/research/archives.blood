@@ -20,7 +20,7 @@ priv fn from_biorxiv(body: str, id: str) -> Option<Record> {
     }
     paper.link("PDF", "https://www.$server.org/content/$id.full.pdf")
     let published = text(item, ["published"])
-    if doi_path(published) != "" { paper.link("Published version", home(.Doi, published)) }
+    if doi_path(published) != "" { paper.link("Published version", links.Research.Doi.url(published)) }
     .Some(Record { title: text(item, ["title"]), text: markup.plain_text(text(item, ["abstract"])), paper })
 }
 
@@ -87,9 +87,7 @@ priv fn add_files(mut paper: content.Paper, data: std.json.Cursor, id: str) {
         }
         let name = text(file, ["name"])
         if name.contains("/") || is_set(file, "private") { continue }
-        let url = "https://archive.org/download/$id/"
-        std.enc.push_percent(mut url, name, .Component)
-        paper.link(label, url)
+        paper.link(label, "https://archive.org/download/$id/${words.encoded(name)}")
     }
 }
 

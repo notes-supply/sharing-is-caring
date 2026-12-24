@@ -5,7 +5,7 @@ priv const URL: str = "https://translate.googleapis.com/translate_a/single?clien
 
 pub fn fetch(link: links.Link, preview: content.Preview) -> Vec<Option<str>> needs { web.Upstream, web.Cache } {
     let story = preview.story
-    let codes = [language.code.clone() for language in link.languages if !is_original(story, language)]
+    let codes = [language.code.clone() for language in link.languages if !page.is_original(story, language)]
     let has_only_title = link.post is .YouTube(_) || preview.extra is .Music(_) && words.trimmed(story.text) == ""
     let source = page.translation_source(if has_only_title { story.title } else { story.text })
     let request = masked(source)
@@ -23,28 +23,6 @@ pub fn fetch(link: links.Link, preview: content.Preview) -> Vec<Option<str>> nee
     let is_whole = found.all({ text => text.is_some() })
     web.Cache.put(SHELF, key, std.json.encode(found), if is_whole { 3_600 } else { 60 })
     found
-}
-
-pub fn versions(link: links.Link, story: content.Story, translations: Vec<Option<str>>) -> Vec<(links.Language, str)> {
-    let shown: Vec<(links.Language, str)> = []
-    if !translations.any({ text => text.is_some() }) { return shown }
-    let next: u64 = 0
-    let source = page.translation_source(story.text)
-    for language in link.languages {
-        if is_original(story, language) {
-            shown.push((language.clone(), "${words.trimmed(story.text)}"))
-        } else {
-            if (translations.get_cloned(next) ?? .None) is .Some(text) {
-                shown.push((language.clone(), if text == source { "${words.trimmed(story.text)}" } else { text }))
-            }
-            next += 1
-        }
-    }
-    shown
-}
-
-pub fn is_original(story: content.Story, language: links.Language) -> bool {
-    story.language == .Some(language.code.clone())
 }
 
 priv struct Masked { text: str = "", kept: Vec<str> = [] }
@@ -107,6 +85,6 @@ priv fn Masked.read(m: Masked, body: [u8], code: str) -> Option<str> {
     for segment in json.items(answer.get_view(0)?, [], std.u64.MAX) {
         text.push(json.text(json.items(segment, [], 1).get_view(0)?, [])?)
     }
-    let shown = "${words.trimmed(text)}"
+    let shown = words.trimmed(text)
     if shown == "" { .None } else { restore(m, shown) }
 }

@@ -1,29 +1,27 @@
 namespace page.hub
 
-priv const GAP: str = " · "
-
 pub fn render(r: page.Reading, preview: content.Preview, details: content.Hub) -> str {
     let story = preview.story
     let (label, accent) = details.kind.look()
-    let title = words.joined([story.title.clone(), details.owner.clone()], GAP)
+    let title = words.dotted([story.title.clone(), details.owner.clone()])
     let stats = [phrase(stat) for stat in details.stats]
-    let summary = words.joined([words.joined(details.facts, GAP), words.joined(stats, GAP)], "\n")
+    let summary = words.joined([words.dotted(details.facts), words.dotted(stats)], "\n")
     let media: Vec<content.Media> = []
     if cards.can_draw(r.link, preview) && card_link.address(r.layout(), r.origin, r.link, preview) is .Some(image) {
-        media.push(content.Media { image, alt: words.excerpt("$label$GAP$title\n$summary", 960, 4) })
+        media.push(content.Media { image, alt: words.excerpt("$label · $title\n$summary", 960, 4) })
     }
     let heading = if media.is_empty() {
-        page.display("**${words.markdown(story.title)}**\n${words.markdown("${details.owner}$GAP$label\n$summary")}")
+        page.display("**${words.markdown(story.title)}**\n${words.markdown("${details.owner} · $label\n$summary")}")
     } else {
         page.gallery([page.picture(media[0].image, media[0].alt)])
     }
-    let footer = page.display(words.joined(["[$name]($url)" for (name, url) in actions(r.link, details)], GAP))
+    let footer = page.display(words.dotted(["[$name]($url)" for (name, url) in actions(r.link, details)]))
     let frame = page.component([heading.clone(), page.display(""), footer.clone()], accent)
     let body = page.clipped(story.text, page.MAX_BYTES.saturating_sub(frame.len()))
     let parts: Vec<str> = if body == "" { [heading, footer] } else { [heading, page.display(body), footer] }
     let component = page.component(parts, accent)
     let document = page.Document {
-        site: "Hugging Face$GAP$label"
+        site: "Hugging Face · $label"
         title: words.excerpt(title, 180, 1)
         description: words.joined([summary, story.text.clone()], "\n")
         accent
@@ -72,7 +70,7 @@ priv fn shared_part(route: str, thread: str) -> Option<str> {
     match steps.get_cloned(1)? {
         "discussions" => .Some(if steps.len() > 2 { "$thread" } else { "Community" }),
         "resolve" => .Some("Download file"),
-        "blob" | "raw" => .Some(words.markdown(words.excerpt(github.decoded(last), 50, 1))),
+        "blob" | "raw" => .Some(words.markdown(words.excerpt(words.decoded(last), 50, 1))),
         "tree" => .Some("Files"),
         "commit" => .Some("Commit"),
         "viewer" if route.contains("?row=") => .Some("Row ${route.split("?row=")[1].split("#")[0]}"),

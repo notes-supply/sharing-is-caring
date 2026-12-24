@@ -62,14 +62,14 @@ priv fn remark(repo: str, id: str, given: str) -> content.Preview needs { web.Up
     if anchor.starts_with("discussion_r") {
         shown = unfolded(shown, anchor)?
         let (path, place, text) = thread(shown[..shown.find("id=\"$anchor\"") ?? 0]) ?? fail .Missing
-        title = words.joined([path.clone(), place.clone()], " · ")
+        title = words.dotted([path.clone(), place.clone()])
         if text != "" { details.code = .Some(.Patch { path, place, text, start: .None }) }
     }
     said(markup.div(shown, anchor, REMARK_LIMIT) ?? fail .Missing, details, title)?
 }
 
 priv fn review(repo: str, id: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let shown = web.text(fragment("$repo/pull/$id/partials/reviews/${cut(anchor, "-").1}"))?
+    let shown = web.text(fragment("$repo/pull/$id/partials/reviews/${words.cut(anchor, "-").1}"))?
     let tags = markup.div(shown, anchor, REMARK_LIMIT) ?? fail .Missing
     let (comment, title) = verdict(tags)
     let details = content.GitHub { repo: "$repo", context: "Pull request #$id", comment: .Some(comment) }

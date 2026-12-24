@@ -85,7 +85,7 @@ pub fn written(tags: [markup.Tag], start: u64) -> str {
 priv fn prose(raw: str) -> str {
     let kept: Vec<str> = []
     for part in raw.lines() {
-        let line = "${words.trimmed(part)}"
+        let line = words.trimmed(part)
         let label = words.without_end(line, ":")
         let is_opening = kept.is_empty() && OPENINGS.any({ opening => label.eq_ignore_ascii_case(opening) })
         let is_gap = line == "" && (kept.is_empty() || kept[kept.len() - 1] == "")

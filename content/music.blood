@@ -2,9 +2,10 @@ namespace content
 
 @derive(bind.Pack, std.Json, Eq, Show, Default)
 pub struct Music {
-    pub summary: str = ""
-    pub facts: str = ""
-    pub credits: str = ""
+    pub kind: str = "Track"
+    pub length: Option<str> = .None
+    pub facts: Vec<str> = []
+    pub credits: Vec<str> = []
     pub profile: Option<Artist> = .None
     pub track_count: Option<u64> = .None
     pub tracks: Vec<Track> = []

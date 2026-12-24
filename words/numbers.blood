@@ -7,6 +7,11 @@ pub fn exact(n: u64) -> str {
     "${exact(n / 1000)},$tail"
 }
 
+pub fn leading_number(text: str) -> Option<u64> {
+    let at: u64 = 0
+    .Some(std.bytes.parse_u64(text, 10, mut at) ?? return .None)
+}
+
 pub fn compact(n: u64) -> str {
     if n < 1000 { return "$n" }
     let unit: u64 = 1000

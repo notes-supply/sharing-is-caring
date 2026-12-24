@@ -19,7 +19,7 @@ pub struct Post {
 pub fn render(r: page.Reading, preview: content.Preview) -> str {
     let story = preview.story
     let link = r.link.with_x_author(author(story)) ?? r.link.clone()
-    let versions = translate.versions(link, story, r.translations)
+    let versions = page.versions(link, story, r.translations)
     let is_player = link.post is .YouTube(_)
     let is_slack = r.crawler is .Slack
     let post = Post {
@@ -64,7 +64,7 @@ priv fn selected(link: links.Link, story: content.Story) -> Vec<content.Media> {
 
 priv fn after_title(text: str, title: str) -> str {
     let rest = text.strip_prefix(title) ?? return text.clone()
-    if rest == "" || rest.starts_with("\n\n") { "${words.trimmed(rest)}" } else { text.clone() }
+    if rest == "" || rest.starts_with("\n\n") { words.trimmed(rest) } else { text.clone() }
 }
 
 priv fn Post.text(post: Post, budget: u64) -> str {
@@ -80,22 +80,23 @@ priv fn Post.text(post: Post, budget: u64) -> str {
 }
 
 priv fn about(music: content.Music, link: links.Link) -> str {
-    let titles = std.text.join([track.title.clone() for track in music.tracks], " · ")
+    let titles = words.dotted([track.title.clone() for track in music.tracks])
     let tracks = if titles == "" { "" } else { "Tracks include $titles" }
-    words.joined([music_line(music, link), music.facts.clone(), music.credits.clone(), tracks], "\n")
+    words.joined([music_line(music, link), words.dotted(music.facts), words.dotted(music.credits), tracks], "\n")
 }
 
 pub fn music_line(music: content.Music, link: links.Link) -> str {
     let start = if link.start_seconds is .Some(seconds) { "From ${links.playback_time(seconds)}" } else { "" }
-    words.joined([music.summary.clone(), start], " · ")
+    let tracks = if music.track_count is .Some(n) { words.counted(n, "track", false) } else { "" }
+    words.dotted([music.kind.clone(), tracks, music.length.clone() ?? "", start])
 }
 
-priv fn Post.headline(post: Post, crawler: sharing.Crawler, text: str) -> (str, str) {
+priv fn Post.headline(post: Post, crawler: page.Crawler, text: str) -> (str, str) {
     let story = post.story
     let has_title = post.link.post is .SoundCloud(_) | .Shared(_, _) | .HuggingFace(.Blog, _)
     let by = if has_title { story.handle.clone() ?? "" } else { author(story) }
     let site = post.link.post.site()
-    let source = words.joined([words.excerpt(by, 72, 1), site.clone()], " · ")
+    let source = words.dotted([words.excerpt(by, 72, 1), site.clone()])
     let limit = if crawler is .Slack { SLACK_TITLE_BYTES } else { TITLE_BYTES }
     if post.link.post is .YouTube(_) { return (page.player.title(post, limit, crawler.is_discord()), site) }
     if has_title { return (words.excerpt(story.title, limit, 1), source) }

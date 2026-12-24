@@ -56,7 +56,7 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed
         let image = web.cdn_url(json.text(item, ["media_url_https"]) ?? "", ["pbs.twimg.com"]) ?? continue
         let video = best_mp4(json.items(item, ["video_info", "variants"], 20))
         let alt = json.text(item, ["ext_alt_text"]) ?? ""
-        media.push(content.Media { image, video, size: size_at(item, ["original_info"]), alt })
+        media.push(content.Media { image, video, size: json.size(item, ["original_info"]), alt })
         attachments.push(i)
         if json.text(item, ["url"]) is .Some(url) { shortened.attached.push(url) }
     }
@@ -76,13 +76,13 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed
     }
     for item in urls {
         let target = json.text(item, ["expanded_url"]) ?? ""
-        if is_web_url(target) { shortened.known.push((json.text(item, ["url"]) ?? "", target)) }
+        if web.is_url(target) { shortened.known.push((json.text(item, ["url"]) ?? "", target)) }
     }
     for (short, url) in followed.known {
         if shortened.expand(short) == short { shortened.known.push((short.clone(), url.clone())) }
     }
     let card = json.text(tweet, ["card", "url"]) ?? ""
-    if is_web_url(card) { shortened.known.push((card.clone(), shortened.expand(card))) }
+    if web.is_url(card) { shortened.known.push((card.clone(), shortened.expand(card))) }
 
     let text = caption(raw, shortened, other)
     let replies = if json.at(tweet, ["reply_count"]).is_some() { "reply_count" } else { "conversation_count" }
@@ -106,11 +106,6 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed
     })
 }
 
-priv fn size_at(c: std.json.Cursor, path: [str]) -> Option<content.Size> {
-    let info = json.at(c, path)?
-    content.Size.checked(json.count(info, ["width"]), json.count(info, ["height"]))
-}
-
 priv fn best_mp4(variants: Vec<std.json.Cursor>) -> Option<str> {
     let best = ""
     let top = std.i64.MIN
@@ -132,7 +127,7 @@ priv fn card_picture(tweet: std.json.Cursor) -> Option<content.Media> {
         let .Ok(card) = try values.field(key) else { continue }
         let image = web.cdn_url(json.text(card, ["image_value", "url"]) ?? "", ["pbs.twimg.com"]) ?? continue
         let alt = json.text(values, ["description", "string_value"]) ?? ""
-        return .Some(content.Media { image, size: size_at(card, ["image_value"]), alt })
+        return .Some(content.Media { image, size: json.size(card, ["image_value"]), alt })
     }
     .None
 }

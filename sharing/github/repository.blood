@@ -102,7 +102,7 @@ priv fn license(files: std.json.Cursor) -> Option<str> {
         let name = json.text(file, ["tabName"]) ?? ""
         if !(name is "" | "License") && !known.contains(name) { known.push(name) }
     }
-    if known.is_empty() { .None } else { .Some(std.text.join(known, " · ")) }
+    if known.is_empty() { .None } else { .Some(words.dotted(known)) }
 }
 
 priv fn sections(files: std.json.Cursor, repo: str) -> Vec<content.Stat> {
@@ -112,12 +112,12 @@ priv fn sections(files: std.json.Cursor, repo: str) -> Vec<content.Stat> {
         if shown.is_empty() { shown.push(content.Stat { label: "README", value: "readme" }) }
         for entry in json.items(file, ["headerInfo", "toc"], 100) {
             let label = (json.text(entry, ["text"]) ?? "").trim()
-            let value = github.encoded(json.text(entry, ["anchor"]) ?? "")
+            let value = words.encoded(json.text(entry, ["anchor"]) ?? "")
             let level = json.count(entry, ["level"]) ?? 0
             let lower = std.text.lower(label)
             let is_dull = lower == std.text.lower(repo) || DULL.any({ dull => lower == dull })
             let is_known = found.any({ other => other.1.label.eq_ignore_ascii_case(label) })
-            if is_dull || is_known || value == "" || !page.is_label(label) || !(level is 2 | 3) { continue }
+            if is_dull || is_known || value == "" || !words.is_label(label) || !(level is 2 | 3) { continue }
             let is_useful = USEFUL.any({ useful => lower.starts_with(useful) })
             found.push((level * 2 + (if is_useful { 0 } else { 1 }), content.Stat { label, value }))
         }

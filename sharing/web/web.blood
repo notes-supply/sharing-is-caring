@@ -147,3 +147,9 @@ pub fn cdn_url(raw: str, hosts: [str]) -> Option<str> {
     }
     .None
 }
+
+pub fn is_url(raw: str) -> bool {
+    let is_plain = raw.skip_bytes(0) { b => b > ' ' && b != '<' && b != '>' && b != '"' } == raw.len()
+    let url = std.url.parse(raw) ?? return false
+    is_plain && raw.len() <= links.LIMIT && url.scheme is "https" | "http" && url.host != "" && url.userinfo == ""
+}

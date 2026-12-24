@@ -26,7 +26,7 @@ pub fn Snippet.of(link: links.Link, story: content.Story, details: content.GitHu
         .Some(.Patch { path, place, text, .. }) => Snippet {
             text: clip(text, std.num.min(budget, 1100)),
             syntax: "diff",
-            location: words.joined([if path == story.title { "" } else { path.clone() }, place.clone()], " · "),
+            location: words.dotted([if path == story.title { "" } else { path.clone() }, place.clone()]),
         },
         .Some(.Directory { names }) => Snippet { text: clip(names, std.num.min(budget, 1100)) },
     }

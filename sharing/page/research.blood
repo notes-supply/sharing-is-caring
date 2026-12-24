@@ -20,7 +20,7 @@ priv struct Lines { authors: str, source: str, venue: str, topics: str, facts: s
 pub fn render(r: page.Reading, preview: content.Preview, details: content.Paper) -> str {
     let .Research(site, id) = r.link.post else { return page.social.render(r, preview) }
     let story = preview.story
-    let abstract = page.Captions.new(story, translate.versions(r.link, story, r.translations))
+    let abstract = page.Captions.new(story, page.versions(r.link, story, r.translations))
     let paper = Paper {
         site, id: id.clone(), url: r.link.original.clone(), story: story.clone(), details: details.clone(), abstract
     }
@@ -48,10 +48,10 @@ priv fn Paper.lines(p: Paper, limits: Limits) -> Lines {
     let count = std.num.min(details.authors.len(), limits.names)
     let names = [words.excerpt(name, 110, 1) for name in details.authors.view_of()[..count]]
     let others = if count < details.authors.len() { " + ${details.authors.len() - count} more" } else { "" }
-    let topics = std.text.join(details.topics, " · ")
+    let topics = words.dotted(details.topics)
     Lines {
         authors: "${std.text.join(names, ", ")}$others"
-        source: words.joined([p.site.site(), key, details.date.clone(), details.kind.clone()], " · ")
+        source: words.dotted([p.site.site(), key, details.date.clone(), details.kind.clone()])
         venue: words.excerpt(details.venue, limits.venue, 1)
         topics: if limits.topics == 0 { "" } else { words.excerpt(topics, limits.topics, 1) }
         facts: squeezed(details.facts, limits.facts)
@@ -59,13 +59,13 @@ priv fn Paper.lines(p: Paper, limits: Limits) -> Lines {
 }
 
 priv fn squeezed(facts: Vec<str>, budget: u64) -> str {
-    let line = std.text.join(facts, " · ")
+    let line = words.dotted(facts)
     if line.len() <= budget { return line }
     let longest: u64 = 0
     for i in 0..facts.len() { if facts[i].len() > facts[longest].len() { longest = i } }
     let shown = facts.clone()
     shown[longest] = words.excerpt(facts[longest], budget.saturating_sub(line.len() - facts[longest].len()), 1)
-    words.excerpt(std.text.join(shown, " · "), budget, 1)
+    words.excerpt(words.dotted(shown), budget, 1)
 }
 
 priv fn Paper.component(p: Paper) -> Option<str> {
@@ -94,7 +94,7 @@ priv fn Paper.card(p: Paper, limits: Limits, text: str) -> str {
     }
     parts.append_move(body)
     let resources = ["[${link.label}](${target(link.url)})" for link in p.details.links]
-    if !resources.is_empty() { parts.push(page.display(std.text.join(resources, " · "))) }
+    if !resources.is_empty() { parts.push(page.display(words.dotted(resources))) }
     page.component(parts, accent(p.site))
 }
 
@@ -119,7 +119,7 @@ priv fn target(url: str) -> str { url.replace("(", "%28").replace(")", "%29") }
 
 priv fn Paper.cited(p: Paper) -> links.Research { if p.site is .AlphaXiv { .Arxiv } else { p.site } }
 
-priv fn Paper.home(p: Paper) -> str { research.home(p.cited(), p.id) }
+priv fn Paper.home(p: Paper) -> str { p.cited().url(p.id) }
 
 priv fn Paper.citation(p: Paper) -> str {
     let details = p.details
@@ -132,7 +132,7 @@ priv fn Paper.citation(p: Paper) -> str {
         sentence(details.date),
         if details.is_notice() { "[${details.kind}]" } else { "" },
         if version == "" { "" } else { "Version $version." },
-        if version == "" && details.doi is .Some(doi) { research.home(.Doi, doi) } else { p.home() },
+        if version == "" && details.doi is .Some(doi) { links.Research.Doi.url(doi) } else { p.home() },
     ], " ")
 }
 

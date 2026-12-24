@@ -35,7 +35,7 @@ priv fn photo(parent: std.json.Cursor, path: [str]) -> Option<content.Media> {
     .Some(content.Media {
         image: web.cdn_url(json.text(node, ["display_url"])?, CDNS)?,
         video: web.cdn_url(json.text(node, ["video_url"]) ?? "", CDNS),
-        size: content.Size.checked(json.count(node, ["dimensions", "width"]), json.count(node, ["dimensions", "height"])),
+        size: json.size(node, ["dimensions"]),
         alt: json.text(node, ["accessibility_caption"]) ?? "",
     })
 }

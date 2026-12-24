@@ -5,9 +5,7 @@ priv const HEAD_LIMIT: u64 = 128 * 1024
 priv fn string(text: str, key: str) -> Option<str> { .Some(std.json.Cursor.new(words.after(text, "$key:")?).as_str() ?? return .None) }
 
 priv fn number(text: str, key: str) -> Option<u64> {
-    let digits = words.after(text, "$key:")?
-    let at: u64 = 0
-    .Some(std.bytes.parse_u64(digits, 10, mut at) ?? return .None)
+    words.leading_number(words.after(text, "$key:")?)
 }
 
 priv fn record(page: str, id: str) -> Option<str> {

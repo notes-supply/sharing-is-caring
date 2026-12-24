@@ -3,7 +3,7 @@ namespace page
 pub struct Reading {
     pub link: links.Link
     pub origin: str
-    pub crawler: sharing.Crawler
+    pub crawler: page.Crawler
     pub translations: Vec<Option<str>> = []
 }
 

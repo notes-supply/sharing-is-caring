@@ -7,8 +7,8 @@ priv fn profile(login: str) -> content.Preview needs { web.Upstream } fails { we
     let head = markup.head(shown, shown.len())
     let name = head.property("profile:username") ?? fail .Missing
     let title = head.property("og:title") ?? name.clone()
-    let (bio, rest) = cut(" ${head.property("og:description") ?? ""}", " $title has ")
-    let repositories = number(cut(rest, " ").0)
+    let (bio, rest) = words.cut(" ${head.property("og:description") ?? ""}", " $title has ")
+    let repositories = number(words.cut(rest, " ").0)
     if title == "$name - Overview" {
         title = markup.decode_entities(between(shown, "itemprop=\"name\">", "<")).trim()
         bio = markup.decode_entities(between(shown, "data-bio-text=\"", "\""))
@@ -22,7 +22,7 @@ priv fn profile(login: str) -> content.Preview needs { web.Upstream } fails { we
 
 priv fn followers(shown: str) -> Option<content.Fact> {
     let before = shown[..shown.find("followers\n</a>") ?? return .None]
-    let count = cut(before[(before.rfind("\">") ?? return .None) + 2..], "<").0
+    let count = words.cut(before[(before.rfind("\">") ?? return .None) + 2..], "<").0
     let ending = if count == "1" { "" } else { "s" }
     .Some(content.Fact { text: "${std.text.ascii_upper_str(count)} follower$ending", unit: "follower" })
 }
@@ -31,7 +31,7 @@ priv fn release(repo: str, arg: str) -> content.Preview needs { web.Upstream } f
     let shown = web.text(html("$repo/releases/$arg"))?
     let head = markup.head(shown, shown.len())
     let title = without_last(head.property("og:title") ?? fail .Missing, " · ").strip_prefix("Release ") ?? fail .Missing
-    let tag = decoded(cut(head.property("og:url") ?? "", "/releases/tag/").1)
+    let tag = words.decoded(words.cut(head.property("og:url") ?? "", "/releases/tag/").1)
     let tags = markup.div(shown, "repo-content-pjax-container", 64 * 1024) ?? []
     let found = described(head, tags)
     let kind = if tags.is_empty() { "Tag" }

@@ -9,6 +9,25 @@ pub fn markdown(raw: str) -> str {
     out
 }
 
+pub fn is_label(text: str) -> bool {
+    let end = skip(text, 0, { c => is_letter(c) || " ._@/-'’#·+&?".contains(std.text.from_scalar(c)) })
+    text != "" && end == text.len()
+}
+
+pub fn is_letter(c: std.text.Char) -> bool { c < 0x10000 && std.text.is_alphanumeric(c) }
+
+pub fn encoded(raw: str) -> str {
+    let url = ""
+    std.enc.push_percent(mut url, raw, .Component)
+    url
+}
+
+pub fn decoded(raw: str) -> str {
+    let text = ""
+    std.enc.push_percent_decode_lossy(mut text, raw)
+    text
+}
+
 pub fn json_len(text: [u8]) -> u64 {
     let size: u64 = 0
     for b in text {

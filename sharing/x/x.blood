@@ -87,7 +87,7 @@ priv fn follow(text: str, id: str) -> Shortened needs { web.Upstream } {
         let .Ok(url) = try web.target(replies[i]) else { continue }
         if (try links.Link.parse(url)) is .Ok(link) && link.post == links.Post.X("$id") {
             found.attached.push(shorts[i].clone())
-        } else if is_web_url(url) {
+        } else if web.is_url(url) {
             found.known.push((shorts[i].clone(), url))
         }
     }

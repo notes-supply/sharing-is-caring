@@ -45,7 +45,8 @@ pub fn preview(about: str, page: str, url: str) -> Option<content.Preview> {
             },
         }
         extra: .Music(content.Music {
-            summary: summary(item, url),
+            kind: kind(item, url),
+            length: duration(item),
             facts: facts(item, known),
             credits: credits(item, known),
             profile: profile(item, url),
@@ -73,31 +74,27 @@ priv fn duration(item: std.json.Cursor) -> Option<str> {
     if seconds > 0 { .Some(links.playback_time(seconds)) } else { .None }
 }
 
-priv fn summary(item: std.json.Cursor, url: str) -> str {
-    let kind = match json.text(item, ["set_type"]) ?? "" {
+priv fn kind(item: std.json.Cursor, url: str) -> str {
+    match json.text(item, ["set_type"]) ?? "" {
         _ if !url.contains("/sets/") => "Track",
         "ep" => "EP",
         "single" => "Single",
         "compilation" => "Compilation",
         kind => if kind == "album" || json.flag(item, ["is_album"]) == .Some(true) { "Album" } else { "Playlist" },
     }
-    let parts: Vec<str> = [kind]
-    if json.count(item, ["track_count"]) is .Some(count) { parts.push(if count == 1 { "1 track" } else { "$count tracks" }) }
-    if duration(item) is .Some(time) { parts.push(time) }
-    std.text.join(parts, " · ")
 }
 
-priv fn facts(item: std.json.Cursor, known: [str]) -> str {
+priv fn facts(item: std.json.Cursor, known: [str]) -> Vec<str> {
     let parts: Vec<str> = []
     let publisher = json.at(item, ["publisher_metadata"]) ?? std.json.Cursor.new("{}")
     if name(publisher, ["album_title"]) is .Some(album) && is_new(album, known) { parts.push("From $album") }
     if name(item, ["genre"]) is .Some(genre) && is_new(genre, known) { parts.push(genre) }
     if json.count(item, ["bpm"]) is .Some(bpm) && bpm > 0 && bpm < 1000 { parts.push("$bpm BPM") }
     if json.flag(publisher, ["explicit"]) == .Some(true) { parts.push("Explicit") }
-    std.text.join(parts, " · ")
+    parts
 }
 
-priv fn credits(item: std.json.Cursor, known: [str]) -> str {
+priv fn credits(item: std.json.Cursor, known: [str]) -> Vec<str> {
     let parts: Vec<str> = []
     for (key, verb) in [("release_date", "Released"), ("display_date", "Posted"), ("created_at", "Posted")] {
         if !parts.is_empty() { break }
@@ -106,7 +103,7 @@ priv fn credits(item: std.json.Cursor, known: [str]) -> str {
     if name(item, ["label_name"]) is .Some(label) { parts.push(label) }
     let writer = name(item, ["publisher_metadata", "writer_composer"])
     if writer is .Some(person) && is_new(person, known) { parts.push("Written by $person") }
-    std.text.join(parts, " · ")
+    parts
 }
 
 priv fn profile(item: std.json.Cursor, url: str) -> Option<content.Artist> {

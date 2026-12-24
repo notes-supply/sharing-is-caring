@@ -42,7 +42,7 @@ pub fn story(thread: str) -> Option<content.Story> {
 priv fn picture(node: std.json.Cursor, key: str) -> Option<content.Media> {
     .Some(content.Media {
         image: web.cdn_url(json.text(node, ["$key"])?, CDNS)?,
-        size: content.Size.checked(json.count(node, ["aspectRatio", "width"]), json.count(node, ["aspectRatio", "height"])),
+        size: json.size(node, ["aspectRatio"]),
         alt: json.text(node, ["alt"]) ?? "",
     })
 }
@@ -65,14 +65,14 @@ priv fn caption(record: std.json.Cursor, move card: str) -> Option<str> {
     }
     text.push(raw[at..])
     for url in [card, quoted(record) ?? ""] {
-        if x.is_web_url(url) && !text.contains(url) { text.push("\n\n$url") }
+        if web.is_url(url) && !text.contains(url) { text.push("\n\n$url") }
     }
     .Some(text)
 }
 
 priv fn target(facet: std.json.Cursor) -> Option<str> {
     for feature in json.items(facet, ["features"], 10) {
-        if json.text(feature, ["uri"]) is .Some(url) && x.is_web_url(url) { return .Some(url) }
+        if json.text(feature, ["uri"]) is .Some(url) && web.is_url(url) { return .Some(url) }
     }
     .None
 }

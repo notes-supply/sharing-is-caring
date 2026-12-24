@@ -1,4 +1,4 @@
-namespace sharing
+namespace page
 
 @derive(Copy, Eq, Show)
 pub enum Crawler {

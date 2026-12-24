@@ -3,11 +3,13 @@ namespace page.player
 priv const GAP: str = " · "
 
 pub fn title(post: page.social.Post, limit: u64, with_counts: bool) -> str {
-    let counts = if with_counts { page.counts_line(post.link.post, post.story.counts, true) } else { "" }
-    let kept = if counts == "" || post.versions.len() > 1 { 0 } else { GAP.len() + counts.len() }
-    let shown = translated(post.story.title, post.versions, limit.saturating_sub(kept))
-    for count in counts.split(GAP) {
-        if count == "" || shown.len() + GAP.len() + count.len() > limit { break }
+    let counts = if with_counts { page.phrases(post.link.post, post.story.counts, true) } else { [] }
+    let kept: u64 = 0
+    for count in counts { kept += GAP.len() + count.len() }
+    let room = if post.versions.len() > 1 { limit } else { limit.saturating_sub(kept) }
+    let shown = translated(post.story.title, post.versions, room)
+    for count in counts {
+        if shown.len() + GAP.len() + count.len() > limit { break }
         shown.push("$GAP$count")
     }
     shown
@@ -24,7 +26,7 @@ priv fn translated(original: str, versions: Vec<(links.Language, str)>, budget: 
         room = room.saturating_sub(title.len())
         titles.push("${std.text.ascii_upper_str(language.code)} $title")
     }
-    std.text.join(titles, GAP)
+    words.dotted(titles)
 }
 
 pub fn tags(link: links.Link, extra: content.Extra) -> str {
