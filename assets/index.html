@@ -667,7 +667,7 @@
     registerShareTool(document.modelContext, location.origin).catch(error => {
       console.warn('Could not register the share tool.', error)
     })
-    navigator.serviceWorker?.register('/redirect.js', { type: 'module' }).catch(() => {})
+    navigator.serviceWorker?.register('/redirect.js', { type: 'module' }).then(worker => worker.update()).catch(() => {})
     import('/parser.js').catch(() => {})
   </script>
 </body>

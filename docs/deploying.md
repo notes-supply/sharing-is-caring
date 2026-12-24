@@ -8,7 +8,7 @@ Push to `main`. The [Sharing workflow](../.github/workflows/deploy.yml) builds a
 
 If the first check fails, visitors never saw the release. If the second fails, the previous version comes back within a minute. Either way the run fails. [sharing.sh/version.txt](https://sharing.sh/version.txt) shows the commit that is live.
 
-The check covers files, redirects and previews. A preview source that is down does not stop a release, but all of them failing at once does.
+The check covers files, short links, redirects and previews for Discord and Slack. A preview that worked before the release has to work after it, so a source that is down does not stop a release. X posts are only checked after the switch, because their [Durable Object](https://developers.cloudflare.com/workers/versions-and-deployments/gradual-deployments/with-durable-objects/) belongs to the version with the visitors.
 
 The build job has no credentials and also runs for pull requests from forks. Only the last step of the deploy job sees the Cloudflare token, which lives in the GitHub environment `production`. The token can edit this Worker and nothing else. The script never changes the domain, so to change `routes`, `workers_dev` or `preview_urls`, run `npm run deploy` by hand.
 
@@ -34,7 +34,7 @@ npx wrangler versions deploy VERSION_ID@100%
 ## Checking the live site
 
 ```sh
-python3 scripts/verify.py --previews
+python3 scripts/verify.py
 ```
 
-This also requires every preview and card to work, for Discord and Slack.
+This requires every preview to work. `--working` only lists the ones that do.

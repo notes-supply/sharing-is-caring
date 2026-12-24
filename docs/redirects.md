@@ -12,7 +12,11 @@ The builder keeps the author in X links, because `x.com/jack/status/20` opens di
 
 ## Keeping the service worker up to date
 
-The parser is part of the service worker's own scripts: `redirect.js` imports [parser.js](../assets/parser.js), which imports `parser.wasm.js`, written by the build. A few seconds after a click the browser checks those files in the background and installs a changed parser by itself, ready for the next click. A visitor never has to open the homepage again, and there is no version number to raise.
+`redirect.js` imports [parser.js](../assets/parser.js), which imports `parser.wasm.js`, written by the build. After every click the worker asks the browser to check these files in the background. A changed parser is tried first and then answers the next click. If it does not run, the old one stays. A visitor never has to open the homepage again, and there is no version number to raise.
+
+The worker has to ask, because Chrome skips its own check when a redirect leaves the site. Left alone it checks once a day.
+
+A browser that cannot run the parser, such as Safari before 16.4, gets no service worker. The builder then asks the server.
 
 The parser is about 70 KB to download. Clearing site data removes the service worker. It leaves the homepage and everything it cannot parse to the server. It also receives links that people share from other apps, so that their text stays on the device.
 
