@@ -16,9 +16,11 @@ live() {
 
 check() {
   for attempt in 1 2 3; do
-    python3 scripts/verify.py --commit "$commit" --previews $working "$@" && return
+    python3 scripts/verify.py --commit "$commit" --previews $working "$@" &
+    wait $! && return
     echo "Check $attempt of 3 failed."
-    sleep 20
+    sleep 20 &
+    wait $!
   done
   return 1
 }

@@ -12,7 +12,7 @@ The check covers files, short links, redirects and previews for Discord and Slac
 
 The build job has no credentials and also runs for pull requests from forks. Only the last step of the deploy job sees the Cloudflare token, which lives in the GitHub environment `production`. The token can edit this Worker and nothing else. The script never changes the domain, so to change `routes`, `workers_dev` or `preview_urls`, run `npm run deploy` by hand.
 
-Re-running an old workflow run deploys that old commit. If a run is cancelled during a deploy, check the site by hand.
+Re-running an old workflow run deploys that old commit. A cancelled run puts the previous version back too, but GitHub leaves it only ten seconds. Check the site by hand afterwards.
 
 ## Going back
 
