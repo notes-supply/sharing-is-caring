@@ -1,34 +1,34 @@
 # Deploying sharing.sh
 
-Push to `main`. The [Sharing workflow](../.github/workflows/deploy.yml) builds and tests the site, deploys it with Wrangler and checks sharing.sh. If the check fails, it puts the previous version back and the run fails. [sharing.sh/version.txt](https://sharing.sh/version.txt) shows the commit that is live.
+Push to `main`. The [Sharing workflow](../.github/workflows/deploy.yml) builds and tests the site and then runs [scripts/deploy.sh](../scripts/deploy.sh).
 
-To host your own copy, use [Wrangler](cloudflare.md) or the [standalone server](self-hosting.md).
+1. It uploads a new version of the Worker, which gets no visitors yet.
+2. It [checks that version](../scripts/verify.py) on sharing.sh, by asking for it with a [header](https://developers.cloudflare.com/workers/versions-and-deployments/version-overrides/).
+3. It sends all visitors to the new version and checks sharing.sh again.
 
-## How a deploy works
+If the first check fails, visitors never saw the release. If the second fails, the previous version comes back within a minute. Either way the run fails. [sharing.sh/version.txt](https://sharing.sh/version.txt) shows the commit that is live.
 
-The build job runs without credentials, also for pull requests from forks. The deploy job takes the finished files and runs [scripts/deploy.sh](../scripts/deploy.sh). Only that step sees the Cloudflare token, which lives in the GitHub environment `production` and is limited to `main`.
+The check covers files, redirects and previews. A preview source that is down does not stop a release, but all of them failing at once does.
 
-The script uploads a new version of the Worker and moves all traffic to it. It never changes the domain, `workers_dev` or `preview_urls`, so the token needs no access to the zone. To change one of those, edit [wrangler.toml](../wrangler.toml) and run `npm run deploy` by hand. For a new domain, also change the host in [scripts/verify.py](../scripts/verify.py), or the next deploy will be undone.
-
-The check covers redirects, previews and the private X Worker. One preview site being down does not undo a release. An undo restores code, public files, bindings and limits, but not log settings.
+The build job has no credentials and also runs for pull requests from forks. Only the last step of the deploy job sees the Cloudflare token, which lives in the GitHub environment `production`. The token can edit this Worker and nothing else. The script never changes the domain, so to change `routes`, `workers_dev` or `preview_urls`, run `npm run deploy` by hand.
 
 Re-running an old workflow run deploys that old commit. If a run is cancelled during a deploy, check the site by hand.
 
-## The private X Worker
-
-`sharing-is-caring-x` is deployed by hand whenever [widget](../widget/) changes, before the site.
-
-```sh
-npm run deploy:widget
-```
-
 ## Going back
 
-Revert the change on `main`, or restore an earlier version right away.
+Revert the change on `main`, or restore an earlier version right away. A restore brings back code, files, bindings and limits.
 
 ```sh
 npx wrangler deployments list
 npx wrangler rollback VERSION_ID
+```
+
+Cloudflare [refuses to go back](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/#bindings) past a version that added, renamed or removed a Durable Object class. The script refuses to release such a change, because it cannot run beside the previous version. Release it by hand and alone, with code that does not use the class yet. Then release the code that does.
+
+```sh
+npm run build
+npx wrangler versions upload
+npx wrangler versions deploy VERSION_ID@100%
 ```
 
 ## Checking the live site
@@ -37,4 +37,4 @@ npx wrangler rollback VERSION_ID
 python3 scripts/verify.py --previews
 ```
 
-This also fetches preview cards for X, GitHub, Hugging Face and YouTube as Discord and Slack. Whether a video plays still depends on the chat app and the original site.
+This also requires every preview and card to work, for Discord and Slack.
