@@ -6,7 +6,8 @@ pub fn render(r: page.Reading, preview: content.Preview, details: content.Hub) -
     let story = preview.story
     let (label, accent) = details.kind.look()
     let title = words.joined([story.title.clone(), details.owner.clone()], GAP)
-    let summary = words.joined([words.joined(details.facts, GAP), words.joined([phrase(stat) for stat in details.stats], GAP)], "\n")
+    let stats = [phrase(stat) for stat in details.stats]
+    let summary = words.joined([words.joined(details.facts, GAP), words.joined(stats, GAP)], "\n")
     let media: Vec<content.Media> = []
     if cards.can_draw(r.link, preview) && card_link.address(r.layout(), r.origin, r.link, preview) is .Some(image) {
         media.push(content.Media { image, alt: words.excerpt("$label$GAP$title\n$summary", 960, 4) })
@@ -19,7 +20,8 @@ pub fn render(r: page.Reading, preview: content.Preview, details: content.Hub) -
     let footer = page.display(words.joined(["[$name]($url)" for (name, url) in actions(r.link, details)], GAP))
     let frame = page.component([heading.clone(), page.display(""), footer.clone()], accent)
     let body = page.clipped(story.text, page.MAX_BYTES.saturating_sub(frame.len()))
-    let component = page.component(if body == "" { [heading, footer] } else { [heading, page.display(body), footer] }, accent)
+    let parts: Vec<str> = if body == "" { [heading, footer] } else { [heading, page.display(body), footer] }
+    let component = page.component(parts, accent)
     let document = page.Document {
         site: "Hugging Face$GAP$label"
         title: words.excerpt(title, 180, 1)
@@ -39,7 +41,9 @@ priv fn phrase(stat: content.Stat) -> str {
 priv fn actions(link: links.Link, details: content.Hub) -> Vec<(str, str)> {
     let .HuggingFace(kind, key) = link.post else { return [] }
     let original = link.original.clone()
-    if kind is .Paper { return [("Paper", original), ("arXiv", "https://arxiv.org/abs/$key"), ("PDF", "https://arxiv.org/pdf/$key")] }
+    if kind is .Paper {
+        return [("Paper", original), ("arXiv", "https://arxiv.org/abs/$key"), ("PDF", "https://arxiv.org/pdf/$key")]
+    }
     if !kind.repository() && !(details.kind is .Model) { return [("Open on Hugging Face", original)] }
     let at = key.rsplit_once("/tree/") ?? std.text.Pair { before: key.split("/discussions/")[0].clone(), after: "main" }
     let root = "${hub.SITE}/${kind.prefix()}${at.before}"
@@ -71,7 +75,8 @@ priv fn shared_part(route: str, thread: str) -> Option<str> {
         "blob" | "raw" => .Some(words.markdown(words.excerpt(github.decoded(last), 50, 1))),
         "tree" => .Some("Files"),
         "commit" => .Some("Commit"),
-        "viewer" => .Some(if (try route.split_once("?row=")) is .Ok(row) { "Row ${row.after.split("#")[0]}" } else { "Viewer" }),
+        "viewer" if route.contains("?row=") => .Some("Row ${route.split("?row=")[1].split("#")[0]}"),
+        "viewer" => .Some("Viewer"),
         _ => .None,
     }
 }
