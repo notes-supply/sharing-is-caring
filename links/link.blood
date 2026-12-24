@@ -96,7 +96,8 @@ priv fn route(input: view str) -> Link fails { NotFound } {
     let parts = split(path_of(address), '/')
     let url = Url.new(address, parts)
     let (first, second, third, count) = (url.at(0), url.at(1), url.at(2), url.len())
-    if first.contains(".") && !first.starts_with("@") || count > 2 && second.is_empty() && (lower(first) is "https:" | "http:") {
+    let is_address = count > 2 && second.is_empty() && lower(first) is "https:" | "http:"
+    if is_address || first.contains(".") && !first.starts_with("@") {
         let (host, path) = url.host()
         return platform(host, path)?
     }
@@ -114,7 +115,8 @@ priv fn route(input: view str) -> Link fails { NotFound } {
         (3, "x", user) if !is_route(user) => x(user, third, "")?,
         (4, "x", user) => {
             let media = url.at(3)
-            let kind = if media.starts_with("p") { "photo" } else if media.starts_with("v") { "video" } else { fail NotFound {} }
+            let kind = if media.starts_with("p") { "photo" } else { "video" }
+            require(media.starts_with("p") || media.starts_with("v"))?
             x(user, third, "$kind/${media[1..]}")?
         }
         (2, "a", id) if id.len() == 36 => shared(.PublishedArtifact, id)?,

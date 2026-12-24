@@ -121,7 +121,8 @@ priv fn youtube_path(url: Url) -> Link fails { NotFound } {
 priv fn bluesky(name: view str, key: view str) -> Link fails { NotFound } {
     let actor = lower(name)
     require(handle(key, 32, "_-"))?
-    require(if actor.starts_with("did:plc:") { handle(actor[8..], 24, "") } else { actor.contains(".") && handle(actor, 253, ".-") })?
+    let is_did = actor.starts_with("did:plc:") && handle(actor[8..], 24, "")
+    require(is_did || actor.contains(".") && handle(actor, 253, ".-"))?
     Link {
         original: "https://bsky.app/profile/$actor/post/$key"
         share_path: "/b/$actor/$key"

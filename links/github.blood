@@ -16,6 +16,8 @@ pub enum GitHub {
     Gist
 }
 
+priv const ANCHORS: [str; 6] = ["issuecomment-", "discussion_r", "pullrequestreview-", "diff-", "file-", "L"]
+
 @derive(Copy, Eq, Show)
 pub struct Lines {
     pub first: u64
@@ -48,9 +50,7 @@ priv fn sha(text: view str) -> bool {
 priv fn selection(url: Url) -> str {
     if url.fragment.len() > 1 { return url.fragment[1..] }
     for param in split(url.params, '&') {
-        if !param.contains("=") && ["L", "issuecomment-", "discussion_r", "pullrequestreview-", "diff-", "file-"].any({ prefix => param.starts_with(prefix) }) {
-            return "$param"
-        }
+        if !param.contains("=") && ANCHORS.any({ prefix => param.starts_with(prefix) }) { return "$param" }
     }
     ""
 }
@@ -136,7 +136,7 @@ priv fn github(url: Url, short: bool) -> Link fails { NotFound } {
 }
 
 priv fn comment(anchor: view str) -> bool {
-    for prefix in ["issuecomment-", "discussion_r", "pullrequestreview-"] {
+    for prefix in ANCHORS[..3] {
         if anchor.starts_with(prefix) { return (try ordinal(anchor[prefix.len()..], std.u64.MAX)).is_ok() }
     }
     false

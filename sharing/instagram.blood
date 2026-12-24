@@ -7,7 +7,7 @@ pub fn fetch(code: str) -> content.Preview needs { web.Upstream } fails { web.Re
     let script: web.Read = .Between { start: "\"contextJSON\":", end: "</script>", limit: 1024 * 1024 }
     let context = web.text(web.Get { url: "${page}embed/captioned/", read: script }) ?? ""
     if embedded(context, code) is .Some(story) { return content.Preview { story } }
-    content.Preview { story: open_graph(web.text(web.Get { url: page })?) ?? fail .Missing }
+    content.Preview { story: open_graph(web.text(web.Get { url: page })?) ?? fail .Invalid }
 }
 
 pub fn embedded(context: str, code: str) -> Option<content.Story> {
@@ -16,7 +16,7 @@ pub fn embedded(context: str, code: str) -> Option<content.Story> {
     if json.text(post, ["shortcode"])? != code { return .None }
     let story = content.Story.by(json.text(post, ["owner", "full_name"]), json.text(post, ["owner", "username"])?)
     let slides = json.items(post, ["edge_sidecar_to_children", "edges"], 20)
-    for slide in slides { if photo(slide, ["node"]) is .Some(item) { story.media.push(item) } }
+    story.media = [item for slide in slides if photo(slide, ["node"]) is .Some(item)]
     if slides.is_empty() { story.media.push(photo(post, [])?) }
     if story.media.is_empty() { return .None }
     for first in json.items(post, ["edge_media_to_caption", "edges"], 1) {
@@ -43,8 +43,9 @@ priv fn photo(parent: std.json.Cursor, path: [str]) -> Option<content.Media> {
 pub fn open_graph(html: str) -> Option<content.Story> {
     let head = markup.head(html, 128 * 1024)
     let video = head.property("og:video:secure_url") ?? head.property("og:video") ?? ""
+    let image = web.cdn_url(head.property("og:image")?, CDNS)?
     .Some(content.Story {
-        media: [content.Media { image: web.cdn_url(head.property("og:image")?, CDNS)?, video: web.cdn_url(video, CDNS) }],
+        media: [content.Media { image, video: web.cdn_url(video, CDNS) }],
         title: head.property("og:title") ?? head.property("twitter:title")?,
         text: head.property("og:description") ?? "",
     })

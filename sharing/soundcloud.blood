@@ -82,27 +82,30 @@ priv fn summary(item: std.json.Cursor, url: str) -> str {
         kind => if kind == "album" || json.flag(item, ["is_album"]) == .Some(true) { "Album" } else { "Playlist" },
     }
     let parts: Vec<str> = [kind]
-    if json.count(item, ["track_count"]) is .Some(count) { parts.push("$count ${if count == 1 { "track" } else { "tracks" }}") }
+    if json.count(item, ["track_count"]) is .Some(count) { parts.push(if count == 1 { "1 track" } else { "$count tracks" }) }
     if duration(item) is .Some(time) { parts.push(time) }
     std.text.join(parts, " · ")
 }
 
 priv fn facts(item: std.json.Cursor, known: [str]) -> str {
     let parts: Vec<str> = []
-    if name(item, ["publisher_metadata", "album_title"]) is .Some(album) && is_new(album, known) { parts.push("From $album") }
+    let publisher = json.at(item, ["publisher_metadata"]) ?? std.json.Cursor.new("{}")
+    if name(publisher, ["album_title"]) is .Some(album) && is_new(album, known) { parts.push("From $album") }
     if name(item, ["genre"]) is .Some(genre) && is_new(genre, known) { parts.push(genre) }
     if json.count(item, ["bpm"]) is .Some(bpm) && bpm > 0 && bpm < 1000 { parts.push("$bpm BPM") }
-    if json.flag(item, ["publisher_metadata", "explicit"]) == .Some(true) { parts.push("Explicit") }
+    if json.flag(publisher, ["explicit"]) == .Some(true) { parts.push("Explicit") }
     std.text.join(parts, " · ")
 }
 
 priv fn credits(item: std.json.Cursor, known: [str]) -> str {
     let parts: Vec<str> = []
     for (key, verb) in [("release_date", "Released"), ("display_date", "Posted"), ("created_at", "Posted")] {
-        if parts.is_empty() && words.seconds(json.text(item, ["$key"]) ?? "") is .Some(at) { parts.push("$verb ${words.date(at)}") }
+        if !parts.is_empty() { break }
+        if words.seconds(json.text(item, ["$key"]) ?? "") is .Some(at) { parts.push("$verb ${words.date(at)}") }
     }
     if name(item, ["label_name"]) is .Some(label) { parts.push(label) }
-    if name(item, ["publisher_metadata", "writer_composer"]) is .Some(writer) && is_new(writer, known) { parts.push("Written by $writer") }
+    let writer = name(item, ["publisher_metadata", "writer_composer"])
+    if writer is .Some(person) && is_new(person, known) { parts.push("Written by $person") }
     std.text.join(parts, " · ")
 }
 

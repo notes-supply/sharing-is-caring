@@ -59,7 +59,7 @@ pub fn Transfer.finish(move t: Transfer) -> Outcome fails { Refused } {
     if t.reads_move() { return .Moved(t.get.moved_api(t.held.view_of()) ?? fail .Status(status)) }
     if !is_ok(status) { fail .Status(status) }
     if t.get.read is .Between { limit, .. } {
-        if !t.inside { fail .Missing }
+        if !t.inside { fail .Invalid }
         if t.held.len() > limit { fail .TooLarge }
     }
     .Done(Reply { body: std.bytes.Bytes.into_vec(move t.held), ..t.reply })

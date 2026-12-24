@@ -5,7 +5,8 @@ priv const CDNS: [str; 2] = ["cdn.bsky.app", "video.bsky.app"]
 pub fn fetch(actor: str, key: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let post = "at://$actor/app.bsky.feed.post/$key"
     let api = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread"
-    content.Preview { story: story(web.text(web.Get { url: "$api?uri=$post&depth=0&parentHeight=0" })?) ?? fail .Missing }
+    let thread = web.text(web.Get { url: "$api?uri=$post&depth=0&parentHeight=0" })?
+    content.Preview { story: story(thread) ?? fail .Missing }
 }
 
 pub fn story(thread: str) -> Option<content.Story> {
@@ -53,9 +54,9 @@ priv fn caption(record: std.json.Cursor, move card: str) -> Option<str> {
     for facet in json.items(record, ["facets"], 100) {
         let start = json.count(facet, ["index", "byteStart"]) ?? continue
         let end = json.count(facet, ["index", "byteEnd"]) ?? continue
-        let is_range = at <= start && start < end && end <= raw.len() && raw.is_char_boundary(start) && raw.is_char_boundary(end)
         let url = target(facet) ?? continue
-        if !is_range { continue }
+        let is_inside = at <= start && start < end && end <= raw.len()
+        if !is_inside || !raw.is_char_boundary(start) || !raw.is_char_boundary(end) { continue }
         let label: view str = raw[start..end]
         text.push(raw[at..start])
         if !url.contains(words.without_end(words.without_end(label, "…"), "...")) { text.push("$label ") }

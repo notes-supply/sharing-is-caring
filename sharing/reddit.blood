@@ -11,13 +11,12 @@ pub fn story(about: str, id: str) -> Option<content.Story> {
     let text = json.text(post, ["title"])?.trim()
     let place = subreddit(json.text(post, ["html"])?, id)?
     let author = json.text(post, ["author_name"]) ?? ""
+    let is_known = author != "" && !author.starts_with("[")
     let title = if !id.contains("/comment/") { place }
-        else if author.skip_bytes(0, is_name_byte) < author.len() || author == "" { "Comment in $place" }
-        else { "Comment by u/$author in $place" }
+        else if is_known { "Comment by u/$author in $place" }
+        else { "Comment in $place" }
     if text == "" { .None } else { .Some(content.Story { title, text }) }
 }
-
-priv fn is_name_byte(b: u8) -> bool { std.text.is_ascii_alnum(b) || b == '-' || b == '_' }
 
 priv fn subreddit(html: str, id: str) -> Option<str> {
     for url in markup.links(html) {

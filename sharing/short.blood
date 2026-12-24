@@ -5,11 +5,10 @@ priv const DAY_S: u64 = 86_400
 
 priv fn resolve(short: links.Short, origin: str) -> links.Link needs { web.Upstream, web.Cache } fails { web.Refused } {
     let key = "$origin/destinations/${short.url["https://".len()..]}"
-    let saved = web.Cache.get(DESTINATIONS, key)
-    let known = if saved is .Some(entry) { std.json.Cursor.new(entry.body).as_str() ?? "" } else { "" }
+    let known = if web.Cache.get(DESTINATIONS, key) is .Some(saved) { std.text.from_utf8_slice(saved.body) ?? "" } else { "" }
     let link = links.Link.parse(known) ?? {
         let found = destination(short)?
-        web.Cache.put(DESTINATIONS, key, std.json.encode(found.share_path), DAY_S)
+        web.Cache.put(DESTINATIONS, key, found.share_path, DAY_S)
         found
     }
     short.apply(mut link)

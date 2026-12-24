@@ -97,16 +97,15 @@ pub fn doi_path(doi: view str) -> str from {} fails { NotFound } {
     percent_encode(doi)
 }
 
+priv const VIEWS: [str; 8] = [
+    ".full.pdf", ".full", ".full-text", ".abstract", ".article-info", ".article-metrics", ".figures-only", ".supplementary-material",
+]
+
 priv fn preprint(alias: view str, url: Url) -> Link fails { NotFound } {
     let (prefix, item) = (url.at(0), url.at(1))
     require(url.len() == 2 && prefix is "10.1101" | "10.64898")?
     let name: view str = item
-    for suffix in [".full.pdf", ".full", ".abstract", ".article-info", ".figures-only", ".full-text", ".supplementary-material", ".article-metrics"] {
-        if item.ends_with(suffix) {
-            name = item[..item.len() - suffix.len()]
-            break
-        }
-    }
+    for view in VIEWS { if item.ends_with(view) { name = item[..item.len() - view.len()] } }
     let fields = split(unversioned(name)?, '.')
     require((fields.len() is 1 | 4) && fields.all({ field => digits(field) }) && fields[fields.len() - 1].len() is 6 | 8)?
     Link {
