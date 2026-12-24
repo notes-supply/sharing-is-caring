@@ -16,7 +16,6 @@ export function repositoryInput(raw, origin) {
   const [host, ...parts] = path.split(/[?#]/, 1)[0].split('/')
   let file
   if (/^(?:hf|(?:www\.)?(?:huggingface|hf)\.co)$/i.test(host)) {
-    // Hub hosts ignore case. Reserved routes, owner names and actions don't.
     const [kind] = parts
     if (kind === 'posts' || kind === 'blog') return
     const action = kind === 'datasets' || kind === 'spaces' ? 3 : 2
