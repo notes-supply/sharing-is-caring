@@ -17,7 +17,6 @@ pub struct Answer {
     pub stale: Option<links.Post> = .None
 }
 
-pub const FORM_LIMIT: u64 = 256 * 1024
 priv const CARD_S: u64 = 60
 priv const FORGET: str = "no-store"
 priv const REMEMBER: str = "private, max-age=86400"

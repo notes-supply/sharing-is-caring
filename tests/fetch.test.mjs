@@ -80,6 +80,16 @@ test('a trap gives the crawler the link and is not remembered', async t => {
   assert.equal(headers.get('cache-control'), 'no-store')
 })
 
+test('requests that never finish take no previews from others', async t => {
+  const { read } = await site(t, { web: url => embed(url) ? new Response('') : new Response(page) })
+  const begin = () => new ReadableStream({ start: controller => controller.enqueue(Buffer.from('https://')) })
+  const stuck = Array.from({ length: 80 }, () => read('/link', {}, { method: 'POST', body: begin(), duplex: 'half' }))
+  await sleep(500)
+  assert.equal((await read('/p/' + code)).status, 200)
+  assert.equal((await read('/link', {}, { method: 'POST', body: 'https://youtu.be/jNQXAC9IVRw' })).body.toString(), '/jNQXAC9IVRw')
+  assert.ok((await Promise.all(stuck)).every(({ status }) => status === 503))
+})
+
 test('a crowd of crawlers gets previews and then links, and leaves little memory in use', async t => {
   const { read, memory } = await site(t, { web: async url => {
     await sleep(300)

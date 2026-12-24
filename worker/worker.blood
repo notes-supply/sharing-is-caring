@@ -7,7 +7,6 @@ pub shareable extern service Js {
     fn cached(name: [u8], key: [u8]) -> u32 = "js_cached";
     fn fetch(url: [u8], headers: [u8], ms: u32) -> u32 = "js_fetch";
     fn post(id: [u8], ms: u32) -> u32 = "js_post";
-    fn visitor() -> u32 = "js_visitor";
     fn next() -> u32 = "js_next";
     fn head(id: u32, mut out: [u8]) -> i32 = "js_head";
     fn read(id: u32, mut out: [u8]) -> i32 = "js_read";
@@ -48,8 +47,14 @@ priv layer x.Posts.Edge: x.Posts needs { Js } {
 }
 
 priv fn visit(input: [u8]) -> sharing.Visit {
-    let lines = std.text.from_utf8_lossy(input).split("\n")
-    sharing.Visit { method: lines[0].clone(), origin: lines[1].clone(), path: lines[2].clone(), agent: lines[3].clone() }
+    let parts = std.text.from_utf8_lossy(input).splitn("\n", 5)
+    sharing.Visit {
+        method: parts[0].clone()
+        origin: parts[1].clone()
+        path: parts[2].clone()
+        agent: parts[3].clone()
+        body: std.bytes.of_str(parts.get_cloned(4) ?? "")
+    }
 }
 
 priv fn lines(headers: [(str, str)]) -> str { std.text.join(["${pair.0}: ${pair.1}" for pair in headers], "\n") }
@@ -64,13 +69,8 @@ pub fn on_trouble(input: [u8]) needs { Js } { reply(sharing.without_preview(visi
 
 @export("edge_answer")
 pub fn on_visit(input: [u8]) needs { Js } {
-    let seen = visit(input)
-    if seen.method == "POST" {
-        let sent = try receive_one(Js.visitor(), .First(sharing.FORM_LIMIT))
-        if move sent is .Ok(form) { seen.body = form.body }
-    }
     provide { Clock.Edge, web.Upstream.Edge, web.Cache.Edge, x.Posts.Edge } {
-        let found = sharing.answer(seen)
+        let found = sharing.answer(visit(input))
         reply(found)
         if found.stale is .Some(post) { sharing.refresh(post) }
     }

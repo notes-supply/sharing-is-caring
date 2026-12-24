@@ -43,7 +43,6 @@ class Sandbox {
         headers: fields(this.text(headers, headersLength)), redirect: 'manual', signal: AbortSignal.timeout(ms)
       })),
       js_post: (id, length, ms) => this.open(this.job.post(this.text(id, length), AbortSignal.timeout(ms))),
-      js_visitor: () => this.open(Promise.resolve(this.job.request)),
       js_next: suspending(async () => {
         while (!this.arrived.length) await new Promise(resolve => { this.wake = resolve })
         return this.arrived.shift()

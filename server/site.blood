@@ -13,6 +13,7 @@ priv const KINDS: [(str, str); 10] = [
     ("webmanifest", "application/manifest+json"),
 ]
 priv const DEEPEST: u64 = 16
+priv const FORM_LIMIT: u64 = 256 * 1024
 
 priv struct File { path: str, kind: str, body: Vec<u8> }
 
@@ -56,7 +57,7 @@ pub fn Site.routes(site: Site, mut b: http.RouterBuilder) fails { http.RouteConf
         b.add(.Get, file.path, id)?
         id += 1
     }
-    for (path, limit) in [("/receive", sharing.FORM_LIMIT), ("/link", links.LIMIT), ("/preview", links.LIMIT)] {
+    for (path, limit) in [("/receive", FORM_LIMIT), ("/link", links.LIMIT), ("/preview", links.LIMIT)] {
         b.add_with_plan(.Post, path, id, .Worker { max_bytes: .Some(limit) })?
         id += 1
     }
