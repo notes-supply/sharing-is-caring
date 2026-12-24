@@ -37,6 +37,12 @@ test "a card keeps the whole abstract if it fits, and otherwise says less about 
     assert size <= page.MAX_BYTES && size > page.MAX_BYTES - 40
 }
 
+test "a line of details that is too long shortens the longest one" {
+    let facts = ["v7", "Twelve pages with nine figures and an appendix", "6,060 citations"]
+    assert squeezed(facts, 50) == "v7 · Twelve pages with nine… · 6,060 citations"
+    assert squeezed(facts, 90) == std.text.join(facts, " · ")
+}
+
 test "a citation names the version that was shared, or else the published paper" {
     let names = "${std.text.join(paper().authors, ", ")}. Maps & [territories]. Journal of Maps. Feb 2024."
     assert shown("/alpha/1706.03762v2", "", paper())?.citation == "$names Version 2. https://arxiv.org/abs/1706.03762v2"

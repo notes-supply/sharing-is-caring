@@ -2,6 +2,7 @@ namespace hub
 
 pub const SITE: str = "https://huggingface.co"
 priv const HEAD_BYTES: u64 = 32 * 1024
+priv const FACT_BYTES: u64 = 120
 priv const SLOGAN: str = "democratize artificial intelligence"
 priv const SPELLINGS: str = """
     3D ML Hub A10G GGUF JSON ONNX PEFT PyTorch timm vLLM OpenVINO OpenCLIP CoreML NeMo LeRobot spaCy fastai fastText
@@ -101,7 +102,7 @@ priv fn facts(data: std.json.Cursor) -> Vec<str> {
         if json.count(data, ["numFollowers"]) is .Some(n) && n > 0 { words.counted(n, "follower") } else { "" },
         if public_items(data).get_cloned(0) is .Some(item) { title_of(item) } else { "" },
     ] {
-        let short = words.excerpt(fact, 120, 1)
+        let short = words.excerpt(fact, FACT_BYTES, 1)
         if !(short is "" | "Other" | "Unknown") && !shown.contains(short) { shown.push(short) }
     }
     shown
@@ -128,7 +129,7 @@ priv fn stats(data: std.json.Cursor) -> Vec<content.Stat> {
     }
     items.for_each { unit, n => table.push(counted(unit, shortened(n))) }
     table.push(counted("Upvote", number(data, "upvotes")))
-    [content.Stat { label: "$label", value: "$value" } for (label, value) in table if value != ""]
+    [content.Stat { label: "$label", value: words.excerpt(value, FACT_BYTES, 1) } for (label, value) in table if value != ""]
 }
 
 priv fn counted(unit: str, value: str) -> (str, str) {
@@ -161,14 +162,15 @@ priv fn spelled(word: str) -> Option<str> {
 }
 
 priv fn sentence(id: str) -> str {
-    let parts = [spelled(word) ?? word.clone() for word in id.ascii_lower_str().replace("_", "-").split("-")]
+    let known = words.excerpt(id, FACT_BYTES, 1).ascii_lower_str().replace("_", "-")
+    let parts = [spelled(word) ?? word.clone() for word in known.split("-")]
     words.capitalized(std.text.join(parts, " "))
 }
 
 priv fn name(id: str) -> str {
     let parts = [
         spelled(part) ?? (if part.len() <= 3 { part.upper() } else { words.capitalized(part) })
-        for part in id.replace("_", "").split("-")
+        for part in words.excerpt(id, FACT_BYTES, 1).replace("_", "").split("-")
     ]
     std.text.join(parts, " ")
 }

@@ -30,8 +30,8 @@ test "repositories show what their tags and fields say, in words" {
 test "names are spelled the way their owners spell them" {
     let ids = ["timm", "open_clip", "tf-keras", "peft", "mylib", "cpu-upgrade", "a10g-small", "optimized-parquet"]
     assert [name(id) for id in ids] == ["timm", "OpenCLIP", "TF Keras", "PEFT", "Mylib", "CPU Upgrade", "A10G Small", "Optimized Parquet"]
-    let licenses = [license(id) for id in ["agpl-3.0", "cc-by-nd-4.0", "cc0-1.0", "odc-by", "creativeml-openrail-m", "llama2"]]
-    assert licenses == ["AGPL 3.0", "CC BY-ND 4.0", "CC0 1.0", "ODC-BY", "CreativeML OpenRAIL M", "Llama 2"]
+    let licenses = [license(id) for id in ["agpl-3.0", "cc-by-nd-4.0", "cc0-1.0", "odc-by", "creativeml-openrail-m", "openrail++", "llama2"]]
+    assert licenses == ["AGPL 3.0", "CC BY-ND 4.0", "CC0 1.0", "ODC-BY", "CreativeML OpenRAIL M", "OpenRAIL++", "Llama 2"]
     assert sentence("NO_APP_FILE") == "No app file" && sentence("graph-ml") == "Graph ML" && sentence("éa") == "Éa"
 }
 

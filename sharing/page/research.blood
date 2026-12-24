@@ -54,8 +54,18 @@ priv fn Paper.lines(p: Paper, limits: Limits) -> Lines {
         source: words.joined([p.site.site(), key, details.date.clone(), details.kind.clone()], " · ")
         venue: words.excerpt(details.venue, limits.venue, 1)
         topics: if limits.topics == 0 { "" } else { words.excerpt(topics, limits.topics, 1) }
-        facts: words.excerpt(std.text.join(details.facts, " · "), limits.facts, 1)
+        facts: squeezed(details.facts, limits.facts)
     }
+}
+
+priv fn squeezed(facts: Vec<str>, budget: u64) -> str {
+    let line = std.text.join(facts, " · ")
+    if line.len() <= budget { return line }
+    let longest: u64 = 0
+    for i in 0..facts.len() { if facts[i].len() > facts[longest].len() { longest = i } }
+    let shown = facts.clone()
+    shown[longest] = words.excerpt(facts[longest], budget.saturating_sub(line.len() - facts[longest].len()), 1)
+    words.excerpt(std.text.join(shown, " · "), budget, 1)
 }
 
 priv fn Paper.component(p: Paper) -> Option<str> {

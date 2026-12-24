@@ -78,7 +78,7 @@ priv fn languages(found: std.json.Cursor) -> Vec<content.Language> {
         let share = (json.at(item, ["percentage"]) ?? continue).as_f64() ?? continue
         let color = (json.text(item, ["color"]) ?? "").strip_prefix("#") ?? ""
         shown.push(content.Language {
-            name: json.text(item, ["name"]) ?? continue
+            name: words.excerpt(json.text(item, ["name"]) ?? continue, 60, 1)
             tenths: (share * 10.0).round().to_u16()
             color: (std.num.parse_u64_radix(color, 16) ?? GREY.to_u64()).to_u32()
         })
