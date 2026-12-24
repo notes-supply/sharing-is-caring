@@ -34,7 +34,7 @@ test "a quoted post is shown instead of its link" {
 }
 
 test "private and unrelated posts are never shown" {
-    assert is_private("{\"__typename\":\"TweetTombstone\"}") && is_private("{\"user\":{\"protected\":true}}") && !is_private(tweet(""))
+    assert is_denied("{\"__typename\":\"TweetTombstone\"}") && is_denied("{\"user\":{\"protected\":true}}") && !is_denied(tweet(""))
     assert parse(tweet(""), "21") is .None && parse("{\"id_str\":\"20\"}", "20") is .None
 }
 

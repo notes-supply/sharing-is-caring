@@ -4,7 +4,7 @@ priv const GOOD_BITRATE: u64 = 4_000_000
 
 priv struct Related { link: links.Link, repost: bool, shown: bool = false }
 
-pub fn is_private(raw: str) -> bool {
+priv fn is_denied(raw: str) -> bool {
     let tweet = std.json.Cursor.new(raw)
     json.text(tweet, ["__typename"]) == .Some("TweetTombstone") || is_protected(tweet)
 }

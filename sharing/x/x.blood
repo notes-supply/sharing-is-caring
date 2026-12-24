@@ -24,7 +24,7 @@ pub fn read(id: str, tweet: str) -> content.Preview needs { web.Upstream, std.sy
     provide { web.Upstream.Within(READ_MS) } {
         if tweet == "" {
             content.Preview.partial(from_pages(id, false)?)
-        } else if is_private(tweet) {
+        } else if is_denied(tweet) {
             from_pages(id, false)?
         } else {
             from_tweet(id, tweet)?
