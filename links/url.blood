@@ -82,19 +82,6 @@ priv fn lower(text: view str) -> str {
     text.to_owned().ascii_lower_str()
 }
 
-priv fn trim(text: view str) -> view str {
-    let rest = text
-    while !rest.is_empty() && std.text.is_whitespace(rest.decode_char(0).c) {
-        rest = rest[rest.decode_char(0).len..]
-    }
-    while !rest.is_empty() {
-        let last = rest.char_start_before(rest.len())
-        if !std.text.is_whitespace(rest.decode_char(last).c) { break }
-        rest = rest[..last]
-    }
-    rest
-}
-
 priv fn handle(text: view str, max: u64, symbols: view str) -> bool {
     let bytes: [u8] = text
     let extra: [u8] = symbols
@@ -131,38 +118,17 @@ priv fn index(text: view str, max: u64) -> u64 fails { NotFound } {
     n
 }
 
-priv fn percent_decode(text: view str, plus: u8) -> std.bytes.Bytes {
-    let bytes: [u8] = text
-    let decoded = std.bytes.Bytes.with_capacity(bytes.len())
-    let i: u64 = 0
-    while i < bytes.len() {
-        let byte = bytes[i]
-        if byte == '%' && bytes.len() - i > 2
-            && std.enc.hex_nibble(bytes[i + 1]) is .Some(high)
-            && std.enc.hex_nibble(bytes[i + 2]) is .Some(low) {
-            byte = high << 4 | low
-            i += 2
-        } else if byte == '+' {
-            byte = plus
-        }
-        decoded.push_byte(byte)
-        i += 1
-    }
+priv fn percent_decode(text: view str) -> str fails { NotFound } {
+    let decoded = ""
+    std.enc.push_percent_decode_lossy(mut decoded, text)
+    require(!decoded.contains("\u{fffd}"))?
     decoded
 }
 
 priv fn percent_encode(text: view str) -> str {
-    let bytes: [u8] = text
-    let encoded = std.bytes.Bytes.with_capacity(bytes.len())
-    for b in bytes {
-        if std.text.is_ascii_alnum(b) || b == '/' || b == '-' || b == '_' || b == '.' || b == '~' || b == '@' {
-            encoded.push_byte(b)
-        } else {
-            encoded.push_byte('%')
-            encoded.push_hex(b.to_u64(), 2, .Upper)
-        }
-    }
-    encoded.to_str() ?? ""
+    let encoded = ""
+    std.enc.push_percent(mut encoded, text, .Component)
+    encoded.replace("%2F", "/").replace("%40", "@")
 }
 
 priv fn query(params: view str, key: view str) -> str fails { NotFound } {
@@ -177,12 +143,13 @@ priv fn query(params: view str, key: view str) -> str fails { NotFound } {
 }
 
 priv fn form(text: view str) -> str {
-    if !text.contains("%") && !text.contains("+") { return text.to_owned() }
-    percent_decode(text, ' ').to_str() ?? text.to_owned()
+    let decoded = ""
+    std.enc.push_percent_decode_form_lossy(mut decoded, text)
+    decoded
 }
 
 priv fn repository_path(raw: view str) -> str fails { NotFound } {
-    let path = percent_decode(raw, '+').to_str() catch { std.Malformed { .. } => fail NotFound {} }
+    let path = percent_decode(raw)?
     for c in path.chars() { require(c >= 32 && c != '\\' && (c < 127 || c > 159))? }
     for part in split(path, '/') { require(!(part is "" | "." | ".."))? }
     let encoded = percent_encode(path)

@@ -29,5 +29,6 @@ priv fn fetch(post: links.Post) -> content.Preview needs { web.Upstream, x.Posts
         .GitHub(kind, path) => github.fetch(kind, path)?,
         .HuggingFace(kind, key) => hub.fetch(kind, key)?,
         .Research(site, id) => research.fetch(site, id)?,
+        .TikTok(id) => tiktok.fetch(id)?,
     }
 }

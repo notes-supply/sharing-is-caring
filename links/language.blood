@@ -74,7 +74,7 @@ priv fn language_prefix(languages: Vec<Language>) -> str {
 }
 
 priv fn parse_input(input: view str) -> (view str, Vec<Language>) fails { NotFound } {
-    let text = trim(input)
+    let text = words.trimmed(input)
     let bytes: [u8] = text
     require(text.len() <= LIMIT && !bytes.any({ b => b == '\\' || b == '\r' || b == '\n' || b == '\t' }))?
     if text.starts_with("/") {

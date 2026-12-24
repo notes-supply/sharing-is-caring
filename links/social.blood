@@ -62,6 +62,29 @@ priv fn instagram_path(url: Url) -> Link fails { NotFound } {
     }
 }
 
+priv fn tiktok(user: view str, page: view str, id: view str) -> Link fails { NotFound } {
+    require(positive(id, 20) && (user.is_empty() || handle(user, 24, "._")))?
+    number(id, std.u64.MAX)?
+    let kind: view str = if user.is_empty() { "video" } else { page }
+    Link {
+        post: .TikTok("$id")
+        original: "https://www.tiktok.com/@$user/$kind/$id"
+        share_path: if user.is_empty() { "/tt/$id" }
+            else if is_route(user) { "/tiktok.com/@$user/$kind/$id" }
+            else if kind == "photo" { "/tt/$user/photo/$id" }
+            else { "/tt/$user/$id" }
+    }
+}
+
+priv fn tiktok_path(url: Url) -> Link fails { NotFound } {
+    match (url.len(), url.at(0), url.at(1)) {
+        (2, "v", page) => tiktok("", "video", page.strip_suffix(".html")?)?,
+        (3, "share", "video") => tiktok("", "video", url.at(2))?,
+        (3, user, "video" | "photo") => tiktok(user.strip_prefix("@")?, url.at(1), url.at(2))?,
+        _ => fail NotFound {},
+    }
+}
+
 priv fn video_id(id: view str) -> bool {
     id.len() == 11 && handle(id, 11, "-_")
 }
@@ -124,6 +147,10 @@ priv fn reddit(id: view str, comment: view str) -> Link fails { NotFound } {
     }
 }
 
+priv fn is_reddit(host: view str) -> bool {
+    host is "reddit.com" | "www.reddit.com" | "old.reddit.com" | "np.reddit.com" | "m.reddit.com"
+}
+
 priv fn reddit_path(url: Url) -> Link fails { NotFound } {
     let path = if url.at(0) == "r" && handle(url.at(1), 24, "_") { url.skip(2) } else { url }
     let (count, id, slug, comment) = (path.len(), path.at(1), path.at(2), path.at(3))
@@ -132,7 +159,7 @@ priv fn reddit_path(url: Url) -> Link fails { NotFound } {
 }
 
 priv fn reddit_slug(raw: view str) -> bool {
-    let slug = percent_decode(raw, '+').to_str() catch { std.Malformed { .. } => return false }
+    let slug = percent_decode(raw) ?? return false
     let bytes: [u8] = slug
     bytes.len() <= 255 && !bytes.any({ b => b < 32 || b == 127 || b == '/' || b == '\\' }) && !(slug is "" | "." | "..")
 }

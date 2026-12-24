@@ -8,3 +8,9 @@ test "a list is read in order up to a limit" {
     assert items(data, ["c"], 9).is_empty() && items(data, ["z"], 9).is_empty()
     assert text(data, ["c"]) == .Some("é")
 }
+
+test "a count may be written as a number or as text" {
+    let data = std.json.Cursor.new("{\"a\":12,\"b\":\"12\",\"c\":\"many\",\"d\":true}")
+    assert [count(data, ["$key"]) ?? 0 for key in ["a", "b", "c", "d", "e"]] == [12, 12, 0, 0, 0]
+    assert flag(data, ["d"]) == .Some(true) && flag(data, ["a"]).is_none()
+}

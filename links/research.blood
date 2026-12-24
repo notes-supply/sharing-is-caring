@@ -85,7 +85,7 @@ priv fn pmc(id: view str) -> Link fails { NotFound } {
 }
 
 priv fn doi(raw: view str) -> Link fails { NotFound } {
-    let id = percent_decode(raw, '+').to_str() catch { std.Malformed { .. } => fail NotFound {} }
+    let id = percent_decode(raw)?
     let path = doi_path(id)?
     Link { post: .Research(.Doi, id), original: "https://doi.org/$path", share_path: "/doi/$path" }
 }

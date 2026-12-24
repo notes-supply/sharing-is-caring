@@ -1,14 +1,8 @@
 namespace links
 
-@derive(Copy, Eq, Hash, Show)
-pub enum ShortKind {
-    SoundCloud
-    Reddit
-}
-
-@derive(Eq, Hash, Show)
+@derive(Eq, Show)
 pub struct Short {
-    pub kind: ShortKind
+    pub site: str
     pub url: str
     pub languages: Vec<Language>
     pub start_seconds: Option<u64> = .None
@@ -17,22 +11,23 @@ pub struct Short {
 pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
     let (text, languages) = parse_input(input)?
     let address = without_slash(text)
-    let parts = split(path_of(address, 1), '/')
-    let (host, path) = Url.new(address, path_of(address, 1), parts).host()
-    match host {
-        "reddit.com" | "www.reddit.com" | "old.reddit.com" | "np.reddit.com" | "m.reddit.com" => {
-            let (sub, token) = (path.at(1), path.at(3))
-            require(path.len() == 4 && path.at(0) == "r" && path.at(2) == "s" && handle(sub, 24, "_") && handle(token, 32, "-_"))?
-            Short { kind: .Reddit, url: "https://www.reddit.com/r/$sub/s/$token", languages }
+    let path = path_of(address, 1)
+    let parts = split(path, '/')
+    let (host, url) = Url.new(address, path, parts).host()
+    let (first, second, last) = (url.at(0), url.at(1), url.at(url.len().saturating_sub(1)))
+    match (host, url.len(), first) {
+        ("on.soundcloud.com", 1, _) if handle(last, 64, "-_") && !secret_token(url.params) => {
+            let start_seconds = (try soundcloud_time(url)).ok()
+            Short { site: "SoundCloud", url: "https://on.soundcloud.com/$last", languages, start_seconds }
         }
-        "on.soundcloud.com" => {
-            require(handle(path.path, 64, "-_") && !secret_token(path.params))?
-            Short {
-                kind: .SoundCloud
-                url: "https://on.soundcloud.com/${path.path}"
-                languages
-                start_seconds: (try soundcloud_time(path)).ok()
-            }
+        ("vm.tiktok.com" | "vt.tiktok.com", 1, _) if handle(last, 32, "") => {
+            Short { site: "TikTok", url: "https://$host/$last", languages }
+        }
+        ("tiktok.com" | "www.tiktok.com" | "m.tiktok.com", 2, "t") if handle(last, 32, "") => {
+            Short { site: "TikTok", url: "https://www.tiktok.com/t/$last", languages }
+        }
+        (_, 4, "r") if is_reddit(host) && url.at(2) == "s" && handle(second, 24, "_") && handle(last, 32, "-_") => {
+            Short { site: "Reddit", url: "https://www.reddit.com/r/$second/s/$last", languages }
         }
         _ => fail NotFound {},
     }

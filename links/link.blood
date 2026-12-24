@@ -14,6 +14,7 @@ pub enum Post {
     SoundCloud(str)
     Reddit(str)
     Research(Research, str)
+    TikTok(str)
 }
 
 pub fn Post.can_translate(post: Post) -> bool {
@@ -36,6 +37,7 @@ pub fn Post.site(post: Post) -> str {
         .SoundCloud(_) => "SoundCloud",
         .Reddit(_) => "Reddit",
         .Research(research, _) => research.site(),
+        .TikTok(_) => "TikTok",
     }
 }
 
@@ -58,12 +60,15 @@ pub fn Link.parse(input: view str) -> Link from {} fails { NotFound } {
 }
 
 pub fn Link.into_destination(move link: Link, user_agent: view str) -> str from {} {
-    let phone = ["Android", "iPhone", "iPad", "iPod"].any { token => user_agent.contains(token) }
-    if link.post is .YouTube(_) && phone {
-        "https://m.${link.original["https://www.".len()..]}"
-    } else {
-        link.original
+    let phone = ["Android", "iPhone", "iPod"].any { token => user_agent.contains(token) }
+    let mobile = match link.post {
+        .YouTube(_) => phone || user_agent.contains("iPad"),
+        .SoundCloud(_) => phone,
+        _ => false,
     }
+    if !mobile { return link.original }
+    let address: view str = link.original["https://".len()..]
+    "https://m.${address.strip_prefix("www.") ?? address.to_owned()}"
 }
 
 pub fn Link.with_x_author(link: Link, handle: view str) -> Link from {} fails { NotFound } {
@@ -91,7 +96,7 @@ priv fn route(input: view str) -> Link fails { NotFound } {
     let parts = split(path, '/')
     let url = Url.new(address, path, parts)
     let (first, second, third, count) = (url.at(0), url.at(1), url.at(2), url.len())
-    if first.contains(".") || count > 2 && second.is_empty() && (lower(first) is "https:" | "http:") {
+    if first.contains(".") && !first.starts_with("@") || count > 2 && second.is_empty() && (lower(first) is "https:" | "http:") {
         let (host, path) = url.host()
         return platform(host, path)?
     }
@@ -99,6 +104,10 @@ priv fn route(input: view str) -> Link fails { NotFound } {
     match (count, first, second) {
         (n, "hf", next) if !(n == 3 && next is "status" | "statuses") => hub(url.skip(1))?,
         (n, "sc", artist) if n > 1 && !is_route(artist) => soundcloud(url.skip(1))?,
+        (2, "tt", id) => tiktok("", "video", id)?,
+        (3, "tt", user) if !is_route(user) => tiktok(user, "video", third)?,
+        (4, "tt", user) if third == "photo" && !is_route(user) => tiktok(user, third, url.at(3))?,
+        (3, user, "video" | "photo") if user.starts_with("@") => tiktok_path(url)?,
         (_, "gh", _) => github(url.skip(1), true)?,
         (_, "gist", _) => gist(url.skip(1))?,
         (2, "x", id) => x("i", id, "")?,
@@ -144,7 +153,7 @@ priv fn platform(host: view str, url: Url) -> Link fails { NotFound } {
             require(count == 1)?
             return reddit(first, "")?
         }
-        "reddit.com" | "www.reddit.com" | "old.reddit.com" | "np.reddit.com" | "m.reddit.com" => return reddit_path(url)?,
+        _ if is_reddit(host) => return reddit_path(url)?,
         "soundcloud.com" | "www.soundcloud.com" | "m.soundcloud.com" => return soundcloud(url)?,
         _ => (),
     }
@@ -161,6 +170,7 @@ priv fn platform(host: view str, url: Url) -> Link fails { NotFound } {
             youtube(first, url)?
         }
         "youtube.com" | "m.youtube.com" | "music.youtube.com" | "youtube-nocookie.com" => youtube_path(url)?,
+        "tiktok.com" | "m.tiktok.com" => tiktok_path(url)?,
         "bsky.app" | "fxbsky.app" => {
             require(count == 4 && first == "profile" && url.at(2) == "post")?
             bluesky(second, url.at(3))?

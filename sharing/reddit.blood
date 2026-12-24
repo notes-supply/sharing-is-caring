@@ -1,3 +1,29 @@
 namespace reddit
 
-pub fn fetch(_id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }
+// https://www.reddit.com/oembed needs /r/all/ in the address and names the real subreddit in its answer
+pub fn fetch(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let about = web.text(web.Get { url: "https://www.reddit.com/oembed?url=https://www.reddit.com/r/all/comments/$id/" })?
+    content.Preview { story: story(about, id) ?? fail .Missing }
+}
+
+pub fn story(about: str, id: str) -> Option<content.Story> {
+    let post = std.json.Cursor.new(about)
+    let text = json.text(post, ["title"])?.trim()
+    let place = subreddit(json.text(post, ["html"])?, id)?
+    let author = json.text(post, ["author_name"]) ?? ""
+    let title = if !id.contains("/comment/") { place }
+        else if author.skip_bytes(0, is_name_byte) < author.len() || author == "" { "Comment in $place" }
+        else { "Comment by u/$author in $place" }
+    if text == "" { .None } else { .Some(content.Story { title, text }) }
+}
+
+priv fn is_name_byte(b: u8) -> bool { std.text.is_ascii_alnum(b) || b == '-' || b == '_' }
+
+priv fn subreddit(html: str, id: str) -> Option<str> {
+    for url in markup.links(html) {
+        let link = links.Link.parse(url) ?? continue
+        let path = url.split("/")
+        if link.post == .Reddit("$id") && path[3] == "r" && !path[4].eq_ignore_ascii_case("all") { return .Some("r/${path[4]}") }
+    }
+    .None
+}

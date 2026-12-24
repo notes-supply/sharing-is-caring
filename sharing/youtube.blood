@@ -1,3 +1,39 @@
 namespace youtube
 
-pub fn fetch(_id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }
+pub fn fetch(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let watch = "https://www.youtube.com/watch?v=$id"
+    let about = web.Get { url: "https://www.youtube.com/oembed?url=$watch&format=json&maxwidth=960&maxheight=960" }
+    let script: web.Read = .Between { start: "ytInitialPlayerResponse = ", end: "</script>", limit: 512 * 1024 }
+    let (video, player) = web.text_with(about, web.Get { url: watch, ms: 1_800, read: script })?
+    preview(video, player) ?? fail .Invalid
+}
+
+pub fn preview(about: str, page: str) -> Option<content.Preview> {
+    let video = std.json.Cursor.new(about)
+    let player = std.json.Cursor.new(page)
+    let nothing = std.json.Cursor.new("{}")
+    let details = json.at(player, ["videoDetails"]) ?? nothing
+    let facts = json.at(player, ["microformat", "playerMicroformatRenderer"]) ?? nothing
+    let author = json.text(video, ["author_name"]) ?? ""
+    let description = json.text(details, ["shortDescription"]) ?? ""
+    let counts = content.Counts { likes: json.count(facts, ["likeCount"]), views: views(details, facts) }
+    let is_partial = counts.likes.is_none() && counts.views.is_none()
+    let size = content.Size.checked(json.count(video, ["width"]), json.count(video, ["height"]))
+    .Some(content.Preview {
+        story: content.Story {
+            title: json.text(video, ["title"])?,
+            text: "${words.trimmed("$author\n\n$description")}",
+            media: [content.Media {
+                image: web.cdn_url(json.text(video, ["thumbnail_url"])?, ["ytimg.com"])?,
+                size: content.Size.checked(json.count(video, ["thumbnail_width"]), json.count(video, ["thumbnail_height"])),
+            }],
+            counts,
+        }
+        extra: if size is .Some(player_size) { .Player(player_size) } else { .Nothing }
+        keep_s: if is_partial { 60 } else { 300 }
+    })
+}
+
+priv fn views(details: std.json.Cursor, facts: std.json.Cursor) -> Option<u64> {
+    .Some(json.count(details, ["viewCount"]) ?? json.count(facts, ["viewCount"])?)
+}

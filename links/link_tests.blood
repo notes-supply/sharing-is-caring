@@ -13,7 +13,7 @@ test "every language in the picker is accepted once" {
             assert link.languages == [Language { code: code.to_owned(), name: name.to_owned() }]
         }
     }
-    for route in ["gh", "hf", "sc", "rd"] { assert (try Language.parse(route)).is_err() }
+    for route in ["gh", "hf", "sc", "rd", "tt"] { assert (try Language.parse(route)).is_err() }
 }
 
 test "repository links accept old language prefixes without copying them" {
