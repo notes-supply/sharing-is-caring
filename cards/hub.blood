@@ -1,115 +1,44 @@
 namespace cards
 
-pub fn hub_theme(kind: content.HubKind) -> (str, u32) {
-    match kind {
-        .Model => ("Model", 0xffcb58),
-        .Dataset => ("Dataset", 0x5cded9),
-        .Space => ("Space", 0xb69bff),
-        .Paper => ("Paper", 0x80bbff),
-        .Collection => ("Collection", 0xffac74),
-        .Profile => ("Profile", 0xffcb58),
-        .Organization => ("Organization", 0xffcb58),
-        .Discussion => ("Discussion", 0x87baff),
-        .PullRequest => ("Pull request", 0x6de1a3),
-    }
-}
+priv const TITLES: [(f64, u64); 8] =
+    [(78.0, 1), (70.0, 1), (62.0, 1), (62.0, 2), (56.0, 2), (50.0, 2), (44.0, 2), (38.0, 2)]
 
-priv fn Canvas.hub_art(mut c: Canvas, kind: content.HubKind, badge: Badge, bottom: i32) {
+priv fn look(kind: content.HubKind) -> (str, u32, str) {
     match kind {
-        .Model => c.illustration(badge, bottom, HF_MODEL),
-        .Dataset => c.illustration(badge, bottom, HF_DATASET),
-        .Space => c.illustration(badge, bottom, HF_SPACE),
-        .Paper => c.illustration(badge, bottom, HF_PAPER),
-        .Collection => c.illustration(badge, bottom, REPO),
-        .Profile | .Organization => c.illustration(badge, bottom, PROFILE),
-        .Discussion => c.illustration(badge, bottom, CONVERSATION),
-        .PullRequest => c.illustration(badge, bottom, PULL),
+        .Model => ("Model", 0xffcb58, HF_MODEL),
+        .Dataset => ("Dataset", 0x5cded9, HF_DATASET),
+        .Space => ("Space", 0xb69bff, HF_SPACE),
+        .Paper => ("Paper", 0x80bbff, HF_PAPER),
+        .Collection => ("Collection", 0xffac74, REPO),
+        .Profile => ("Profile", 0xffcb58, PROFILE),
+        .Organization => ("Organization", 0xffcb58, PROFILE),
+        .Discussion => ("Discussion", 0x87baff, CONVERSATION),
+        .PullRequest => ("Pull request", 0x6de1a3, PULL),
     }
 }
 
 priv fn shows_hub(story: content.Story, hub: content.Hub) -> bool {
-    let font = sans(36, LIGHT)
-    font.supports(story.title)
-        && font.supports(hub.owner)
-        && hub.facts.all({ s => font.supports(s) })
-        && hub.stats.all({ s => font.supports(s.value) })
-}
-
-priv fn title_lines(title: str, room: i32) -> (Style, Vec<str>) {
-    let font = sans(78, WHITE)
-    let width = font.width(title)
-    if width <= room { return (font, [title.clone()]) }
-    let lines: Vec<str> = [title.clone()]
-    if width * 58 > room * font.px {
-        let best: Option<(i32, u64)> = .None
-        let x: i32 = 0
-        for (at, ch) in title.char_indices() {
-            let end = at + title.decode_char(at).len
-            x += font.width(title[at..end])
-            if !(ch == ' ' || ch == '-' || ch == '_' || ch == '/') || x <= width / 4 || x >= width * 3 / 4 { continue }
-            let score = (width - 2 * x).abs() + (if ch == ' ' { 0 } else { width / 6 })
-            if best is .Some(b) && score >= b.0 { continue }
-            best = .Some((score, end))
-        }
-        if best is .Some(b) { lines = [title[..b.1].trim_end(), title[b.1..].trim_start()] }
-    }
-    let longest: i32 = 1
-    for line in lines { longest = std.num.max(longest, font.width(line)) }
-    let max: i32 = if lines.len() == 1 { 78 } else { 62 }
-    (sans(std.num.clamp(font.px * room / longest, 38, max), WHITE), lines)
-}
-
-priv fn fact_rows(facts: Vec<str>, font: Style, room: i32) -> Vec<str> {
-    let rows: Vec<str> = []
-    let row = ""
-    for i in 0..facts.len() {
-        if !row.is_empty() {
-            if i == 2 && facts.len() >= 4 || font.width(row) + font.width(" · ") + font.width(facts[i]) > room {
-                rows.push(std.mem.take(mut row))
-            } else {
-                row.push(" · ")
-            }
-        }
-        row.push(facts[i])
-    }
-    if !row.is_empty() { rows.push(row) }
-    rows
+    let shown = "${story.title}${hub.owner}${std.text.join(hub.facts, "")}"
+    Face.Sans.supports(shown) && hub.stats.all({ s => Face.Sans.supports(s.value) })
 }
 
 priv fn draw_hub(layout: Layout, story: content.Story, hub: content.Hub) -> Canvas {
-    let (label, accent) = hub_theme(hub.kind)
-    let room = layout.right(0) - PAD - 320
-    let (title, lines) = title_lines(story.title, room)
-    let fact = sans(36, LIGHT)
-    let rows = fact_rows(hub.facts, fact, room)
-    let y: i32 = if lines.len() > 1 { 174 } else { 194 }
-    let bottom = std.num.max(y + (lines.len().to_i32() - 1) * 71 + rows.len().to_i32() * 53 + 98, 362)
-    let c = Canvas.new(layout, bottom + (if hub.stats.is_empty() { 0 } else { 188 }), accent)
-    c.glow(1040, bottom)
-    c.mark(PAD - 3, 73, 52, 48, HUGGINGFACE_COLORS, HUGGINGFACE_MARK)
-    let badge = c.badge(label, .None)
-    let owner = sans(35, LIGHT)
-    let _ = c.text(PAD + 66, 73, owner, owner.fit(hub.owner, badge.left - PAD - 100, false))
-    c.hub_art(hub.kind, badge, bottom)
-    for line in lines {
-        let _ = c.text(PAD - 2, y, title, title.fit(line, room, false))
-        y += 71
-    }
-    for line in rows {
-        let _ = c.text(PAD, y + 16, fact, fact.fit(line, room, false))
-        y += 53
-    }
-    if !hub.stats.is_empty() {
-        c.rect(PAD, bottom, c.right - PAD, 2, RULE)
-        let cell = (c.right - PAD + 30) / 3
-        for i in 0..std.num.min(hub.stats.len(), 3) {
-            let stat = hub.stats[i]
-            let x = PAD + i.to_i32() * cell
-            let wide = std.num.max(sans(55, WHITE).width(stat.value), 1)
-            let style = sans(std.num.clamp(55 * (cell - 30) / wide, 33, 55), WHITE)
-            let _ = c.text(x, bottom + 66, style, style.fit(stat.value, cell - 30, false))
-            let _ = c.text(x, bottom + 130, sans(32, LIGHT), stat.label)
-        }
-    }
+    let (label, accent, drawing) = look(hub.kind)
+    let room = layout.right(0.0) - PAD - ART - 60.0
+    let title = fitted(story.title, WHITE, room, TITLES)
+    let facts = wrap(["$fact · " for fact in hub.facts], sans(36.0, LIGHT), room, 3)
+    let top = if title.lines.len() > 1 { 174.0 } else { 192.0 }
+    let below = top + title.height() + (if title.lines.len() > 1 { 14.0 } else { 0.0 })
+    let bottom = (below + facts.height() + 10.0).max(362.0)
+    let c = Canvas.new(layout, bottom + (if hub.stats.is_empty() { 0.0 } else { 188.0 }), accent)
+    c.glow(1040.0, bottom)
+    let _ = c.mark(PAD - 3.0, TOP, 52.0, "Hugging Face")
+    let center = c.badge(label, .None)
+    let _ = c.header(PAD + 66.0, TOP, hub.owner, [], center - 160.0)
+    c.illustrate(drawing, center, bottom)
+    c.block(PAD - 2.0, top, title)
+    c.block(PAD, below, facts)
+    let stats = [Stat { icon: .None, value: stat.value.clone(), label: stat.label.clone() } for stat in hub.stats]
+    if !stats.is_empty() { c.columns(bottom, c.right - PAD, stats) }
     c
 }
