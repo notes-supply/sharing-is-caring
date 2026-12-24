@@ -118,6 +118,7 @@ def art():
 
 fonts = [*glyphs(0, "Inter", {"opsz": 20, "wght": 595}), *glyphs(1, "JetBrainsMono", {"wght": 500})]
 save("fonts", table("GLYPHS", "Glyph", fonts))
-save("icons", f"@derive(Copy, Eq, std.EnumTag)\npub enum Icon {{ {', '.join(ICONS)} }}", table("ICONS", "str", [*icons()]))
+names = f"@derive(Copy, Eq, std.EnumTag)\npub enum Icon {{ {', '.join(ICONS)} }}"
+save("icons", names, table("ICONS", "str", [*icons()]))
 save("marks", table("MARKS", "(str, str)", [f'("{name}", {svg})' for name, svg in marks()]))
 save("art", *art())

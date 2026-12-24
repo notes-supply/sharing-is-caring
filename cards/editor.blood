@@ -125,7 +125,7 @@ priv fn Canvas.listing(mut c: Canvas, l: Listing, linked: Option<(Line, u64)>) {
             c.rect(0.0, top, 7.0, l.step, ink)
         }
         if row.number is .Some(n) {
-            let marked = if linked is .Some(line) { line.1 == n && (line.0 == row.kind || row.kind == .Code) } else { false }
+            let marked = linked is .Some(line) && line.1 == n && (line.0 == row.kind || row.kind == .Code)
             if marked { c.dot(24.0, y, 6.0, WHITE) }
             let label = mono(25.0, ink)
             let _ = c.text(l.gutter - label.width("$n"), y, label, "$n")
@@ -198,7 +198,14 @@ priv fn Canvas.position(mut c: Canvas, end: f64, y: f64, snippet: Snippet, total
     c.round(end - width + from, y - 5.0, size, 10.0, 5.0, c.accent)
 }
 
-priv fn draw_editor(layout: Layout, link: links.Link, kind: links.GitHub, anchor: str, story: content.Story, details: content.GitHub) -> Canvas {
+priv fn draw_editor(
+    layout: Layout,
+    link: links.Link,
+    kind: links.GitHub,
+    anchor: str,
+    story: content.Story,
+    details: content.GitHub,
+) -> Canvas {
     let snippet = Snippet.of(link, story, details)
     let selected = link.lines.is_some()
     let patch = details.code is .Some(.Patch { .. })

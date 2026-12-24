@@ -103,7 +103,13 @@ priv fn Canvas.branches(mut c: Canvas, y: f64, branches: content.Branches) {
     let _ = c.text(x + 82.0, y, head, head.fit(branches.head, c.right - x - 82.0, true))
 }
 
-priv fn draw_summary(layout: Layout, kind: links.GitHub, anchor: str, story: content.Story, details: content.GitHub) -> Canvas {
+priv fn draw_summary(
+    layout: Layout,
+    kind: links.GitHub,
+    anchor: str,
+    story: content.Story,
+    details: content.GitHub,
+) -> Canvas {
     let (icon, label) = heading(kind, details.state, anchor, story.title)
     let width = layout.right(0.0) - PAD
     let beside = width - ART - 36.0

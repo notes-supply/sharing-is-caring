@@ -12,12 +12,11 @@ test "every language mark is visible" {
     assert !c.mark(0.0, 50.0, MARK, "Not a language")
 }
 
-test "every language has a mark or a plain icon" {
-    let files: [(str, str); 6] =
-        [("src/main.rs", "Rust"), ("Dockerfile", "Dockerfile"), ("a.b/c.TSX", "TypeScript"), ("a.b/c", ""), ("go", ""), ("", "")]
-    for (file, name) in files {
+test "a language comes from the ending of a file name" {
+    for (file, name) in [("src/main.rs", "Rust"), ("Dockerfile", "Dockerfile"), ("a.b/c.TSX", "TypeScript")] {
         assert Language.of(file).name == name
     }
+    for file in ["a.b/c", "go", "R", ""] { assert Language.of(file).name == "" }
 }
 
 test "long titles keep their words and balance the last line" {
@@ -47,7 +46,7 @@ test "a diff takes its language from the changed file" {
     assert named.before == "src/a.rs" && named.after == "Line 3"
     let titled = changed_file(.Files, patch("Line 3"), "a.rs")
     assert titled.before == "a.rs" && titled.after == "Line 3"
-    assert theme(.Commit, patch("src/a.rs"), "Fix it") == theme(.File, content.GitHub { repo: "o/r", context: "main" }, "b.rs")
+    assert theme(.Commit, patch("src/a.rs"), "Fix it") == theme(.Files, patch("Line 3"), "b.rs")
 }
 
 priv fn repository(languages: Vec<(str, u16)>) -> content.Repository {

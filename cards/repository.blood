@@ -30,7 +30,8 @@ priv fn stat(metric: content.Metric, n: u64) -> Stat {
         .Tags => .Tag,
         _ => .People,
     }
-    Stat { icon: .Some(icon), value: if n < 10_000 { words.exact(n) } else { words.compact(n) }, label: metric.label(n) }
+    let value = if n < 10_000 { words.exact(n) } else { words.compact(n) }
+    Stat { icon: .Some(icon), value, label: metric.label(n) }
 }
 
 priv fn Canvas.languages(mut c: Canvas, languages: Vec<content.Language>, y: f64) {
