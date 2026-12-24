@@ -46,17 +46,18 @@ pub fn draw(layout: Layout, link: links.Link, preview: content.Preview, avatars:
     .Some(canvas.png())
 }
 
-priv fn accent(kind: links.GitHub, state: Option<content.State>, file: str) -> u32 {
-    if state is .Some(s) {
-        return match s {
+pub fn theme(kind: links.GitHub, details: content.GitHub, title: str) -> u32 {
+    if details.state is .Some(state) {
+        return match state {
             .Open => 0x4bdd9b,
             .Draft => 0xa2b4d2,
             .Closed => 0xff7081,
             .Completed | .Merged => 0xb390ff,
         }
     }
+    if details.repository is .Some(repo) { return repo.color() ?? MINT }
     if kind == .Release { return 0xffc674 }
-    match Language.of(file).name {
+    match Language.of(changed_file(kind, details, title).before).name {
         "Blood" | "Ruby" => 0xff607e,
         "Rust" | "Swift" | "HTML" => 0xff9f6b,
         "JavaScript" | "Python" => 0xf6d16d,
@@ -65,4 +66,10 @@ priv fn accent(kind: links.GitHub, state: Option<content.State>, file: str) -> u
         "CSS" | "C#" => 0xb394ff,
         _ => 0x6caaff,
     }
+}
+
+priv fn changed_file(kind: links.GitHub, details: content.GitHub, title: str) -> std.text.Pair {
+    let .Some(.Patch { path, .. }) = details.code else { return std.text.Pair { before: title.clone(), after: "" } }
+    if kind == .Files { return std.text.Pair { before: title.clone(), after: path.clone() } }
+    path.split_once(" · ") ?? std.text.Pair { before: path.clone(), after: "" }
 }

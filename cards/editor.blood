@@ -177,13 +177,16 @@ pub fn Canvas.file_header(mut c: Canvas, details: content.GitHub, path: str) -> 
     above.max(below)
 }
 
-priv fn Canvas.source_facts(mut c: Canvas, snippet: Snippet, bytes: u64, y: f64) -> f64 {
+priv fn Canvas.source_facts(mut c: Canvas, language: str, size: Option<u64>, y: f64) -> f64 {
     let style = sans(29.0, LIGHT)
-    let kib = std.text.fmt_f64_fixed(bytes.to_f64() / 1024.0, 1)
-    let size = Item { icon: .None, text: if bytes < 1024 { "$bytes B" } else { "$kib KiB" } }
-    if snippet.language == "" { return c.items(PAD, y, style, [size], c.right) }
-    if !c.mark(PAD, y, MARK, snippet.language) { c.icon(PAD, y, 38.0, c.accent, .Code) }
-    c.items(c.text(PAD + MARK + 16.0, y, style, snippet.language), y, style, [size], c.right)
+    let facts: Vec<Item> = []
+    if size is .Some(bytes) {
+        let kib = std.text.fmt_f64_fixed(bytes.to_f64() / 1024.0, 1)
+        facts.push(Item { text: if bytes < 1024 { "$bytes B" } else { "$kib KiB" } })
+    }
+    if language == "" { return c.items(PAD, y, style, facts, c.right) }
+    if !c.mark(PAD, y, MARK, language) { c.icon(PAD, y, 38.0, c.accent, .Code) }
+    c.items(c.text(PAD + MARK + 16.0, y, style, language), y, style, facts, c.right)
 }
 
 priv fn Canvas.position(mut c: Canvas, end: f64, y: f64, snippet: Snippet, total: u64) {
@@ -199,18 +202,16 @@ priv fn draw_editor(layout: Layout, link: links.Link, kind: links.GitHub, anchor
     let snippet = Snippet.of(link, story, details)
     let selected = link.lines.is_some()
     let patch = details.code is .Some(.Patch { .. })
-    let changed = snippet.location.split_once(" · ") ?? std.text.Pair { before: snippet.location.clone(), after: "" }
-    let language = Language.of(if patch { changed.before } else { story.title })
-    let shown = std.text.Pair { before: story.title.clone(), after: snippet.location.clone() }
-    if kind is .Commit | .Compare { shown = changed }
+    let changed = changed_file(kind, details, story.title)
+    let language = Language.of(changed.before)
     let lines = match details.code {
         .Some(.Source { text, .. }) => source_rows(snippet, text, selected),
         .Some(.Patch { start, .. }) => patch_rows(snippet.text, start, language.syntax),
         _ => [],
     }
     let l = listing(layout, lines, patch, selected)
-    let c = Canvas.new(layout, HEADER + l.height() + FOOTER, accent(kind, details.state, shown.before))
-    let taken = c.file_header(details, shown.before)
+    let c = Canvas.new(layout, HEADER + l.height() + FOOTER, theme(kind, details, story.title))
+    let taken = c.file_header(details, changed.before)
     c.listing(l, linked_line(anchor))
     let y = c.height - FOOTER / 2.0
     let excerpt = l.clipped || snippet.partial
@@ -218,15 +219,15 @@ priv fn draw_editor(layout: Layout, link: links.Link, kind: links.GitHub, anchor
     if details.code is .Some(.Source { text, total }) {
         c.minimap(taken, text, snippet)
         c.rule(c.height - FOOTER)
-        let x = c.source_facts(snippet, text.len(), y)
-        let place = if excerpt { "Lines ${snippet.first}–${l.last()}   ·   Excerpt" } else { shown.after }
+        let x = c.source_facts(language.name, total.map({ move _ => text.len() }), y)
+        let place = if excerpt { "Lines ${snippet.first}–${l.last()}   ·   Excerpt" } else { snippet.location }
         let end = c.text_before(c.right, y, label, place)
         if (total ?? 0) > 0 && end - x > 240.0 { c.position(end - 34.0, y, snippet, total ?? 1) }
         return c
     }
     let commits = if kind == .Compare { details.facts.clone() } else { [] }
     let x = c.footer(details.changes, commits)
-    let place = if excerpt { "Diff excerpt" } else if shown.after == "" { language.name } else { shown.after }
+    let place = if excerpt { "Diff excerpt" } else if changed.after == "" { language.name } else { changed.after }
     let end = c.text_before(c.right, y, label, label.fit(place, c.right - x - 48.0, false))
     if end - x > MARK + 48.0 { let _ = c.mark(end - MARK - 16.0, y, MARK, language.name) }
     c

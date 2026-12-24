@@ -26,9 +26,9 @@ priv fn stat(metric: content.Metric, n: u64) -> Stat {
     let icon: Icon = match metric {
         .Stars => .Star,
         .Forks => .Fork,
-        .Contributors | .Authors => .People,
         .Watchers => .Person,
-        _ => .Tag,
+        .Tags => .Tag,
+        _ => .People,
     }
     Stat { icon: .Some(icon), value: if n < 10_000 { words.exact(n) } else { words.compact(n) }, label: metric.label(n) }
 }
@@ -78,7 +78,7 @@ priv fn draw_repository(layout: Layout, cover: Option<Cover>, repo: content.Repo
         if !c.portrait(PAD, TOP, avatars.owner, 18.0, RULE) { c.icon(PAD + 10.0, TOP, 64.0, WHITE, .Github) }
         let facts: Vec<Item> = []
         if repo.branch is .Some(name) { facts.push(Item { icon: .Some(.Branch), text: name.clone(), ink: c.accent }) }
-        if repo.license is .Some(name) { facts.push(Item { icon: .None, text: name.clone() }) }
+        if repo.license is .Some(name) { facts.push(Item { text: name.clone() }) }
         let _ = c.header(PAD + 104.0, TOP, h.owner, facts, center - 160.0)
         let rows = h.text.lines.len()
         c.block(PAD - 2.0, if rows == 0 { 216.0 } else if rows == 1 { 190.0 } else { 174.0 }, h.name)

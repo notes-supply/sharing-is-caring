@@ -34,6 +34,8 @@ pub fn Face.supports(face: Face, s: str) -> bool {
     true
 }
 
+pub fn after_last(s: str, mark: str) -> str { (s.rsplit_once(mark) ?? return s.clone()).after }
+
 pub fn Style.fit(style: Style, s: str, width: f64, keep_end: bool) -> str {
     if style.width(s) <= width { return s.clone() }
     let room = width - style.width("…")

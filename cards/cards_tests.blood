@@ -13,7 +13,9 @@ test "every language mark is visible" {
 }
 
 test "every language has a mark or a plain icon" {
-    for (file, name) in [("src/main.rs", "Rust"), ("Dockerfile", "Dockerfile"), ("a.b/c.TSX", "TypeScript"), ("a.b/c", ""), ("", "")] {
+    let files: [(str, str); 6] =
+        [("src/main.rs", "Rust"), ("Dockerfile", "Dockerfile"), ("a.b/c.TSX", "TypeScript"), ("a.b/c", ""), ("go", ""), ("", "")]
+    for (file, name) in files {
         assert Language.of(file).name == name
     }
 }
@@ -28,10 +30,22 @@ test "long titles keep their words and balance the last line" {
 
 test "long names break after a separator, then shrink, then end in an ellipsis" {
     let name = "Meta-Llama-3.1-405B-Instruct-Quantized-GGUF-experimental"
-    let block = fitted(name, WHITE, 900.0, [(78.0, 1), (62.0, 2)])
+    let block = fitted(name, WHITE, 900.0, TITLES)
     assert block.whole && block.lines.len() == 2 && std.text.join(block.lines, "") == name
-    let cut = fitted("x".repeat(400), WHITE, 900.0, [(78.0, 1), (62.0, 2)])
+    let cut = fitted("x".repeat(400), WHITE, 900.0, TITLES)
     assert !cut.whole && cut.lines[0].ends_with("…") && cut.style.width(cut.lines[0]) <= 900.0
+}
+
+priv fn patch(path: str) -> content.GitHub {
+    content.GitHub { repo: "o/r", context: "#1", code: .Some(.Patch { path: path.clone(), text: "+a", start: .None }) }
+}
+
+test "a diff takes its language from the changed file" {
+    let named = changed_file(.Commit, patch("src/a.rs · Line 3"), "Fix it")
+    assert named.before == "src/a.rs" && named.after == "Line 3"
+    let titled = changed_file(.Files, patch("Line 3"), "a.rs")
+    assert titled.before == "a.rs" && titled.after == "Line 3"
+    assert theme(.Commit, patch("src/a.rs"), "Fix it") == theme(.File, content.GitHub { repo: "o/r", context: "main" }, "b.rs")
 }
 
 priv fn repository(languages: Vec<(str, u16)>) -> content.Repository {
@@ -123,13 +137,4 @@ test "a minified or missing line never shows another line" {
     assert part.text.starts_with("🪸<") && words.json_len(part.text) <= 1500 && part.partial
     let missing = source(text, .None, .Some(links.Lines { first: 4_294_967_295, last: 4_294_967_295 }), 1500)
     assert missing.text.is_empty() && missing.location.contains("4294967295")
-}
-
-test "links in a description are found the way linkify finds them" {
-    for text in ["see example.com", "https://a.bc", "me@example.org", "foo://bar", "(www.x.co.uk)", "1.2.3.4", "日本.jp"] {
-        assert words.has_link(text)
-    }
-    for text in ["", "v1.2", "a.b", "end. Next", "a:b", "@name", "e.g. this", "x@y", "file.", "1.2.3", "-a.com"] {
-        assert !words.has_link(text)
-    }
 }

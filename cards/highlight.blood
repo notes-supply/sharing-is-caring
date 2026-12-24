@@ -57,7 +57,7 @@ priv fn token(s: str, at: u64, syntax: str) -> (u64, u32) {
     }
     if s.matches_at(at, comment) || syntax == "php" && c == '#' { return (s.len(), GREY) }
     if s.matches_at(at, "/*") {
-        return (if (try s.find_from("*/", at)) is .Ok(i) { i + 2 } else { s.len() }, GREY)
+        return (if (try s.find_from("*/", at + 2)) is .Ok(i) { i + 2 } else { s.len() }, GREY)
     }
     if c == '"' || c == '\'' || c == '`' {
         let escaped = false

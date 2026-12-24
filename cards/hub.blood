@@ -17,6 +17,11 @@ priv fn look(kind: content.HubKind) -> (str, u32, str) {
     }
 }
 
+pub fn hub_theme(kind: content.HubKind) -> (str, u32) {
+    let (label, accent, _) = look(kind)
+    (label, accent)
+}
+
 priv fn shows_hub(story: content.Story, hub: content.Hub) -> bool {
     let shown = "${story.title}${hub.owner}${std.text.join(hub.facts, "")}"
     Face.Sans.supports(shown) && hub.stats.all({ s => Face.Sans.supports(s.value) })
@@ -38,7 +43,7 @@ priv fn draw_hub(layout: Layout, story: content.Story, hub: content.Hub) -> Canv
     c.illustrate(drawing, center, bottom)
     c.block(PAD - 2.0, top, title)
     c.block(PAD, below, facts)
-    let stats = [Stat { icon: .None, value: stat.value.clone(), label: stat.label.clone() } for stat in hub.stats]
+    let stats = [Stat { value: stat.value.clone(), label: stat.label.clone() } for stat in hub.stats]
     if !stats.is_empty() { c.columns(bottom, c.right - PAD, stats) }
     c
 }

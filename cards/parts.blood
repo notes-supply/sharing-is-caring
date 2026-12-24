@@ -8,9 +8,9 @@ pub const ART: f64 = 240.0
 pub const MARK: f64 = 42.0
 priv const ART_HEIGHT: f64 = 208.0
 
-pub struct Item { pub icon: Option<Icon>, pub text: str, pub ink: u32 = LIGHT }
+pub struct Item { pub icon: Option<Icon> = .None, pub text: str, pub ink: u32 = LIGHT }
 
-pub struct Stat { pub icon: Option<Icon>, pub value: str, pub label: str }
+pub struct Stat { pub icon: Option<Icon> = .None, pub value: str, pub label: str }
 
 pub fn Canvas.rule(mut c: Canvas, y: f64) { c.rect(0.0, y, WIDTH, 2.0, RULE) }
 
@@ -30,6 +30,7 @@ pub fn Canvas.trail(mut c: Canvas, x: f64, y: f64, style: Style, path: str, room
 pub fn Canvas.items(mut c: Canvas, left: f64, y: f64, style: Style, items: Vec<Item>, end: f64) -> f64 {
     let x = left
     for item in items {
+        if !style.face.supports(item.text) { continue }
         let start = if x > PAD { x + 60.0 } else { x }
         let shift = if item.icon.is_some() { style.px + 14.0 } else { 0.0 }
         let room = end - start - shift

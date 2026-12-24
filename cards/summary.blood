@@ -91,7 +91,7 @@ priv fn Canvas.byline(mut c: Canvas, y: f64, handle: str, published: Option<i64>
     let style = sans(33.0, GREY)
     c.icon(PAD, y, 32.0, GREY, .Person)
     let x = c.text(PAD + 47.0, y, style, style.fit(handle, 800.0, false))
-    if published is .Some(at) { let _ = c.items(x, y, style, [Item { icon: .None, text: words.date(at) }], c.right) }
+    if published is .Some(at) { let _ = c.items(x, y, style, [Item { text: words.date(at) }], c.right) }
 }
 
 priv fn Canvas.branches(mut c: Canvas, y: f64, branches: content.Branches) {
@@ -118,13 +118,13 @@ priv fn draw_summary(layout: Layout, kind: links.GitHub, anchor: str, story: con
     let last = if rows > 0.0 { detail + rows - text.step() } else { byline }
     let bottom = (last + 68.0).max(396.0)
     let footer = if details.changes.is_some() || !details.facts.is_empty() { FOOTER } else { 0.0 }
-    let c = Canvas.new(layout, bottom + footer, accent(kind, details.state, story.title))
+    let c = Canvas.new(layout, bottom + footer, theme(kind, details, story.title))
     c.glow(820.0, 420.0)
     let center = c.badge(label, .Some(icon))
     c.illustrate(drawing, center, bottom)
     if drawing == CONVERSATION { c.bubble(icon, center, bottom) }
     let plain = details.context is "GitHub" | "Release" | "Compare" | "Commit"
-    let context: Vec<Item> = if plain { [] } else { [Item { icon: .None, text: details.context.clone() }] }
+    let context: Vec<Item> = if plain { [] } else { [Item { text: details.context.clone() }] }
     c.icon(PAD, TOP, 44.0, WHITE, .Github)
     let owner = if details.repo == "" { "GitHub" } else { details.repo.clone() }
     let _ = c.header(PAD + 64.0, TOP, owner, context, center - 160.0)
