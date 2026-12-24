@@ -32,7 +32,9 @@ test "each language is asked for once and may fail alone" {
     assert translated("/sv,de/p/code", post)? == [.Some("https://a.bc och @ana"), .None]
     assert translated("/en,fr/p/code", post)? == [.Some("@ana and https://a.bc"), .None]
     post.language = .Some("sv")
-    assert translated("/sv/p/code", post)?.is_empty() && translated("/sv,de/p/code", post)?.len() == 1
+    assert translated("/sv/p/code", post)?.is_empty()
+    assert translated("/sv,de/p/code", post)?.len() == 1
     post.text = "@ana 🎉"
-    assert translated("/de/p/code", post)?.is_empty() && translated("/p/code", post)?.is_empty()
+    assert translated("/de/p/code", post)?.is_empty()
+    assert translated("/p/code", post)?.is_empty()
 }

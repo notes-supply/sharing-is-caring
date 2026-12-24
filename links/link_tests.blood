@@ -7,7 +7,8 @@ test "every language in the picker is accepted once" {
         let codes: Vec<view str> = []
         for row in split(table.trim_view(), '\n') {
             let (code, name) = cut(row, ' ')
-            assert !name.is_empty() && !codes.contains(code)
+            assert !name.is_empty()
+            assert !codes.contains(code)
             codes.push(code.clone())
             let link = Link.parse("/${code.to_owned().ascii_upper_str()}/x/jack/20")?
             assert link.languages == [Language { code: code.to_owned(), name: name.to_owned() }]
@@ -109,7 +110,11 @@ test "compact paths keep the post and the selected media" {
         ("x.com/jack/status/20", "/x/jack/20", "x.com/jack/status/20")
         ("https://x.com/jack/status/20/photo/4", "/x/jack/20/p4", "x.com/jack/status/20/photo/4")
         ("x.com/i/status/20", "/x/20", "x.com/i/status/20")
-        ("fixvx.com/FishAudio/status/2132520998893129946?s=19", "/x/FishAudio/2132520998893129946", "x.com/FishAudio/status/2132520998893129946")
+        (
+            "fixvx.com/FishAudio/status/2132520998893129946?s=19",
+            "/x/FishAudio/2132520998893129946",
+            "x.com/FishAudio/status/2132520998893129946",
+        ),
         ("/x/status/20", "/x/x/20", "x.com/x/status/20")
         ("x.com/status/status/20", "/x.com/status/status/20", "x.com/status/status/20")
         ("/x/p/20", "/p/20", "www.instagram.com/p/20/")

@@ -33,12 +33,15 @@ test "a click is answered at the door, and a busy server still gives the link" {
             assert server.call(http.TestReq.delete("/x/20")).status == 405
             let home = server.call(http.TestReq.get("/"))
             let again = server.call(http.TestReq.get("/").header("If-None-Match", "${home.header("ETag") ?? ""}"))
-            assert again.status == 304 && again.body_text()? == ""
+            assert again.status == 304
+            assert again.body_text()? == ""
         }
     }
 }
 
 test "a public origin has no path or credentials" {
     assert public_origin("https://share.example/") == .Some("https://share.example")
-    for raw in ["https://a@b", "https://a/path", "https://a?q", "file:///", "share.example"] { assert public_origin(raw) is .None }
+    for raw in ["https://a@b", "https://a/path", "https://a?q", "file:///", "share.example"] {
+        assert public_origin(raw) is .None
+    }
 }

@@ -34,25 +34,32 @@ test "a long post keeps every photo, its counts, its links and a way to the rest
     post.counts.likes = .Some(999_999)
     let html = shown("/p/code", DISCORD, content.Preview { story: post })?
     let json = embed(html)?
-    assert json.len() <= page.MAX_BYTES && !json.contains("<")
+    assert json.len() <= page.MAX_BYTES
+    assert !json.contains("<")
     let parts = parts(json)
-    assert parts.len() == 5 && parts[1].len() > 512
+    assert parts.len() == 5
+    assert parts[1].len() > 512
     assert parts[1].ends_with("… [Read full post](https://www.instagram.com/p/code/)\n<https://example.org/a_b#c>")
-    assert parts[3] == "[View all 12 items](https://www.instagram.com/p/code/)" && parts[4] == "-# 1M likes"
-    assert json.contains("https://s.test/media/instagram/code/9.jpg") && json.contains("A long description. A long…")
+    assert parts[3] == "[View all 12 items](https://www.instagram.com/p/code/)"
+    assert parts[4] == "-# 1M likes"
+    assert json.contains("https://s.test/media/instagram/code/9.jpg")
+    assert json.contains("A long description. A long…")
     let about = tag(html, "og:description")
-    assert about.len() <= 350 && about.ends_with("…\nhttps://example.org/a_b#c\n\n999,999 likes")
+    assert about.len() <= 350
+    assert about.ends_with("…\nhttps://example.org/a_b#c\n\n999,999 likes")
 }
 
 test "one photo keeps its own address while the text fits" {
     let post = story("Sam", "Hi")
     post.media = photos(1)
     let short = embed(shown("/p/code", DISCORD, content.Preview { story: post.clone() })?)?
-    assert short.contains("https://s.fbcdn.net/0.jpg") && !short.contains("Read full post")
+    assert short.contains("https://s.fbcdn.net/0.jpg")
+    assert !short.contains("Read full post")
     post.avatar = .Some("https://s.fbcdn.net/me?${"a".repeat(400)}")
     post.text = "word ".repeat(380)
     let long = embed(shown("/p/code", DISCORD, content.Preview { story: post })?)?
-    assert long.contains("https://s.test/media/instagram/code/0.jpg") && !long.contains("Read full post")
+    assert long.contains("https://s.test/media/instagram/code/0.jpg")
+    assert !long.contains("Read full post")
     assert long.contains("https://s.fbcdn.net/me?")
 }
 
@@ -60,7 +67,8 @@ test "two translations share the space and one link to the post" {
     let post = story("Sam", "See this. ".repeat(350))
     let versions: Vec<Option<str>> = [.Some("Titta här. ".repeat(180)), .Some("Mira.")]
     let body = parts(embed(shown("/sv,es/p/code", DISCORD, content.Preview { story: post }, versions)?)?)[1]
-    assert body.starts_with("-# Translated · Svenska\nTitta här.") && body.ends_with("\n\n-# Translated · Español\nMira…")
+    assert body.starts_with("-# Translated · Svenska\nTitta här.")
+    assert body.ends_with("\n\n-# Translated · Español\nMira…")
     assert body.split("Read full post").len() == 2
 }
 
@@ -93,11 +101,13 @@ test "names with markup or emoji never break the author link" {
 test "Slack leads with the text and continues below it" {
     let post = content.Preview { story: story("@sam", "A new trail.\n\nMeet us at the lake.\n\nBring boots.") }
     let html = shown("/p/code", .Slack, post)?
-    assert tag(html, "og:title") == "A new trail." && tag(html, "og:site_name") == "@sam · Instagram"
+    assert tag(html, "og:title") == "A new trail."
+    assert tag(html, "og:site_name") == "@sam · Instagram"
     assert tag(html, "og:description") == "Meet us at the lake.\n\nBring boots."
     let quote = content.Quote { url: "https://x.com/other/status/21", story: story("@other", "Hello"), repost: true }
     let repost = shown("/x/sam/20", .Slack, content.Preview { story: story("@sam", ""), extra: .Quoted(quote) })?
-    assert tag(repost, "og:title") == "@other: Hello" && tag(repost, "og:site_name") == "Reposted by @sam · X"
+    assert tag(repost, "og:title") == "@other: Hello"
+    assert tag(repost, "og:site_name") == "Reposted by @sam · X"
     post.story.text = ""
     post.story.media = [content.Media { image: "a", alt: "Two \"gulls\" & a boat" }]
     assert tag(shown("/p/code", .Slack, post)?, "og:title") == "Two \"gulls\" & a boat"
@@ -107,12 +117,14 @@ test "a video player title makes room for its counts in Discord" {
     let video = content.Preview { story: story("📽️".repeat(12), "Channel") }
     video.story.counts = content.Counts { views: .Some(451_244_441), likes: .Some(20_183_395) }
     let title = tag(shown("/jNQXAC9IVRw?t=5&list=PL1", DISCORD, video)?, "og:title")
-    assert title.len() <= 70 && title.ends_with("📽️… · 451.2M views · 20.2M likes")
+    assert title.len() <= 70
+    assert title.ends_with("📽️… · 451.2M views · 20.2M likes")
     video.story.title = "Me at the zoo"
     let html = shown("/sv,es/jNQXAC9IVRw?t=5&list=PL1", DISCORD, video, [.Some("Jag på djurparken"), .Some("Yo en el zoológico")])?
     assert tag(html, "og:title") == "SV Jag på djurparken · ES Yo en el zoológico · 451.2M views"
     assert tag(html, "og:video") == "https://www.youtube.com/embed/jNQXAC9IVRw?start=5&listType=playlist&list=PL1"
-    assert tag(html, "og:description") == "Channel\n\n451,244,441 views · 20,183,395 likes" && !html.contains("<script")
+    assert tag(html, "og:description") == "Channel\n\n451,244,441 views · 20,183,395 likes"
+    assert !html.contains("<script")
 }
 
 test "a track can be copied with only its own link" {

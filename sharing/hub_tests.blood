@@ -32,7 +32,9 @@ test "names are spelled the way their owners spell them" {
     assert [name(id) for id in ids] == ["timm", "OpenCLIP", "TF Keras", "PEFT", "Mylib", "CPU Upgrade", "A10G Small", "Optimized Parquet"]
     let licenses = [license(id) for id in ["agpl-3.0", "cc-by-nd-4.0", "cc0-1.0", "odc-by", "creativeml-openrail-m", "openrail++", "llama2"]]
     assert licenses == ["AGPL 3.0", "CC BY-ND 4.0", "CC0 1.0", "ODC-BY", "CreativeML OpenRAIL M", "OpenRAIL++", "Llama 2"]
-    assert sentence("NO_APP_FILE") == "No app file" && sentence("graph-ml") == "Graph ML" && sentence("éa") == "Éa"
+    assert sentence("NO_APP_FILE") == "No app file"
+    assert sentence("graph-ml") == "Graph ML"
+    assert sentence("éa") == "Éa"
 }
 
 test "pages about people, papers and threads name who and what they are about" {
@@ -54,8 +56,11 @@ test "pages about people, papers and threads name who and what they are about" {
 }
 
 test "a collection counts what everyone may see, by type" {
-    let items = r#"{"id":"x/secret","type":"model","private":true},{"id":"x/y","type":"model","private":false},{"id":"x/z","type":"space"},{"id":"q/w","type":"bucket"},{"type":"space"},{}"#
-    let mix = "{\"title\":\"Mix\",\"upvotes\":12000,\"owner\":{\"name\":\"o\"},\"items\":[$items]}"
+    let mix = r#"
+        {"title":"Mix","upvotes":12000,"owner":{"name":"o"},"items":[
+        {"id":"x/secret","type":"model","private":true},{"id":"x/y","type":"model","private":false},
+        {"id":"x/z","type":"space"},{"id":"q/w","type":"bucket"},{"type":"space"},{}]}
+        "#
     assert shown(.Collection, mix) == "Mix by o (HubKind.Collection): y; 1 Model, 2 Spaces, 1 Bucket, 1 Item, 12K Upvotes; "
 }
 
@@ -63,7 +68,9 @@ test "a closed page has no preview and a broken one is not called missing" {
     for mark in ["\"private\":true", "\"disabled\":true", "\"hidden\":true", "\"visibility\":\"protected\""] {
         assert shown(.Space, "{\"id\":\"a/b\",$mark}") == "Refused.Missing"
     }
-    for body in ["", "null", "[]", "{}", "{\"id\":7,\"tags\":7}", "<html>", "{\"id\":\"\\ud800"] { assert shown(.Model, body) == "Refused.Invalid" }
+    for body in ["", "null", "[]", "{}", "{\"id\":7,\"tags\":7}", "<html>", "{\"id\":\"\\ud800"] {
+        assert shown(.Model, body) == "Refused.Invalid"
+    }
 }
 
 priv const POST: str = """
@@ -100,7 +107,8 @@ test "a name is an organization, a user or an old model name" {
 
 test "only a page that is not there is missing" {
     provide { web.Upstream.Hub } {
-        assert (try fetch(.Profile, "nobody")) is .Err(.Missing) && (try fetch(.Model, "a/none")) is .Err(.Missing)
+        assert (try fetch(.Profile, "nobody")) is .Err(.Missing)
+        assert (try fetch(.Model, "a/none")) is .Err(.Missing)
         assert (try fetch(.Profile, "slow")) is .Err(.Timeout)
     }
 }
@@ -108,7 +116,9 @@ test "only a page that is not there is missing" {
 test "a post keeps its own media" {
     provide { web.Upstream.Hub } {
         let story = fetch(.Post, "jane/1")?.story
-        assert story.title == "Jane D" && story.text == "Hello" && story.counts.replies == .Some(3)
+        assert story.title == "Jane D"
+        assert story.text == "Hello"
+        assert story.counts.replies == .Some(3)
         assert story.media == [content.Media {
             image: "https://cdn-thumbnails.huggingface.co/social-thumbnails/posts/Jane/1.png"
             video: .Some("https://cdn-uploads.huggingface.co/b.mp4")

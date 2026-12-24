@@ -89,7 +89,11 @@ test "Reddit app links need server resolution" {
 test "TikTok posts drop tracking and keep the author when it is known" {
     let id = "6718335390845095173"
     for (input, short, target) in [
-        ("https://www.tiktok.com/@scout2015/video/ID?is_from_webapp=1&_t=x#a", "/tt/scout2015/ID", "@scout2015/video/ID")
+        (
+            "https://www.tiktok.com/@scout2015/video/ID?is_from_webapp=1&_t=x#a",
+            "/tt/scout2015/ID",
+            "@scout2015/video/ID",
+        ),
         ("http://M.TikTok.com:80/@a.b_c/video/ID/", "/tt/a.b_c/ID", "@a.b_c/video/ID")
         ("tiktok.com/@hull/photo/ID?_r=1&_d=secret", "/tt/hull/photo/ID", "@hull/photo/ID")
         ("/@scout2015/video/ID", "/tt/scout2015/ID", "@scout2015/video/ID")
@@ -130,7 +134,8 @@ test "TikTok rejects profiles, live streams and malformed posts" {
         "tiktok.com.evil.test/@a/video/123"
         "/tt/scout2015"
     ] {
-        assert (try Link.parse(input)).is_err() && (try Short.parse(input)).is_err()
+        assert (try Link.parse(input)).is_err()
+        assert (try Short.parse(input)).is_err()
     }
 }
 
@@ -142,7 +147,8 @@ test "TikTok app links need server resolution" {
         ("https://www.tiktok.com/t/ZTabc?a=b#c", "https://www.tiktok.com/t/ZTabc", false)
     ] {
         let short = Short.parse(input)?
-        assert short.site == "TikTok" && short.url == url
+        assert short.site == "TikTok"
+        assert short.url == url
         assert short.languages.is_empty() != translated
         assert (try Link.parse(input)).is_err()
     }

@@ -27,14 +27,16 @@ test "a TikTok photo post keeps every image in order" {
         {"imageURL":{"urlList":["https://evil.test/b.jpeg"]}},
         {"imageURL":{"urlList":["https://evil.test/c.jpeg","https://p19.tiktokcdn.com/c.jpeg"]}}]}}}}
         """, "123") ?? fail NotFound {}
-    assert story.text == "Matchday" && story.language.is_none()
+    assert story.text == "Matchday"
+    assert story.language.is_none()
     assert [item.image.clone() for item in story.media] == ["https://p16.tiktokcdn-eu.com/a.jpeg", "https://p19.tiktokcdn.com/c.jpeg"]
 }
 
 test "a missing or private TikTok post has no preview" {
     assert tiktok.story("{\"statusCode\":10204,\"statusMsg\":\"item doesn't exist\"}", "123").is_none()
     let shown = "{\"statusCode\":0,\"itemInfo\":{\"itemStruct\":{\"id\":\"123\",\"secret\":false,\"privateItem\":false,$NAMES,\"desc\":\"Text\"}}}"
-    assert tiktok.story(shown, "123").is_some() && tiktok.story(shown, "124").is_none()
+    assert tiktok.story(shown, "123").is_some()
+    assert tiktok.story(shown, "124").is_none()
     for (from, to) in [("\"secret\":false", "\"secret\":true"), ("\"privateItem\":false", "\"privateItem\":true"), (":0,", ":10216,")] {
         assert tiktok.story(shown.replace(from, to), "123").is_none()
     }
@@ -76,9 +78,14 @@ test "Bluesky links are written out by byte offset and appear once" {
         {"index":{"byteStart":6,"byteEnd":99},"features":[{"uri":"https://bad.test/"}]}]}
         """, "{\"external\":{\"uri\":\"$url\",\"thumb\":\"https://cdn.bsky.app/img/test.jpg\"}}")?
     assert story.text == "🌊 docs v1.0 $url"
-    assert story.title == "@a.test" && story.language == .Some("en") && story.counts.likes == .Some(0)
+    assert story.title == "@a.test"
+    assert story.language == .Some("en")
+    assert story.counts.likes == .Some(0)
     assert story.media[0].image == "https://cdn.bsky.app/img/test.jpg"
-    let shortened = "{\"text\":\"See example.org/hel... now\",\"facets\":[{\"index\":{\"byteStart\":4,\"byteEnd\":22},\"features\":[{\"uri\":\"$url\"}]}]}"
+    let shortened = """
+        {"text":"See example.org/hel... now",
+        "facets":[{"index":{"byteStart":4,"byteEnd":22},"features":[{"uri":"$url"}]}]}
+        """
     assert bluesky_story(shortened, "null")?.text == "See $url now"
 }
 
@@ -93,20 +100,32 @@ test "Bluesky quotes keep their link next to attached media" {
 }
 
 test "YouTube counts and text come from the player data when it is there" {
-    let about = "{\"title\":\"A video\",\"author_name\":\"Ana\",\"width\":960,\"height\":540,\"thumbnail_url\":\"https://i.ytimg.com/a.jpg\"}"
-    let player = "{\"videoDetails\":{\"viewCount\":\"12000\",\"shortDescription\":\"Hi\"},\"microformat\":{\"playerMicroformatRenderer\":{\"likeCount\":\"123\"}}};"
+    let about = """
+        {"title":"A video","author_name":"Ana","width":960,"height":540,"thumbnail_url":"https://i.ytimg.com/a.jpg"}
+        """
+    let player = """
+        {"videoDetails":{"viewCount":"12000","shortDescription":"Hi"},
+        "microformat":{"playerMicroformatRenderer":{"likeCount":"123"}}};
+        """
     let full = youtube.preview(about, player) ?? fail NotFound {}
-    assert full.story.text == "Ana\n\nHi" && full.story.counts == content.Counts { likes: .Some(123), views: .Some(12_000) }
-    assert full.keep_s == 300 && full.extra is .Player(size) && size.width == 960
+    assert full.story.text == "Ana\n\nHi"
+    assert full.story.counts == content.Counts { likes: .Some(123), views: .Some(12_000) }
+    assert full.keep_s == 300
+    assert full.extra is .Player(size) && size.width == 960
     for page in ["", "Consent required", "{\"videoDetails\":{\"viewCount\":\"hidden\"},\"microformat\":[]}"] {
         let bare = youtube.preview(about, page) ?? fail NotFound {}
-        assert bare.story.text == "Ana" && bare.story.counts == content.Counts {} && bare.is_partial
+        assert bare.story.text == "Ana"
+        assert bare.story.counts == content.Counts {}
+        assert bare.is_partial
     }
 }
 
 test "shared pages show their own title and picture and never the site's" {
     let url = "https://claude.ai/public/artifacts/1"
-    let html = "<meta property='og:title' content=' '><title>ChatGPT - Solar system</title><meta name='description' content='Planets'><meta property='og:image' content='IMAGE'>"
+    let html = """
+        <meta property='og:title' content=' '><title>ChatGPT - Solar system</title>
+        <meta name='description' content='Planets'><meta property='og:image' content='IMAGE'>
+        """
     for (image, shown) in [
         ("/public/artifacts/1/screenshot.png", "https://claude.ai/public/artifacts/1/screenshot.png")
         ("https://a.frame.claudeusercontent.com/card.jpg", "https://a.frame.claudeusercontent.com/card.jpg")
@@ -114,7 +133,8 @@ test "shared pages show their own title and picture and never the site's" {
         ("https://evil.test/a.png", "")
     ] {
         let story = assistants.page(html.replace("IMAGE", image), url) ?? fail NotFound {}
-        assert story.title == "Solar system" && story.text == "Planets"
+        assert story.title == "Solar system"
+        assert story.text == "Planets"
         assert [item.image.clone() for item in story.media] == (if shown == "" { [] } else { [shown.clone()] })
     }
     let signed_out = html.replace("Planets", "Sign in to Claude to continue.")
@@ -126,8 +146,10 @@ test "shared pages show their own title and picture and never the site's" {
 test "a shared chat shows its last answer to the first question" {
     let items = """
         [{"type":"userMessage","text":"Why?"},{"type":"agentMessage","phase":"commentary","text":"Hm"},
-        {"type":"agentMessage","phase":null,"text":"First"},{"type":"agentMessage","phase":"final_answer","text":"Because."},{"type":"agentMessage","text":" "}]
+        {"type":"agentMessage","phase":null,"text":"First"},
+        {"type":"agentMessage","phase":"final_answer","text":"Because."},{"type":"agentMessage","text":" "}]
         """
     let story = assistants.thread("{\"title\":\"A question\",\"turns\":[{\"items\":$items},{\"items\":[]}]}") ?? fail NotFound {}
-    assert story.title == "A question" && story.text == "Because."
+    assert story.title == "A question"
+    assert story.text == "Because."
 }

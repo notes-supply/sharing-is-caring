@@ -20,7 +20,8 @@ test "the links under a preview start with what was shared" {
 test "links of a revision and an old model name lead to the right repository" {
     let details = content.Hub { kind: .Model, owner: "" }
     let revision = actions(links.Link.parse("/hf/a/b/blob/dev/x.py")?, details)
-    assert revision[1].1 == "https://huggingface.co/a/b" && revision[2].1 == "https://huggingface.co/a/b/tree/dev"
+    assert revision[1].1 == "https://huggingface.co/a/b"
+    assert revision[2].1 == "https://huggingface.co/a/b/tree/dev"
     assert actions(links.Link.parse("/hf/gpt2")?, details)[1].1 == "https://huggingface.co/gpt2/tree/main"
 }
 
@@ -29,8 +30,10 @@ test "a long abstract fills what the picture and the links leave" {
     let details = content.Hub { kind: .Paper, owner: "arXiv 1706.03762" }
     let link = links.Link.parse("/hf/papers/1706.03762")?
     let shown = render(page.Reading { link, origin: "https://sharing.sh", crawler: .Preview }, content.Preview { story, extra: .Hub(details.clone()) }, details)
-    assert shown.len() <= page.MAX_BYTES && shown.len() > page.MAX_BYTES - 100
-    assert shown.contains("…") && shown.contains("[PDF](https://arxiv.org/pdf/1706.03762)")
+    assert shown.len() <= page.MAX_BYTES
+    assert shown.len() > page.MAX_BYTES - 100
+    assert shown.contains("…")
+    assert shown.contains("[PDF](https://arxiv.org/pdf/1706.03762)")
 }
 
 test "a count reads like a phrase" {

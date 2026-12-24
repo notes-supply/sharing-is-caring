@@ -12,10 +12,14 @@ test "each chat app is known by its name, in any case" {
     assert page.Crawler.from_agent("Mozilla/5.0 (Android) Slack/26.1") is .None
 }
 
-priv layer x.Posts.Never: x.Posts { fn find(_id: str) -> Option<content.Preview> fails { web.Refused } { fail .Timeout } }
+priv layer x.Posts.Never: x.Posts {
+    fn find(_id: str) -> Option<content.Preview> fails { web.Refused } { fail .Timeout }
+}
 
 priv layer web.Upstream.Never: web.Upstream {
-    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> { [Result<web.Reply, web.Refused>.Err(.Offline) for _ in gets] }
+    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> {
+        [Result<web.Reply, web.Refused>.Err(.Offline) for _ in gets]
+    }
 }
 
 priv layer web.Cache.Never: web.Cache {
@@ -25,8 +29,18 @@ priv layer web.Cache.Never: web.Cache {
 
 priv fn shown(method: str, path: str, body: str = "") -> str {
     provide { std.sys.Clock.Fixed, web.Upstream.Never, web.Cache.Never, x.Posts.Never } {
-        let found = answer(Visit { method: "$method", origin: "https://s.test", path: "$path", agent: "Discordbot/2.0", body: std.bytes.of_str(body) })
-        let target = for (name, value) in found.headers { if name == "Location" { break value.clone() } } else { std.text.from_utf8_lossy(found.body) }
+        let found = answer(Visit {
+            method: "$method"
+            origin: "https://s.test"
+            path: "$path"
+            agent: "Discordbot/2.0"
+            body: std.bytes.of_str(body)
+        })
+        let target = for (name, value) in found.headers {
+            if name == "Location" { break value.clone() }
+        } else {
+            std.text.from_utf8_lossy(found.body)
+        }
         "${found.status} $target"
     }
 }
@@ -36,7 +50,8 @@ test "every request gets a plain answer, and a crawler always the link" {
     assert shown("POST", "/link", "nope") == "400 Unsupported post URL."
     assert shown("POST", "/link", std.text.repeat("a", links.LIMIT + 1)) == "413 Invalid request body."
     assert shown("POST", "/receive", "url=https://a.test") == "303 /#share=https%3A%2F%2Fa.test"
-    assert shown("GET", "/link") == "405 Use POST." && shown("POST", "/x/20") == "405 Use GET or HEAD."
+    assert shown("GET", "/link") == "405 Use POST."
+    assert shown("POST", "/x/20") == "405 Use GET or HEAD."
     assert shown("GET", "/example.org/p/abc") == "404 Unsupported post URL."
     assert shown("GET", "/x/20") == "307 https://x.com/i/status/20"
     assert shown("POST", "/preview", "/x/20") == "404 Preview unavailable."
