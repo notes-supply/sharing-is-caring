@@ -1,7 +1,6 @@
 namespace x
 
 priv const HEAD_LIMIT: u64 = 128 * 1024
-priv const TOLD: str = "https://publish.x.com/oembed?omit_script=1&url="
 
 priv fn after(text: str, mark: str) -> Option<view str> {
     .Some(text[(text.find(mark) ?? return .None) + mark.len()..])
@@ -21,16 +20,17 @@ priv fn record(page: str, id: str) -> Option<str> {
     .Some("${page[start..end]}".replace("\\x3C", "<"))
 }
 
-priv fn full_text(page: str, address: Address) -> Option<str> {
-    string(after(record(page, address.id)?, ",screenName:\"${address.user}\",status:\"available\",")?, "text")
+priv fn full_text(page: str, link: links.Link) -> Option<str> {
+    let .X(id) = link.post else { return .None }
+    string(after(record(page, id)?, ",screenName:\"${author(link)}\",status:\"available\",")?, "text")
 }
 
 pub fn read_page(page: str, id: str) -> Option<content.Story> {
     let head = markup.head(page, HEAD_LIMIT)
-    let address = Address.parse(head.property("og:url")?)?
-    if address.id != id || !is_author(address.user) { return .None }
+    let link = post_at(head.property("og:url")?)?
+    if link.post != links.Post.X("$id") || !is_by_author(link) { return .None }
     let post = record(page, id) ?? ""
-    let full = full_text(page, address)
+    let full = full_text(page, link)
     let text = full.clone() ?? head.property("og:description")?
     let name = head.property("og:title") ?? ""
     let media: Vec<content.Media> = []
@@ -42,7 +42,7 @@ pub fn read_page(page: str, id: str) -> Option<content.Story> {
         truncated: full.is_none() && text.ends_with("…"),
         media,
         counts: content.Counts { replies: number(post, "replyCount") },
-        ..content.Story.by((try name.strip_suffix(" (@${address.user}) on X")).ok(), address.user)
+        ..content.Story.by((try name.strip_suffix(" (@${author(link)}) on X")).ok(), author(link))
     })
 }
 
@@ -66,8 +66,8 @@ pub struct Embed {
 
 pub fn Embed.parse(raw: str, id: str) -> Option<Embed> {
     let data = std.json.Cursor.new(raw)
-    let address = Address.parse(json.text(data, ["url"])?)?
-    if address.id != id || !is_author(address.user) { return .None }
+    let own = post_at(json.text(data, ["url"])?)?
+    if own.post != links.Post.X("$id") || !is_by_author(own) { return .None }
     let html = json.text(data, ["html"])?
     let open = after(html, "<p")?
     let start = open.find(">") ?? return .None
@@ -97,7 +97,7 @@ pub fn Embed.parse(raw: str, id: str) -> Option<Embed> {
         text: markup.decode_entities(text).trim(),
         truncated: text.contains("…"),
         media,
-        ..content.Story.by(json.text(data, ["author_name"]), address.user)
+        ..content.Story.by(json.text(data, ["author_name"]), author(own))
     }
     .Some(Embed { story, link })
 }

@@ -2,6 +2,7 @@ namespace x
 
 priv const INCOMPLETE_S: u64 = 60
 priv const READ_MS: u64 = 4_000
+priv const EMBED: str = "https://publish.x.com/oembed?omit_script=1&url="
 
 pub shareable service Posts {
     fn find(id: str) -> content.Preview fails { web.Refused };
@@ -27,13 +28,32 @@ priv fn from_tweet(id: str, tweet: str) -> content.Preview needs { web.Upstream 
     let short = parse(tweet, id, "") ?? fail .Invalid
     if !short.story.truncated { return short }
     let user = json.text(std.json.Cursor.new(tweet), ["user", "screen_name"]) ?? ""
-    let page = web.text(web.Get { url: "https://x.com/$user/status/$id", ms: 1_500 }) ?? ""
+    let page = web.text(web.Get { url: "$SITE$user/status/$id", ms: 1_500 }) ?? ""
     parse(tweet, id, page) ?? content.Preview { keep_s: INCOMPLETE_S, ..short }
 }
 
 priv fn from_pages(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let address = "https://x.com/i/status/$id"
-    let replies = web.Upstream.send_all([web.Get { url: "$TOLD$address" }, web.Get { url: address }])
+    let (story, link) = public(id)?
+    let extra: content.Extra = .Nothing
+    if link != "" {
+        story.text = story.text.replace(link, "").trim()
+        let target = web.location(link, 3_000) ?? link.clone()
+        if quoted(target, id) is .Some(quote) { extra = .Quoted(quote) } else { story.text.push("\n\n$target") }
+    }
+    content.Preview { story, extra, keep_s: INCOMPLETE_S }
+}
+
+priv fn quoted(url: str, id: str) -> Option<content.Quote> needs { web.Upstream } {
+    let link = post_at(url)?
+    let .X(other) = link.post else { return .None }
+    if other == id { return .None }
+    let (story, _) = public(other) ?? return .None
+    .Some(content.Quote { url: link.original, story, repost: false })
+}
+
+priv fn public(id: str) -> (content.Story, str) needs { web.Upstream } fails { web.Refused } {
+    let address = "${SITE}i/status/$id"
+    let replies = web.Upstream.send_all([web.Get { url: "$EMBED$address" }, web.Get { url: address }])
     let texts = [if reply is .Ok(r) { std.text.from_utf8_lossy(r.body) } else { "" } for reply in replies]
     let embed = Embed.parse(texts[0], id) ?? Embed { story: content.Story { title: "" } }
     let story = read_page(texts[1], id) ?? embed.story.clone()
@@ -42,18 +62,5 @@ priv fn from_pages(id: str) -> content.Preview needs { web.Upstream } fails { we
         fail .Missing
     }
     story.language = embed.story.language.clone()
-    let extra: content.Extra = .Nothing
-    if embed.link != "" {
-        story.text = story.text.replace(embed.link, "").trim()
-        let target = web.location(embed.link, 3_000) ?? embed.link.clone()
-        if quoted(target, id) is .Some(quote) { extra = .Quoted(quote) } else { story.text.push("\n\n$target") }
-    }
-    content.Preview { story, extra, keep_s: INCOMPLETE_S }
-}
-
-priv fn quoted(url: str, id: str) -> Option<content.Quote> needs { web.Upstream } {
-    let address = Address.parse(url)?
-    if address.id == id || address.media != "" { return .None }
-    let page = web.text(web.Get { url: address.url() }) ?? return .None
-    .Some(content.Quote { url: address.url(), story: read_page(page, address.id)?, repost: false })
+    (story, embed.link.clone())
 }

@@ -1,9 +1,8 @@
 namespace x
 
-priv const SHORT: str = "https://t.co/"
 priv const GOOD_BITRATE: u64 = 4_000_000
 
-priv struct Related { address: Address, repost: bool, shown: bool = false }
+priv struct Related { link: links.Link, repost: bool, shown: bool = false }
 
 pub fn is_private(raw: str) -> bool {
     let tweet = std.json.Cursor.new(raw)
@@ -19,14 +18,14 @@ pub fn parse(raw: str, id: str, page: str) -> Option<content.Preview> {
     if json.text(tweet, ["id_str"])? != id { return .None }
     let extra: content.Extra = .Nothing
     let outer: Option<Related> = .None
-    if related(tweet, id) is .Some((post, link)) {
+    if related(tweet, id) is .Some((post, found)) {
         let further: Option<Related> = .None
-        if related(post, link.address.id) is .Some((_, inner)) { further = .Some(inner) }
+        if related(post, json.text(post, ["id_str"])?) is .Some((_, inner)) { further = .Some(inner) }
         if show(post, further, "") is .Some(shown) {
-            extra = .Quoted(content.Quote { url: link.address.url(), story: shown, repost: link.repost })
-            link.shown = true
+            extra = .Quoted(content.Quote { url: found.link.original.clone(), story: shown, repost: found.repost })
+            found.shown = true
         }
-        outer = .Some(link)
+        outer = .Some(found)
     }
     .Some(content.Preview { story: show(tweet, outer, page)?, extra })
 }
@@ -38,15 +37,16 @@ priv fn related(tweet: std.json.Cursor, id: str) -> Option<(std.json.Cursor, Rel
 }
 
 priv fn nested(tweet: std.json.Cursor, key: str, parent: str) -> Option<(std.json.Cursor, Related)> {
-    let .Ok(post) = try tweet.field(key) else { return .None }
-    let address = Address { user: json.text(post, ["user", "screen_name"]) ?? "i", id: json.text(post, ["id_str"])? }
-    if address.id == parent || !is_post_id(address.id) || !is_handle(address.user) { return .None }
-    .Some((post, Related { address, repost: key != "quoted_tweet" }))
+    let post = tweet.field(key) ?? return .None
+    let id = json.text(post, ["id_str"])?
+    let link = post_at("$SITE${json.text(post, ["user", "screen_name"]) ?? "i"}/status/$id")?
+    if id == parent { .None } else { .Some((post, Related { link, repost: key != "quoted_tweet" })) }
 }
 
-priv fn show(tweet: std.json.Cursor, link: Option<Related>, page: str) -> Option<content.Story> {
+priv fn show(tweet: std.json.Cursor, other: Option<Related>, page: str) -> Option<content.Story> {
     let handle = json.text(tweet, ["user", "screen_name"])?
-    if !is_author(handle) || is_protected(tweet) { return .None }
+    let own = post_at("$SITE$handle/status/${json.text(tweet, ["id_str"])?}")?
+    if !is_by_author(own) || is_protected(tweet) { return .None }
     let media: Vec<content.Media> = []
     let attachments: Vec<u64> = []
     let attached: Vec<str> = []
@@ -70,11 +70,11 @@ priv fn show(tweet: std.json.Cursor, link: Option<Related>, page: str) -> Option
         urls = json.items(n, ["entity_set", "urls"], 100)
         truncated = false
     } else if page != "" {
-        raw = continued(raw, page, Address { user: handle.clone(), id: json.text(tweet, ["id_str"])? })?
+        raw = continued(raw, page, own)?
         truncated = false
     }
-    let text = caption(raw, urls, attached, json.text(tweet, ["card", "url"]) ?? "", link)
-    let quoting = link is .Some(l) && l.shown
+    let text = caption(raw, urls, attached, json.text(tweet, ["card", "url"]) ?? "", other)
+    let quoting = other is .Some(o) && o.shown
     if !quoting && text == "" && media.is_empty() { return .None }
     let language = json.text(tweet, ["lang"]) ?? ""
     .Some(content.Story {
@@ -126,8 +126,8 @@ priv fn card_picture(tweet: std.json.Cursor) -> Option<content.Media> {
     .None
 }
 
-priv fn continued(raw: str, page: str, address: Address) -> Option<str> {
-    let full = full_text(page, address)?
+priv fn continued(raw: str, page: str, link: links.Link) -> Option<str> {
+    let full = full_text(page, link)?
     let shown = markup.decode_entities(raw).trim()
     while (try shown.rfind(SHORT)) is .Ok(from) && next_link(shown, from) is .Some((_, to)) && to == shown.len() {
         shown = shown[..from].trim()
@@ -139,45 +139,41 @@ priv fn continued(raw: str, page: str, address: Address) -> Option<str> {
 
 priv struct Links { text: str = "", seen: Vec<str> = [] }
 
-priv fn Links.add(mut l: Links, url: str, gap: str, link: Option<Related>) {
-    if link is .Some(r) && r.shown && points_at(url, r.address) { return }
+priv fn Links.add(mut l: Links, url: str, gap: str, other: Option<Related>) {
+    if other is .Some(o) && o.shown && points_at(url, o) { return }
     l.text.push(gap)
     l.text.push(url)
     l.seen.push("$url")
 }
 
-priv fn points_at(url: str, address: Address) -> bool {
-    Address.parse(url) is .Some(a) && a.id == address.id && a.media == ""
-}
+priv fn points_at(url: str, other: Related) -> bool { post_at(url) is .Some(link) && link.post == other.link.post }
 
-priv fn caption(
-    raw: str, urls: Vec<std.json.Cursor>, attached: Vec<str>, card: str, link: Option<Related>,
-) -> str {
-    if link is .Some(r) && r.shown && r.repost { return "" }
+priv fn caption(raw: str, urls: Vec<std.json.Cursor>, attached: Vec<str>, card: str, other: Option<Related>) -> str {
+    if other is .Some(o) && o.shown && o.repost { return "" }
     let known: Vec<(str, str)> = []
     for item in urls {
         let target = json.text(item, ["expanded_url"]) ?? ""
         if is_web_url(target) { known.push((json.text(item, ["url"]) ?? "", target)) }
     }
-    let links = Links {}
+    let shown = Links {}
     let source = markup.decode_entities(raw)
     let at: u64 = 0
     while next_link(source, at) is .Some((from, to)) {
-        links.text.push(source[at..from])
+        shown.text.push(source[at..from])
         let found = "${source[from..to]}"
-        if !attached.contains(found) { links.add(expand(found, known), "", link) }
+        if !attached.contains(found) { shown.add(expand(found, known), "", other) }
         at = to
     }
-    links.text.push(source[at..])
+    shown.text.push(source[at..])
     let extra = [k.1.clone() for k in known]
     if is_web_url(card) { extra.push(expand(card, known)) }
     for url in extra {
-        if !links.seen.contains(url) { links.add(url, "\n\n", link) }
+        if !shown.seen.contains(url) { shown.add(url, "\n\n", other) }
     }
-    if link is .Some(r) && !r.shown && !links.seen.any({ url => points_at(url, r.address) }) {
-        links.add(r.address.url(), "\n\n", link)
+    if other is .Some(o) && !o.shown && !shown.seen.any({ url => points_at(url, o) }) {
+        shown.add(o.link.original, "\n\n", other)
     }
-    links.text.trim()
+    shown.text.trim()
 }
 
 priv fn expand(url: str, known: Vec<(str, str)>) -> str {

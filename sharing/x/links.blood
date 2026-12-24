@@ -1,14 +1,22 @@
 namespace x
 
-pub fn is_author(user: str) -> bool { is_handle(user) && user != "i" && user != "I" }
+priv const SITE: str = "https://x.com/"
+priv const SHORT: str = "https://t.co/"
 
-pub fn is_web_url(raw: str) -> bool {
-    if raw.len() > 4096 || std.text.skip_bytes(raw, 0, in_link) < raw.len() { return false }
-    let .Ok(url) = try std.url.parse(raw) else { return false }
-    (url.scheme == "https" || url.scheme == "http") && url.host != "" && url.userinfo == ""
+pub fn post_at(url: str) -> Option<links.Link> {
+    let link = links.Link.parse(url) ?? return .None
+    if link.post is .X(_) && link.media_index.is_none() { .Some(link) } else { .None }
 }
 
-priv fn in_link(b: u8) -> bool { b > ' ' && b != '<' && b != '>' && b != '"' }
+pub fn is_by_author(link: links.Link) -> bool { !link.original.starts_with("${SITE}i/") }
+
+pub fn author(link: links.Link) -> str { link.original[SITE.len()..link.original.find_from("/", SITE.len()) ?? link.original.len()] }
+
+pub fn is_web_url(raw: str) -> bool {
+    if raw.len() > links.LIMIT || std.text.skip_bytes(raw, 0, in_link) < raw.len() { return false }
+    let url = std.url.parse(raw) ?? return false
+    (url.scheme == "https" || url.scheme == "http") && url.host != "" && url.userinfo == ""
+}
 
 pub fn next_link(text: str, from: u64) -> Option<(u64, u64)> {
     let at = std.num.min(text.find_from("https://", from) ?? std.u64.MAX, text.find_from("http://", from) ?? std.u64.MAX)
@@ -20,6 +28,8 @@ pub fn next_link(text: str, from: u64) -> Option<(u64, u64)> {
     }
     .Some((at, end))
 }
+
+priv fn in_link(b: u8) -> bool { b > ' ' && b != '<' && b != '>' && b != '"' }
 
 priv fn is_closing(b: u8) -> bool {
     match b {
