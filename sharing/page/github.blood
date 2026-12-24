@@ -127,7 +127,7 @@ priv fn Sheet.draw(s: Sheet, text: str, budget: u64) -> str {
         [s.heading(), show(text), show(s.fenced()), picture, show(facts)]
     }
     for line in s.lines(speaks) { parts.push(show(line)) }
-    page.component([part for part in parts if part != ""], s.accent)
+    page.component([part.clone() for part in parts if part != ""], s.accent)
 }
 
 priv fn show(text: str) -> str { if text == "" { "" } else { page.display(text) } }
