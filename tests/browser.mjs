@@ -46,7 +46,8 @@ export async function browser(t) {
   let visited
   socket.addEventListener('message', ({ data }) => {
     const { method, params } = JSON.parse(data)
-    if (method === 'Network.requestWillBeSent' && params.type === 'Document') visited = params.request.url
+    if (method !== 'Network.requestWillBeSent' || params.type !== 'Document') return
+    visited = params.request.url + (params.request.urlFragment ?? '')
   })
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++last
