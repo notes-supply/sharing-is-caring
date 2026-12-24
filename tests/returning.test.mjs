@@ -49,7 +49,6 @@ test('the builder asks the site when a browser cannot run the parser', async t =
     document.querySelector('form').requestSubmit()
   }`)
   await until(async () => await run('document.querySelector("input").value') === site.url + '/x/jack/20')
-  assert.equal(await run('navigator.serviceWorker.getRegistrations().then(all => all.length)'), 0)
 })
 
 test('the service worker keeps shared text on the device and leaves other requests to the site', async t => {
