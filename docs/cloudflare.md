@@ -4,7 +4,7 @@ This is how to run your own copy on Cloudflare. For sharing.sh itself, see [how 
 
 ## Build and test
 
-You need [Blood](https://github.com/anomalyco/blood) in the version that the [workflow](../.github/workflows/deploy.yml) installs, Clang and LLD 22 or newer, Node.js 24, Python 3 and Chrome.
+You need [Blood](https://github.com/anomalyco/blood) in the version that the [workflow](../.github/workflows/deploy.yml) installs, Clang, LLD, Node.js 24, Python 3 and Chrome.
 
 ```sh
 npm ci
