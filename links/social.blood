@@ -46,8 +46,7 @@ priv fn instagram(kind: view str, code: view str, params: view str) -> Link fail
         original: "https://www.instagram.com/$long/$code/"
         share_path: "/$short/$code"
     }
-    if (try { query(params, "img_index") ?? query(params, "i")? }) is .Ok(selected) {
-        let n = ordinal(selected, 20)?
+    if (try ordinal(query(params, "img_index") ?? query(params, "i") ?? "", 20)) is .Ok(n) {
         link.media_index = .Some(n - 1)
         append(mut link, "?img_index=$n", "i=$n")
     }
@@ -103,7 +102,7 @@ priv fn youtube(id: view str, url: Url) -> Link fails { NotFound } {
     }
     if (try query(url.params, "list")) is .Ok(list) && handle(list, 128, "_-") {
         append(mut link, "&list=$list", "list=$list")
-        if (try { ordinal(query(url.params, "index")?, 100_000)? }) is .Ok(n) { append(mut link, "&index=$n", "index=$n") }
+        if (try { number(query(url.params, "index")?, 100_000)? }) is .Ok(n) { append(mut link, "&index=$n", "index=$n") }
     }
     if (try query(url.params, "lc")) is .Ok(comment) && handle(comment, 128, "._-") {
         append(mut link, "&lc=$comment", "lc=$comment")

@@ -56,7 +56,7 @@ priv fn hub(url: Url) -> Link fails { NotFound } {
     let tail = page.skip(if single { 1 } else { 2 })
     require(match kind {
         .Paper => paper(first),
-        .Post => hub_name(first) && (try ordinal(second, std.u64.MAX)).is_ok(),
+        .Post => hub_name(first) && (try number(second, std.u64.MAX)).is_ok(),
         _ => hub_name(first) && (single || hub_name(second)),
     })?
     require(kind.repository() || tail.path.is_empty())?

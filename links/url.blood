@@ -8,9 +8,9 @@ pub struct Url {
     pub fragment: view str
 }
 
-pub fn Url.new(text: view str, path: view str, parts: [view str]) -> Url {
+pub fn Url.new(text: view str, parts: [view str]) -> Url {
     let rest = cut(text, '#').0
-    Url { path, parts, params: cut(rest, '?').1, fragment: text[rest.len()..] }
+    Url { path: path_of(text), parts, params: cut(rest, '?').1, fragment: text[rest.len()..] }
 }
 
 pub fn Url.len(url: Url) -> u64 { url.parts.len() }
@@ -58,12 +58,7 @@ priv fn without_www(host: view str) -> view str {
     if host.starts_with("www.") { host[4..] } else { host }
 }
 
-priv fn path_of(text: view str, slashes: u64) -> view str {
-    let path = cut(cut(text, '#').0, '?').0
-    let end = path.len()
-    while end > 0 && path.len() - end < slashes && path.byte(end - 1) == '/' { end -= 1 }
-    path[..end]
-}
+priv fn path_of(text: view str) -> view str { words.without_end(cut(cut(text, '#').0, '?').0, "/") }
 
 priv fn cut(text: view str, separator: u8) -> (view str, view str) {
     let at = text.find_byte_in(0, text.len(), separator);

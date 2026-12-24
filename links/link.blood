@@ -93,9 +93,8 @@ priv fn append(mut link: Link, target: view str, param: view str) {
 
 priv fn route(input: view str) -> Link fails { NotFound } {
     let address = without_slash(input)
-    let path = path_of(address, LIMIT)
-    let parts = split(path, '/')
-    let url = Url.new(address, path, parts)
+    let parts = split(path_of(address), '/')
+    let url = Url.new(address, parts)
     let (first, second, third, count) = (url.at(0), url.at(1), url.at(2), url.len())
     if first.contains(".") && !first.starts_with("@") || count > 2 && second.is_empty() && (lower(first) is "https:" | "http:") {
         let (host, path) = url.host()

@@ -11,9 +11,8 @@ pub struct Short {
 pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
     let (text, languages) = parse_input(input)?
     let address = without_slash(text)
-    let path = path_of(address, 1)
-    let parts = split(path, '/')
-    let (host, url) = Url.new(address, path, parts).host()
+    let parts = split(path_of(address), '/')
+    let (host, url) = Url.new(address, parts).host()
     let name = without_www(host)
     let (second, last) = (url.at(1), url.at(url.len().saturating_sub(1)))
     let (site, target): (view str, str) = match (name, url.len(), url.at(0)) {
