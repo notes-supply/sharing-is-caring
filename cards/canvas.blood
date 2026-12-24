@@ -49,9 +49,7 @@ priv fn packed(ink: u32) -> u32 { 0xff000000 | (ink & 255) << 16 | ink & 0xff00 
 
 pub fn Canvas.new(layout: Layout, height: f64, accent: u32) -> Canvas {
     let (width, rows) = (WIDTH.to_u64(), height.to_u64())
-    let pixels = Vec.with_capacity_u8((width * 4 + 1) * rows)
-    pixels.resize_u8(width * 4 * rows, 0)
-    let paper = svg.Canvas { width, height: rows, pixels }
+    let paper = svg.Canvas { width, height: rows, pixels: Vec.filled(width * 4 * rows, 0) }
     svg.canvas_clear(mut paper, packed(PAPER))
     Canvas {
         height,
@@ -156,12 +154,10 @@ pub fn Canvas.png(move c: Canvas) -> Vec<u8> {
     header.push_u32_be(width.to_u32())
     header.push_u32_be(height.to_u32())
     header.push_bytes(b"\x08\x06\x00\x00\x00")
-    let rows = c.paper.pixels
-    rows.resize_u8((width * 4 + 1) * height, 0)
-    for i in 1..=height {
-        let start = (height - i) * (width * 4 + 1)
-        rows.copy_within(start + 1, (height - i) * width * 4, width * 4)
-        rows[start] = 0
+    let rows = Vec.with_capacity_u8((width * 4 + 1) * height)
+    for y in 0..height {
+        rows.push(0)
+        rows.push_bytes(c.paper.pixels[y * width * 4..(y + 1) * width * 4])
     }
     let out: Vec<u8> = b"\x89PNG\r\n\x1a\n"
     chunk(mut out, b"IHDR", header)
