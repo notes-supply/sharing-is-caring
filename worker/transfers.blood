@@ -23,11 +23,7 @@ priv fn start(get: web.Get) -> Call needs { Js } {
 }
 
 priv fn receive_one(id: u32, read: web.Read) -> web.Reply needs { Js } fails { web.Refused } {
-    let replies = receive([Call { id, transfer: web.Transfer.new(web.Get { url: "", read: read.clone() }) }])
-    match move (replies.pop() ?? .Err(.Offline)) {
-        .Ok(reply) => reply,
-        .Err(why) => fail why,
-    }
+    web.only(receive([Call { id, transfer: web.Transfer.new(web.Get { url: "", read: read.clone() }) }]))?
 }
 
 priv fn receive(move calls: Vec<Call>) -> Vec<Result<web.Reply, web.Refused>> needs { Js } {

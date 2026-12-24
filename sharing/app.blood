@@ -30,8 +30,6 @@ priv fn go(target: str, cache: str) -> Answer {
     Answer { status: 307, headers: [("Vary", "User-Agent"), ("Cache-Control", "$cache"), ("Location", "$target")] }
 }
 
-priv fn hand_over(file: str) -> Answer { Answer { status: 307, headers: [("Location", "$file")] } }
-
 pub fn redirect(v: Visit) -> Option<Answer> {
     if (v.method != "GET" && v.method != "HEAD") || Crawler.from_agent(v.agent).is_some() { return .None }
     let link = links.Link.parse(v.path) ?? return .None
@@ -132,8 +130,8 @@ priv fn attachment(file: str, mut stale: Option<links.Post>) -> Option<Answer> n
     let i = std.num.parse_u64(name.before) ?? return .None
     let item = lookup(link.post, mut stale)?.story.media.get_cloned(i)?
     match name.after {
-        "jpg" => .Some(hand_over(item.image)),
-        "mp4" => .Some(hand_over(item.video?)),
+        "jpg" => .Some(go(item.image, FORGET)),
+        "mp4" => .Some(go(item.video?, FORGET)),
         _ => .None,
     }
 }

@@ -95,8 +95,9 @@ priv fn Get.agent(get: Get) -> str {
     }
 }
 
-pub fn send(move get: Get) -> Reply needs { Upstream } fails { Refused } {
-    let replies = Upstream.send_all([get])
+pub fn send(move get: Get) -> Reply needs { Upstream } fails { Refused } { only(Upstream.send_all([get]))? }
+
+pub fn only(move replies: Vec<Result<Reply, Refused>>) -> Reply fails { Refused } {
     match move (replies.pop() ?? .Err(.Offline)) {
         .Ok(reply) => reply,
         .Err(why) => fail why,
