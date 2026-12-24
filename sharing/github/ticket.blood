@@ -16,17 +16,15 @@ priv fn issue(repo: str, id: str) -> content.Preview needs { web.Upstream } fail
     let details = content.GitHub { repo: "$repo", context: "Issue #$id", state: state(found), facts }
     let title = json.text(found, ["title"]) ?? fail .Invalid
     let opened = words.seconds(json.text(found, ["createdAt"]) ?? "")
-    preview(details, title, visible(json.text(found, ["bodyHTML"]) ?? ""), author(found), opened)
+    preview(details, title, visible(json.text(found, ["bodyHTML"]) ?? ""), Author.of(json.at(found, ["author"])), opened)
 }
 
 priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let replies = web.Upstream.send_all(
-        [fragment("$repo/pull/$id/page_data/$part") for part in ["header", "description", "tab_counts", "diffstat"]],
-    )
-    if replies[0] is .Err(why) { fail why }
-    let parts = [text(reply) for reply in replies]
-    let found = json.at(std.json.Cursor.new(parts[0]), ["pullRequest"]) ?? fail .Invalid
-    let tabs = std.json.Cursor.new(parts[2])
+    let parts = ["header", "description", "tab_counts", "diffstat"]
+    let answers = load_all([fragment("$repo/pull/$id/page_data/$part") for part in parts])?
+    let found = json.at(std.json.Cursor.new(answers.texts[0]), ["pullRequest"]) ?? fail .Invalid
+    let body = json.text(std.json.Cursor.new(answers.texts[1]), ["bodyHtml"]) ?? ""
+    let tabs = std.json.Cursor.new(answers.texts[2])
     let details = content.GitHub {
         repo: "$repo"
         context: "Pull request #$id"
@@ -36,7 +34,7 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
             (json.count(found, ["commitsCount"]), "commit"),
             (json.count(tabs, ["conversationCount"]), "comment"),
         ])
-        changes: changes(std.json.Cursor.new(parts[3]), ["diffstat", "linesAdded"], ["diffstat", "linesDeleted"])
+        changes: changes(std.json.Cursor.new(answers.texts[3]), ["diffstat", "linesAdded"], ["diffstat", "linesDeleted"])
         branches: .Some(content.Branches {
             base: words.excerpt(json.text(found, ["baseBranch"]) ?? "", 100, 1)
             head: words.excerpt(json.text(found, ["headBranch"]) ?? "", 100, 1)
@@ -44,12 +42,7 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
     }
     let title = json.text(found, ["title"]) ?? fail .Invalid
     let opened = words.seconds(json.text(found, ["createdTime"]) ?? "")
-    preview(details, title, visible(json.text(std.json.Cursor.new(parts[1]), ["bodyHtml"]) ?? ""), author(found), opened)
-}
-
-priv fn author(ticket: std.json.Cursor) -> Author {
-    let user = json.at(ticket, ["author"]) ?? return Author {}
-    Author.of(user)
+    content.Preview { keep_s: answers.keep_s, ..preview(details, title, visible(body), Author.of(json.at(found, ["author"])), opened) }
 }
 
 priv fn state(ticket: std.json.Cursor) -> Option<content.State> {

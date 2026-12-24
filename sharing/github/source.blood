@@ -39,7 +39,7 @@ priv fn directory(repo: str, arg: str) -> content.Preview needs { web.Upstream }
 }
 
 priv fn gist(route: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let body = load(web.Get { url: "https://gist.github.com/$route.json", read: .First(8 * 1024) })?
+    let body = load(web.Get { url: "https://gist.github.com/$route.json", read: .First(64 * 1024) })?
     let found = std.json.Cursor.new(body)
     let parts = route.split("/")
     let owner = json.text(found, ["owner"]) ?? fail .Missing

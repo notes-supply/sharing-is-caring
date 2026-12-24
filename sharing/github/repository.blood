@@ -7,22 +7,22 @@ priv const DULL: [str; 13] = [
     "readme", "contents", "table of contents", "about", "license", "licence", "credits", "contribute", "contributing",
     "contributors", "contributions", "acknowledgments", "acknowledgements",
 ]
-priv const USEFUL: [str; 10] = [
+priv const USEFUL: [str; 11] = [
     "getting started", "quickstart", "quick start", "try", "install", "download", "usage", "how to use", "demo", "doc",
+    "example",
 ]
 
 pub fn fetch(repo: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let gets: Vec<web.Get> = [github.html(repo)]
-    for part in ["about", "contributors", "languages"] { gets.push(github.fragment("$repo/_sidebar/$part")) }
-    let replies = web.Upstream.send_all(gets)
-    for reply in replies.view_of()[..2] { if reply is .Err(why) { fail why } }
-    let parts = [github.text(reply) for reply in replies]
-    let about = std.json.Cursor.new(parts[1])
-    let people = std.json.Cursor.new(parts[2])
+    let gets = [github.fragment("$repo/_sidebar/$part") for part in ["about", "contributors", "languages"]]
+    gets.push(github.html(repo))
+    let answers = github.load_all(gets)?
+    let about = std.json.Cursor.new(answers.texts[0])
+    let people = std.json.Cursor.new(answers.texts[1])
+    let shown: view str = answers.texts[3]
     let owner = json.text(about, ["ownerLogin"]) ?? fail .Invalid
     let name = json.text(about, ["repoName"]) ?? fail .Invalid
     let title = "$owner/$name"
-    let files = embedded(parts[0], "overviewFiles")
+    let files = embedded(shown, "overviewFiles")
     let is_archived = json.at(about, ["repo", "isArchived"]) is .Some(flag) && (flag.as_bool() ?? false)
     let details = content.GitHub {
         repo: title.clone()
@@ -35,11 +35,11 @@ pub fn fetch(repo: str) -> content.Preview needs { web.Upstream } fails { web.Re
             tags: json.count(about, ["sections", "releases", "tagCount"])
             contributors: json.count(people, ["contributorCount"])
             avatar_ids: portraits(people)
-            languages: languages(std.json.Cursor.new(parts[3]))
-            commits: github.number(json.text(embedded(parts[0], "commitCount"), []) ?? "")
-            branch: json.text(embedded(parts[0], "refInfo"), ["name"])
-            issues: open(parts[0], "issues")
-            pulls: open(parts[0], "pull-requests")
+            languages: languages(std.json.Cursor.new(answers.texts[2]))
+            commits: github.number(json.text(embedded(shown, "commitCount"), []) ?? "")
+            branch: json.text(embedded(shown, "refInfo"), ["name"])
+            issues: open(shown, "issues")
+            pulls: open(shown, "pull-requests")
             license: license(files)
             readme_sections: sections(files, name)
         })
@@ -47,8 +47,8 @@ pub fn fetch(repo: str) -> content.Preview needs { web.Upstream } fails { web.Re
     let id = json.count(about, ["repo", "ownerId"]) ?? 0
     let author = github.Author { avatar: "https://avatars.githubusercontent.com/u/$id?s=192&v=4" }
     let found = github.preview(details, title, json.text(about, ["description"]) ?? "", author, .None)
-    if artwork(parts[0]) is .Some(picture) { found.story.media.push(picture) }
-    if replies.any({ reply => reply.is_err() }) { found.keep_s = 60 }
+    if artwork(shown) is .Some(picture) { found.story.media.push(picture) }
+    found.keep_s = answers.keep_s
     found
 }
 
@@ -119,17 +119,18 @@ priv fn sections(files: std.json.Cursor, repo: str) -> Vec<content.Stat> {
             let lower = std.text.lower(name)
             let is_dull = lower == std.text.lower(repo) || DULL.any({ dull => lower == dull })
             let is_known = found.any({ other => other.name.eq_ignore_ascii_case(name) })
-            if is_dull || is_known || !is_anchor(anchor) || !(level is 2 | 3) { continue }
+            if is_dull || is_known || !page.github.is_safe(name) || !is_anchor(anchor) || !(level is 2 | 3) { continue }
             let is_useful = USEFUL.any({ useful => lower.starts_with(useful) })
             found.push(Section { rank: level * 2 + (if is_useful { 0 } else { 1 }), name, anchor })
         }
     }
     found.sort_by { a, b => a.rank.cmp(b.rank) }
     let shown: Vec<content.Stat> = []
+    if of_kind(files, "readme").len() > 0 { shown.push(content.Stat { label: "README", value: "readme" }) }
     let room = SECTIONS_WIDTH
     for section in found {
         let width = section.name.char_count()
-        if width > room || width > 26 || shown.len() == SECTIONS { continue }
+        if width > room || shown.len() > SECTIONS { continue }
         room -= width
         shown.push(content.Stat { label: section.name.clone(), value: section.anchor.clone() })
     }

@@ -1,6 +1,7 @@
 namespace card_link
 
 priv const ROOT: str = "/card/v5"
+priv const OLD_ROOT: str = "/card/v4"
 priv const TAG: u64 = "?r=0123456789abcdef".len()
 
 pub struct Request {
@@ -9,14 +10,13 @@ pub struct Request {
 }
 
 pub fn Request.parse(path: str) -> Option<Request> {
-    let rest = path.strip_prefix(ROOT) ?? (path.strip_prefix("/card/v4") ?? return .None)
-    let gallery = rest.starts_with("/discord/")
-    let shown = untagged(if gallery { rest[8..] } else { rest[..] })
+    let shown = untagged(path.strip_prefix(ROOT) ?? (path.strip_prefix(OLD_ROOT) ?? return .None))
+    let layout: cards.Layout = if shown.starts_with("/discord/") { .Gallery } else { .Full }
     let (route, query) = cut_query(shown)
-    let wanted = "${route.strip_suffix(".png") ?? return .None}$query"
-    let link = links.Link.parse(wanted) ?? return .None
-    if wanted.contains("#") || !is_drawn(link, wanted) { return .None }
-    .Some(Request { link, layout: if gallery { .Gallery } else { .Full } })
+    let post = route.strip_prefix("/discord") ?? route
+    let link = links.Link.parse("${post.strip_suffix(".png") ?? return .None}$query") ?? return .None
+    let is_drawn = link.post is .GitHub(_, _) | .HuggingFace(_, _) && key(layout, "", link) == "$ROOT$shown"
+    if is_drawn { .Some(Request { link, layout }) } else { .None }
 }
 
 priv fn untagged(shown: view str) -> view str {
@@ -30,22 +30,6 @@ priv fn cut_query(path: str) -> (str, str) from {} {
     let at = path.find("?") ?? path.len()
     ("${path[..at]}", "${path[at..]}")
 }
-
-priv fn is_drawn(link: links.Link, wanted: str) -> bool {
-    match link.post {
-        .GitHub(_, _) => link.share_path == wanted || is_translated(link, wanted),
-        .HuggingFace(hub, key) => !(hub is .Blog | .Post) && wanted == "/hf/${hub.prefix()}$key",
-        _ => false,
-    }
-}
-
-priv fn is_translated(link: links.Link, wanted: str) -> bool {
-    let prefix = wanted.strip_suffix(link.share_path) ?? return false
-    let codes = prefix.strip_prefix("/") ?? return false
-    codes.split(",").all({ code => is_code(code) })
-}
-
-priv fn is_code(text: str) -> bool { (links.Language.parse(text) ?? return false).code == text }
 
 pub fn key(layout: cards.Layout, origin: str, link: links.Link) -> str {
     let shown = if link.post is .HuggingFace(hub, path) { "/hf/${hub.prefix()}$path" } else { link.share_path.clone() }

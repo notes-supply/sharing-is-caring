@@ -1,17 +1,18 @@
 namespace github
 
+pub const PARTIAL_S: u64 = 60
 priv const PAGE_LIMIT: u64 = 1024 * 1024
 priv const CODE_LIMIT: u64 = 256 * 1024
 
-priv fn site(path: str, header: Option<(str, str)>) -> web.Get {
-    web.Get { url: "https://github.com/$path", header: header.clone(), read: .First(PAGE_LIMIT) }
+priv fn site(path: str, name: str, value: str) -> web.Get {
+    web.Get { url: "https://github.com/$path", header: .Some((name.clone(), value.clone())), read: .First(PAGE_LIMIT) }
 }
 
-pub fn html(path: str) -> web.Get { site(path, .None) }
+pub fn html(path: str) -> web.Get { site(path, "Accept", "text/html") }
 
-pub fn data(path: str) -> web.Get { site(path, .Some(("Accept", "application/json"))) }
+pub fn data(path: str) -> web.Get { site(path, "Accept", "application/json") }
 
-pub fn fragment(path: str) -> web.Get { site(path, .Some(("X-Requested-With", "XMLHttpRequest"))) }
+pub fn fragment(path: str) -> web.Get { site(path, "X-Requested-With", "XMLHttpRequest") }
 
 pub fn code(url: str) -> web.Get { web.Get { url: "$url", ms: 2_000, read: .First(CODE_LIMIT) } }
 
@@ -19,10 +20,23 @@ pub fn avatar(id: u64) -> web.Get {
     web.Get { url: "https://avatars.githubusercontent.com/u/$id?s=84&v=4", ms: 750, read: .All(32 * 1024) }
 }
 
-pub fn text(reply: Result<web.Reply, web.Refused>) -> str {
-    if reply is .Ok(found) { std.text.from_utf8_lossy(found.body) } else { "" }
-}
-
 pub fn load(move get: web.Get) -> str needs { web.Upstream } fails { web.Refused } {
     std.text.from_utf8_lossy(web.send(move get)?.body)
+}
+
+pub struct Answers { pub texts: Vec<str>, pub keep_s: u64 }
+
+pub fn load_all(gets: [web.Get]) -> Answers needs { web.Upstream } fails { web.Refused } {
+    let found = Answers { texts: [], keep_s: 300 }
+    for reply in web.Upstream.send_all(gets) {
+        match reply {
+            .Ok(answer) => found.texts.push(std.text.from_utf8_lossy(answer.body)),
+            .Err(why) => {
+                if found.texts.is_empty() { fail why }
+                found.texts.push("")
+                found.keep_s = PARTIAL_S
+            }
+        }
+    }
+    found
 }

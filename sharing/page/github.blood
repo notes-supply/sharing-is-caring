@@ -67,8 +67,10 @@ priv fn Sheet.picture(s: Sheet, budget: u64) -> Option<content.Media> {
     if s.story.media.get_cloned(0) is .Some(media) {
         return .Some(content.Media { alt: words.excerpt(media.alt, budget, 8), ..media })
     }
-    let alt = words.joined([s.site(), s.title(), s.day()], GAP)
-    .Some(content.Media { image: s.card.clone()?, alt: "$alt\n${s.summary(budget.saturating_sub(alt.len()))}" })
+    let head = words.joined([s.site(), s.title(), s.day()], GAP)
+    let body = s.summary(budget.saturating_sub(head.len()))
+    let alt = words.joined([head, body], "\n")
+    .Some(content.Media { image: s.card.clone()?, alt })
 }
 
 priv fn Sheet.facts(s: Sheet) -> Vec<str> {
@@ -99,22 +101,26 @@ priv fn Sheet.activity(s: Sheet) -> Vec<(str, str)> {
 }
 
 priv fn Sheet.component(s: Sheet) -> Option<str> {
-    let bare = s.draw("…")
-    if bare.len() > page.MAX_BYTES { return .None }
-    let text = page.Captions.new(s.story).fit(page.MAX_BYTES - bare.len(), s.link.original) ?? ""
-    .Some(s.draw(text))
+    let wanted = std.num.min(words.json_len(s.story.text), 600)
+    for budget in [900u64, 450, 150] {
+        let bare = s.draw("…", budget)
+        if bare.len() + wanted > page.MAX_BYTES { continue }
+        let text = page.Captions.new(s.story).fit(page.MAX_BYTES - bare.len(), s.link.original) ?? ""
+        return .Some(s.draw(text, budget))
+    }
+    .None
 }
 
-priv fn Sheet.draw(s: Sheet, text: str) -> str {
+priv fn Sheet.draw(s: Sheet, text: str, budget: u64) -> str {
     let speaks = s.card.is_some() && (s.details.repository is .None || cards.cover(s.story, s.details).is_some())
     let parts: Vec<str> = if speaks { [] } else { s.heading() }
-    if speaks { add(mut parts, s.gallery()) }
+    if speaks { add(mut parts, s.gallery(budget)) }
     let is_titled = s.kind is .Commit | .Compare && s.details.code.is_some()
     if speaks && is_titled { show(mut parts, "**${words.markdown(s.story.title)}**") }
     if !(speaks && s.kind is .Repository | .Profile) { show(mut parts, text) }
     if !speaks {
         show(mut parts, s.fenced())
-        add(mut parts, s.gallery())
+        add(mut parts, s.gallery(budget))
         if s.card.is_none() { show(mut parts, small(words.markdown(words.joined(s.facts(), GAP)))) }
     }
     for line in s.lines(speaks) { show(mut parts, line) }
@@ -127,8 +133,8 @@ priv fn show(mut parts: Vec<str>, text: str) { if text != "" { parts.push(page.d
 
 priv fn small(text: str) -> str { if text == "" { "" } else { "-# $text" } }
 
-priv fn Sheet.gallery(s: Sheet) -> str {
-    let media = s.picture(450) ?? return ""
+priv fn Sheet.gallery(s: Sheet, budget: u64) -> str {
+    let media = s.picture(budget) ?? return ""
     page.gallery([page.picture(media.image, media.alt)])
 }
 
@@ -181,7 +187,7 @@ priv fn Sheet.shortcuts(s: Sheet, url: str) -> Vec<(str, str)> {
 
 priv fn linked(label: str, url: str) -> str { "[${if is_safe(label) { label.clone() } else { "GitHub" }}]($url)" }
 
-priv fn is_safe(label: str) -> bool {
+pub fn is_safe(label: str) -> bool {
     for c in label.chars() {
         let is_letter = c < 0x10000 && std.text.is_alphanumeric(c)
         if !is_letter && !" ._@/-'’#·+&?".contains(std.text.from_scalar(c)) { return false }

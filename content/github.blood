@@ -70,14 +70,14 @@ pub fn State.label(state: State) -> str {
 }
 
 pub fn Metric.label(metric: Metric, n: u64) -> str {
-    let (one, many) = match metric {
-        .Stars => ("Star", "Stars"),
-        .Forks => ("Fork", "Forks"),
-        .Contributors => ("Contributor", "Contributors"),
-        .Watchers => ("Watcher", "Watchers"),
-        .Tags => ("Tag", "Tags"),
+    let one = match metric {
+        .Stars => "Star",
+        .Forks => "Fork",
+        .Contributors => "Contributor",
+        .Watchers => "Watcher",
+        .Tags => "Tag",
     }
-    if n == 1 { one } else { many }
+    if n == 1 { one } else { "${one}s" }
 }
 
 pub fn Repository.highlights(repo: Repository) -> Vec<(Metric, u64)> {

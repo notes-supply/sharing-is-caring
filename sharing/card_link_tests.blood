@@ -4,9 +4,9 @@ priv fn accepts(path: str) -> bool { Request.parse(path).is_some() }
 
 test "only the addresses we hand out draw a card" {
     let tag = "?r=0123456789abcdef"
-    for path in ["/gh/a/b.png", "/gh/a/b.png$tag", "/discord/gh/a/b.png", "/sv/gh/a/b.png", "/hf/a/b.png$tag", "/gh/a/b/pr/1.png", "/gh/a/b/pr/1.png$tag", "/gh/a/b/pr/1.png?issuecomment-2&${tag[1..]}"] { assert accepts("/card/v5$path") }
+    for path in ["/gh/a/b.png", "/gh/a/b.png$tag", "/discord/gh/a/b.png", "/hf/a/b.png$tag", "/gh/a/b/pr/1.png", "/gh/a/b/pr/1.png$tag", "/gh/a/b/pr/1.png?issuecomment-2&${tag[1..]}"] { assert accepts("/card/v5$path") }
     assert accepts("/card/v4/gh/a/b.png")
-    for path in ["/gh/a/b", "/gh/a/b.png?r=0123", "/gh/a/b/i/1.png?files$tag", "/x/20.png", "/hf/posts/a/1.png", "/svenska/gh/a/b.png"] { assert !accepts("/card/v5$path") }
+    for path in ["/gh/a/b", "/gh/a/b.png?r=0123", "/gh/a/b/i/1.png?files$tag", "/x/20.png", "/hf/posts/a/1.png", "/sv/gh/a/b.png", "/gh/a/b/issues/1.png", "/discord/discord/gh/a/b.png"] { assert !accepts("/card/v5$path") }
 }
 
 test "a card address changes with what the card shows" {

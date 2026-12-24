@@ -1,35 +1,58 @@
 namespace github
 
 pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let (route, anchor) = cut(path, "#")
-    let parts = route.splitn("/", 4)
+    let (page, anchor) = cut(path, "#")
+    show(kind, page, anchor) catch {
+        why => {
+            let is_gone = why is .Missing | .Invalid | .Status(404)
+            if is_gone && moved(page) is .Some((place, target)) { return show(place, target, anchor)? }
+            if anchor == "" { fail why }
+            show(kind, page, "")?
+        }
+    }
+}
+
+priv fn moved(page: str) -> Option<(links.GitHub, str)> needs { web.Upstream } {
+    let reply = web.send(web.Get { read: .Headers, ..html(page) }) ?? return .None
+    let link = links.Link.parse(reply.header("Location")?) ?? return .None
+    if link.post is .GitHub(kind, target) { .Some((kind, target)) } else { .None }
+}
+
+priv fn show(
+    kind: links.GitHub, page: str, anchor: str,
+) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let parts = page.splitn("/", 4)
     let repo = std.text.join(parts.slice(0, std.num.min(parts.len(), 2)), "/")
     let arg = parts.get_cloned(3) ?? ""
     let (id, _) = cut(arg, "/")
     let change = if (try anchor.strip_prefix("diff-")) is .Ok(change) { change } else { "" }
     if anchor != "" && change == "" && kind is .Issue | .Pull | .Files { return remark(repo, id, anchor)? }
     let found = match kind {
-        .Profile => profile(route)?,
+        .Profile => profile(page)?,
         .Repository => github.repository.fetch(repo)?,
-        .Gist => gist(route, anchor)?,
+        .Gist => gist(page, anchor)?,
         .File => file(repo, arg)?,
         .Directory => directory(repo, arg)?,
-        .Issue => issue(repo, id) ?? pull(repo, id)?,
-        .Pull => pull(repo, id) ?? issue(repo, id)?,
+        .Issue => issue(repo, id)?,
+        .Pull => pull(repo, id)?,
         .Files => files(repo, id, change) ?? pull(repo, id)?,
         .Commit => commit(repo, cards.after_last(arg, "/"), change)?,
         .Compare => compare(repo, arg, change)?,
         .Release => release(repo, arg)?,
         .Discussion => discussion(repo, id)?,
     }
-    if kind is .File | .Commit && is_full_hash(id) { found.keep_s = 3_600 }
+    let is_fixed = kind is .File | .Commit && is_full_hash(id)
+    if is_fixed && found.keep_s != PARTIAL_S { found.keep_s = 3_600 }
     found
 }
 
-pub struct Author { pub login: str = "", pub avatar: str = "" }
+pub struct Author { pub name: str = "", pub avatar: str = "" }
 
-pub fn Author.of(user: std.json.Cursor) -> Author {
-    Author { login: json.text(user, ["login"]) ?? "", avatar: json.text(user, ["avatarUrl"]) ?? "" }
+pub fn Author.of(found: Option<std.json.Cursor>) -> Author {
+    let .Some(user) = found else { return Author {} }
+    let login = json.text(user, ["login"]) ?? ""
+    let name = if login == "" { json.text(user, ["displayName"]) ?? "" } else { "@$login" }
+    Author { name, avatar: json.text(user, ["avatarUrl"]) ?? "" }
 }
 
 pub fn preview(
@@ -39,7 +62,7 @@ pub fn preview(
         story: content.Story {
             title: words.excerpt(title, 240, 1)
             text: words.excerpt(body, 1200, 16)
-            handle: if author.login == "" { .None } else { .Some("@${author.login}") }
+            handle: if author.name == "" { .None } else { .Some(author.name.clone()) }
             avatar: web.cdn_url(author.avatar, ["avatars.githubusercontent.com"])
             published
         }
@@ -56,6 +79,11 @@ pub fn counted(n: u64, unit: str) -> str { "${words.compact(n)} $unit${if n == 1
 pub fn cut(text: view str, mark: str) -> (str, str) from {} {
     let pair = text.split_once(mark) ?? return ("$text", "")
     (pair.before, pair.after)
+}
+
+pub fn between(text: str, start: str, end: str) -> str {
+    let from = (text.find(start) ?? return "") + start.len()
+    "${text[from..text.find_from(end, from) ?? return ""]}"
 }
 
 pub fn without_last(title: str, mark: str) -> str { title[..title.rfind(mark) ?? title.len()].clone() }

@@ -12,7 +12,7 @@ pub fn Remark.of(tags: Vec<markup.Tag>) -> Remark {
     let found = Remark {}
     for i in 0..tags.len() {
         let tag = tags[i]
-        if found.author.login == "" { found.author = named(tag) }
+        if found.author.name == "" { found.author = named(tag) }
         if found.published is .None { found.published = words.seconds(tag.attr("datetime") ?? "") }
         if tag.has_class("markdown-body") {
             found.body = prose(std.text.join(markup.text(tags, i), ""))
@@ -27,10 +27,10 @@ priv fn named(tag: markup.Tag) -> Author {
         let path = (tag.attr("href") ?? "").strip_prefix("/") ?? return Author {}
         let login = cards.after_last(path, "/")
         let avatar = if login == path { "https://avatars.githubusercontent.com/$login?s=96" } else { "" }
-        return Author { login, avatar }
+        return Author { name: "@$login", avatar }
     }
-    let login = (tag.attr("alt") ?? "").strip_prefix("@") ?? return Author {}
-    if tag.is("img") { Author { login, avatar: tag.attr("src") ?? "" } } else { Author {} }
+    let name = tag.attr("alt") ?? ""
+    if tag.is("img") && name.starts_with("@") { Author { name, avatar: tag.attr("src") ?? "" } } else { Author {} }
 }
 
 priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
@@ -51,7 +51,7 @@ priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.U
     if anchor.starts_with("discussion_r") {
         let (place, text) = thread(shown[..shown.find("id=\"$anchor\"") ?? 0]) ?? fail .Missing
         title = place
-        details.code = .Some(.Patch { path: "", text, start: .None })
+        if text != "" { details.code = .Some(.Patch { path: "", text, start: .None }) }
     }
     preview(details, title, found.body, found.author, found.published)
 }

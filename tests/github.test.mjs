@@ -4,9 +4,17 @@ import { fixture, site } from './site.mjs'
 
 const pages = JSON.parse(fixture('github.json'))
 const axum = 'https://github.com/tokio-rs/axum'
+const moves = {
+  '/tokio-rs/axum/issues/2435': '/tokio-rs/axum/pull/2435',
+  '/BurntSushi/ripgrep/pull/1000': '/BurntSushi/ripgrep/issues/1000',
+  '/old/name/issues/1000': '/BurntSushi/ripgrep/issues/1000',
+  '/swiftlang/swift/blob/release/5.10/docs': '/swiftlang/swift/tree/release/5.10/docs'
+}
 
 function web(url, request) {
   const page = pages[url.host + url.pathname + url.search]
+  const move = request.headers.get('accept') === 'text/html' && moves[url.pathname]
+  if (move) return new Response(null, { status: 302, headers: { Location: 'https://github.com' + move } })
   if (!page) return new Response('Not Found', { status: 404 })
   const isFragment = /page_data|hovercard|timeline_focused_item|_sidebar/.test(url.pathname)
   assert.equal(request.headers.get('x-requested-with'), isFragment ? 'XMLHttpRequest' : null)
@@ -77,10 +85,16 @@ test('a repository links its chapters and tabs', async t => {
   assert.equal(texts[1], `[160 releases](${rust}/releases) · [352.9K commits](${rust}/commits) · [5K+ issues](${rust}/issues) · [1.6K PRs](${rust}/pulls)`)
 })
 
-test('an issue number that is a pull request shows the pull request, and the other way round', async t => {
+test('a link that GitHub redirects shows the page where it ends', async t => {
   const pull = await preview(t, axum + '/issues/2435')
   assert.ok(pull.alt.includes('Pull request #2435 · Merged') && pull.texts.at(-1).includes(`[Diff](${axum}/pull/2435/files)`))
   assert.ok((await preview(t, 'https://github.com/BurntSushi/ripgrep/pull/1000')).alt.includes('Issue #1000 · Completed'))
+  assert.ok((await preview(t, 'https://github.com/old/name/issues/1000')).alt.includes('BurntSushi/ripgrep · Issue #1000 · Completed'))
+  assert.ok((await preview(t, 'https://github.com/swiftlang/swift/blob/release/5.10/docs')).alt.includes('docs/\nABI/'))
+})
+
+test('a comment that is gone shows its issue', async t => {
+  assert.ok((await preview(t, 'https://github.com/BurntSushi/ripgrep/issues/1000#issuecomment-1')).alt.includes('Issue #1000 · Completed'))
 })
 
 test('a preview survives missing side fragments', async t => {
