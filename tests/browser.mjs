@@ -4,8 +4,13 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
+import { sleep } from './site.mjs'
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' }
+
+export async function until(check) {
+  while (!await check().catch(() => false)) await sleep(100)
+}
 
 export async function host(t, assets) {
   const site = { assets, changed: {}, offline: false, asked: [] }

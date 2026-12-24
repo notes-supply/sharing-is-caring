@@ -2,16 +2,21 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { browser, host } from './browser.mjs'
-import { sleep } from './site.mjs'
+import { browser, host, until } from './browser.mjs'
 
 const assets = fileURLToPath(new URL('../assets', import.meta.url))
+const timeout = 60_000
 
-test('a returning visitor opens links without the site and gets a new parser by clicking', async t => {
+async function visitor(t) {
   const site = await host(t, assets)
-  const { open, run } = await browser(t)
-  await open(site.url)
-  await run('navigator.serviceWorker.ready.then(() => {})')
+  const tab = await browser(t)
+  await tab.open(site.url)
+  await tab.run('navigator.serviceWorker.ready.then(() => {})')
+  return { site, ...tab }
+}
+
+test('a returning visitor opens links without the site and gets a new parser by clicking', { timeout }, async t => {
+  const { site, open } = await visitor(t)
   site.offline = true
   assert.equal(await open(site.url + '/x/jack/20?s=19'), 'https://x.com/jack/status/20')
 
@@ -19,23 +24,23 @@ test('a returning visitor opens links without the site and gets a new parser by 
   site.changed['parser.js'] = parser.replace(/(call\('destination'.*\))/, "$1.then(url => url + '?new')")
   site.offline = false
   site.asked.length = 0
-  await open(site.url + '/x/jack/21')
-  await sleep(3000)
-  assert.ok(site.asked.includes('/parser.js') && !site.asked.includes('/x/jack/21'), site.asked.join())
-  site.offline = true
-  assert.equal(await open(site.url + '/x/jack/22'), 'https://x.com/jack/status/22?new')
+  assert.equal(await open(site.url + '/x/jack/21'), 'https://x.com/jack/status/21')
+  await until(async () => site.asked.includes('/parser.wasm.js'))
+  await until(async () => await open(site.url + '/x/jack/22') === 'https://x.com/jack/status/22?new')
+  assert.ok(!site.asked.includes('/x/jack/21'))
 })
 
-test('the service worker keeps shared text on the device and leaves other requests to the site', async t => {
-  const site = await host(t, assets)
-  const { open, run } = await browser(t)
-  await open(site.url)
-  await run('navigator.serviceWorker.ready.then(() => {})')
+test('the service worker keeps shared text on the device and leaves other requests to the site', { timeout }, async t => {
+  const { site, open, run } = await visitor(t)
   const link = 'https://soundcloud.com/excision/robokitty?x=1&y=a+b#t=1:23'
-  for (const fields of [{ url: link }, { title: 'Robo Kitty', text: 'Robo Kitty\n' + link }, { title: link },
-    { text: 'Just text' }]) {
+  for (const [fields, wanted] of [
+    [{ url: link }, link],
+    [{ title: 'Robo Kitty', text: 'Robo Kitty\n' + link }, link],
+    [{ title: link }, link],
+    [{ text: 'Just text' }, '']
+  ]) {
     await open(site.url)
-    site.asked.length = 0
+    await until(() => run('document.readyState === "complete"'))
     await run(`{
       const form = document.body.appendChild(document.createElement('form'))
       form.method = 'POST'
@@ -47,13 +52,11 @@ test('the service worker keeps shared text on the device and leaves other reques
       }
       form.submit()
     }`)
-    await sleep(500)
-    const wanted = fields.text === 'Just text' ? '' : link
-    assert.equal(await run('document.querySelector("input").value'), wanted)
-    assert.ok(!site.asked.includes('/receive'))
+    const shown = 'document.querySelector("input").value + document.querySelector("output").textContent'
+    await until(async () => await run(shown) === (wanted || 'Share a public link from another app.'))
   }
+  assert.ok(!site.asked.includes('/receive'))
   for (const path of ['/index.md', '/example.org/a', '/on.soundcloud.com/Token', '/media/instagram/abc/1.jpg']) {
-    site.asked.length = 0
     assert.equal(await open(site.url + path), site.url + path)
     assert.ok(site.asked.includes(path))
   }

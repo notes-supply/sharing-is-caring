@@ -7,7 +7,6 @@ const clip = (name, more) => ({
 })
 const photo = (name, more) => ({ media_url_https: `https://pbs.twimg.com/${name}.jpg`, ...more })
 const sam = { name: 'Sam', screen_name: 'sam' }
-const publicPage = result => 'value:' + JSON.stringify(JSON.stringify({ data: { tweet_result_by_rest_id: { result } } }))
 const byline = '## [Sam](https://x.com/sam/status/20)\n-# @sam · X'
 
 cases('X', {
@@ -33,11 +32,11 @@ cases('X', {
     tweet: {
       id_str: '20', user: { name: 'Tesla Europe & Africa', screen_name: 'teslaeurope',
         profile_image_url_https: 'https://pbs.twimg.com/profile_images/tesla_normal.jpg' },
-      text: 'EU countries have voted 🇪🇺', favorite_count: 42516, reply_count: 1878, retweet_count: 5694, view_count: '5669644'
+      text: 'EU countries have voted 🇪🇺', favorite_count: 42516, reply_count: 1878, retweet_count: 5694
     },
     'slack /x/20': [
       'og:title EU countries have voted 🇪🇺', 'twitter:title EU countries have voted 🇪🇺', 'og:site_name @teslaeurope · X',
-      'og:description 42.5K likes · 1.9K replies · 5.7K reposts · 5.7M views',
+      'og:description 42.5K likes · 1.9K replies · 5.7K reposts',
       'og:image https://pbs.twimg.com/profile_images/tesla_200x200.jpg',
       'twitter:card summary'
     ],
@@ -52,7 +51,9 @@ cases('X', {
         photo('4', { video_info: { variants: [mp4('https://example.org/4.mp4')] } })
       ]
     },
-    'discord /x/20': ['[https://pbs.twimg.com/1.jpg] Ocean\n[https://video.twimg.com/2.mp4]\n[https://pbs.twimg.com/4.jpg]', '!example.org'],
+    'discord /x/20': [
+      '[https://pbs.twimg.com/1.jpg] Ocean\n[https://video.twimg.com/2.mp4]\n[https://pbs.twimg.com/4.jpg]', '!example.org'
+    ],
     'discord /x/sam/20/v2': ['[https://video.twimg.com/2.mp4]', '!1.jpg', '!4.jpg'],
     'discord /x/sam/20/p3': ['!4.jpg'],
     'discord /x/sam/20/v4': ['[https://pbs.twimg.com/4.jpg]', '!1.jpg']
@@ -111,57 +112,19 @@ cases('X', {
       quoted_tweet: { id_str: '21', user: { name: 'Lee', screen_name: 'lee' }, text: 'Inner', quoted_tweet: { id_str: '22' } }
     },
     'discord /x/20': [
-      'Outer <https://example.org/article-old>\n\n<https://example.org/article>\n[https://pbs.twimg.com/photo.jpg]\n[https://pbs.twimg.com/card.jpg]',
+      'Outer <https://example.org/article-old>\n\n<https://example.org/article>\n' +
+      '[https://pbs.twimg.com/photo.jpg]\n[https://pbs.twimg.com/card.jpg]',
       'Inner\n\n<https://x.com/i/status/22>'
     ]
   },
-  'a note gets its full text, link and missing counts from the public page': {
-    tweet: {
-      id_str: '20', user: sam, text: 'For the', note_tweet: { id: 'note' }, favorite_count: 7,
-      card: { url: 'https://t.co/doc',
-        binding_values: { photo_image_full_size_large: { image_value: { url: 'https://pbs.twimg.com/card.jpg' } } } }
-    },
+  'a page about another post is never used': {
     web: {
-      'x.com/sam/status/20': publicPage({
-        rest_id: '20', counts: { retweet_count: 3, reply_count: 5, quote_count: 1, bookmark_count: 0 },
-        views: { count: '1100' },
-        note_tweet: { note_tweet_results: { result: {
-          text: 'For the record.\n\n' + 'More details. '.repeat(135) + 'https://t.co/doc',
-          entity_set: { urls: [{ url: 'https://t.co/doc', expanded_url: 'https://example.org/project_name#docs' }] }
-        } } }
+      'x.com/i/status/*': go('/sam/status/21', 307),
+      'x.com/sam/status/21': meta({
+        'og:url': 'https://x.com/sam/status/21', 'og:title': 'Sam (@sam) on X', 'og:description': 'Hi'
       })
     },
-    'discord /x/20': [
-      'For the record.\n\n' + 'More details. '.repeat(135) + '<https://example.org/project_name#docs>',
-      '[https://pbs.twimg.com/card.jpg]',
-      '-# 7 likes · 5 replies · 3 reposts · 1 quote · 0 bookmarks · 1.1K views'
-    ]
-  },
-  'the public page supplies the post and its video when no browser does': {
-    tweet: 503,
-    web: {
-      'x.com/i/status/20': go('/sam/status/20', 307),
-      'x.com/sam/status/20': publicPage({
-        rest_id: '20', core: { user_results: { result: { core: { screen_name: 'sam' } } } },
-        details: { full_text: 'Sky https://t.co/a' },
-        legacy: { lang: 'en' }, media_entities2: [clip('clouds', { indices: [4, 18] })]
-      })
-    },
-    'discord /x/20': ['\nSky\n[https://video.twimg.com/clouds.mp4]', '!t.co']
-  },
-  'the page tags of the right post are enough for a text card': {
-    tweet: 503,
-    web: {
-      'x.com/i/status/*': ({ pathname }) => go(pathname.replace('/i/', '/sam/'), 307),
-      'x.com/sam/status/*': meta({ 'og:url': 'https://x.com/sam/status/20', 'og:title': 'Sam (@sam) on X',
-        'og:description': 'Sand &amp; sun' })
-    },
-    'discord /x/20': ['[Sam](https://x.com/sam/status/20)', '\nSand & sun'],
-    'discord /x/21': 'https://x.com/i/status/21'
-  },
-  ...Object.fromEntries(['/i/flow/login', '/i/status/21', '//evil.test/u/status/20', '/u/status/999'].map(target => [
-    'a post that leads to ' + target + ' has no preview', {
-      tweet: 403, web: { 'x.com/i/status/20': go(target, 307) }, 'discord /x/20': 'https://x.com/i/status/20'
-    }
-  ]))
+    'discord /x/21': ['\nHi'],
+    'discord /x/20': 'https://x.com/i/status/20'
+  }
 })

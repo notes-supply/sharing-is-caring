@@ -14,6 +14,7 @@ const appLink = /on\.soundcloud\.com|\/s\/|\bv[mt]\.tiktok\.com|tiktok\.com\/t\/
 const entities = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x27': "'" }
 
 export const go = (location, status = 302) => new Response(null, { status, headers: { location } })
+export const image = () => new Response(new Uint8Array(8), { headers: { 'content-type': 'image/png' } })
 export const meta = tags => '<head>' + Object.entries(tags).map(([name, content]) =>
   `<meta ${name.includes(':') ? 'property' : 'name'}="${name}" content="${content}">`).join('') + '</head>'
 export const embedded = data => `<script data-target="react-app.embeddedData">${JSON.stringify(data)}</script>`

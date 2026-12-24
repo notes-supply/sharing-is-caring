@@ -1,7 +1,7 @@
 import { cases, go } from '../cases.mjs'
 
-const page = (hydratable, data) => ({ href }) =>
-  `<script>window.__sc_hydration = ${JSON.stringify([{ hydratable, data: { sharing: 'public', permalink_url: href, ...data } }])};</script>`
+const page = (hydratable, data) => ({ href }) => '<script>window.__sc_hydration = ' +
+  JSON.stringify([{ hydratable, data: { sharing: 'public', permalink_url: href, ...data } }]) + ';</script>'
 const track = 'https://soundcloud.com/excision/robokitty'
 const song = (title, path, more) => ({
   title, permalink_url: 'https://soundcloud.com/' + path, sharing: 'public', full_duration: 215253, duration: 30000, ...more
@@ -33,7 +33,7 @@ cases('SoundCloud', {
     'preview /sc/excision/robokitty?t=83': ['discord_message ' + [
       '**Excision** · 4:10 · Timestamp 1:23 · From Codename X · Dubstep · Explicit',
       '-# Released 3 Feb 2015 · Test Recordings · Written by J. Abel',
-      '1.4M plays · 32.9K likes · 3.8K reposts · 404 comments',
+      '1.4M plays · 32.9K likes · 404 comments · 3.8K reposts',
       track + '#t=1:23'
     ].join('\n')],
     'slack /sc/excision/robokitty': ['og:title Robo Kitty', 'Codename X', '1.4M plays', '!From 1:23'],

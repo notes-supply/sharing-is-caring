@@ -12,8 +12,10 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 test('every example in the guides shortens as written and opens a site', async () => {
   const { requestBody, responses } = JSON.parse(read('assets/openapi.json')).paths['/link'].post
   const examples = [[requestBody.content['text/plain'].example, responses[200].content['text/plain'].example]]
-  for (const [, link, path] of read('assets/index.md').matchAll(/^\| `(https:\/\/[^`]+)` \| `(\/[^`]+)` \|$/gm)) examples.push([link, path])
-  for (const [, link, path] of read('README.md').matchAll(/^\| `(https:\/\/[^`]+)` \| \[.*?\]\(https:\/\/sharing\.sh(\/[^)]+)\)/gm)) examples.push([link, path])
+  for (const guide of ['assets/index.md', 'README.md']) {
+    const rows = read(guide).matchAll(/^\| `(https:\/\/[^`]+)` \| (?:`|\[.*?\]\(https:\/\/sharing\.sh)(\/[^`)]+)/gm)
+    examples.push(...Array.from(rows, ([, link, path]) => [link, path]))
+  }
   assert.ok(examples.length >= 29)
   for (const [link, path] of examples) {
     assert.equal(await shorten(link), path)
