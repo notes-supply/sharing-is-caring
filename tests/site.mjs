@@ -67,7 +67,7 @@ export function inspect() {
 }
 `
 
-export async function site(t, { browser, web = () => new Response(null, { status: 503 }), limited = false, patch = {} } = {}) {
+export async function site(t, { browser, web = () => new Response(null, { status: 503 }), patch = {} } = {}) {
   const calls = []
   const names = ['index', 'sandbox', 'post', 'widget']
   const sources = Object.fromEntries(names.map(name => [name + '.js', built(name + '.js').toString()]))
@@ -97,7 +97,7 @@ export async function site(t, { browser, web = () => new Response(null, { status
           return web(url, request)
         }
         const body = await request.json()
-        if (url.pathname === '/limit') return new Response(null, { status: limited ? 429 : 200 })
+        if (url.pathname === '/limit') return new Response()
         calls.push(url.pathname === '/close' ? 'close' : body.engine)
         return url.pathname === '/close' ? new Response() : browser(body)
       } } }
