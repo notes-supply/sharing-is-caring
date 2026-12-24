@@ -12,8 +12,9 @@ test "text splits at every kind of space" {
     assert split(" a\u{a0}\tb\n\u{3000}c") == ["a", "b", "c"] && split(" ").is_empty()
 }
 
-test "dates before 1970 are right" {
+test "every number has a date" {
     assert date(0) == "1 Jan 1970" && date(-1) == "31 Dec 1969" && date(1_766_350_000) == "21 Dec 2025"
+    assert date(std.i64.MAX) == "31 Dec 9999" && date(std.i64.MIN) == "2 Jan -6060"
     assert seconds("2025-12-21T20:46:40Z") == .Some(1_766_350_000) && seconds("yesterday") is .None
 }
 

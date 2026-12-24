@@ -47,7 +47,7 @@ pub fn component(post: page.social.Post, origin: str) -> Option<str> {
     if shown.len() <= page.MAX_BYTES { .Some(shown) } else { .None }
 }
 
-priv fn spent(post: page.social.Post, origin: str, plan: Plan) -> u64 { draw(post, origin, plan, "…", "").len() }
+priv fn spent(post: page.social.Post, origin: str, plan: Plan) -> u64 { draw(post, origin, plan, " ", "").len() }
 
 priv fn draw(post: page.social.Post, origin: str, plan: Plan, text: str, inner: str) -> str {
     let story = post.story
