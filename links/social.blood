@@ -148,7 +148,7 @@ priv fn reddit(id: view str, comment: view str) -> Link fails { NotFound } {
 }
 
 priv fn is_reddit(host: view str) -> bool {
-    host is "reddit.com" | "www.reddit.com" | "old.reddit.com" | "np.reddit.com" | "m.reddit.com"
+    host is "reddit.com" | "old.reddit.com" | "np.reddit.com" | "m.reddit.com"
 }
 
 priv fn reddit_path(url: Url) -> Link fails { NotFound } {

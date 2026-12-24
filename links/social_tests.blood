@@ -59,7 +59,6 @@ test "Reddit rejects invalid post and comment paths" {
         "reddit.com/comments/1/%00"
         "redd.it/"
         "redd.it/id/slug"
-        "www.redd.it/123"
     ] {
         assert (try Link.parse(input)).is_err()
     }

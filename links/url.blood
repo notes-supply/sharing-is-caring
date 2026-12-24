@@ -54,6 +54,10 @@ priv fn without_slash(text: view str) -> view str {
     if text.starts_with("/") { text[1..] } else { text }
 }
 
+priv fn without_www(host: view str) -> view str {
+    if host.starts_with("www.") { host[4..] } else { host }
+}
+
 priv fn path_of(text: view str, slashes: u64) -> view str {
     let path = cut(cut(text, '#').0, '?').0
     let end = path.len()
