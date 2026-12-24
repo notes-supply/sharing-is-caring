@@ -70,12 +70,14 @@ test('a trap gives the crawler the link and is not remembered', async t => {
   assert.equal(headers.get('cache-control'), 'no-store')
 })
 
-test('idle instances stay within their share of memory', async t => {
+test('a crowd of crawlers gets previews and then links, and leaves little memory in use', async t => {
   const { read, memory } = await site(t, { web: async url => {
-    await sleep(200)
-    return embed(url) ? new Response('') : new Response(page + ' '.repeat(1.9e6))
+    await sleep(300)
+    return embed(url) ? new Response('') : new Response(page + ' '.repeat(5e5))
   } })
-  await Promise.all(Array.from({ length: 24 }, (_, i) => read('/p/CmUv48D' + String.fromCharCode(65 + i) + 'vxd')))
+  const crowd = await Promise.all(Array.from({ length: 90 }, (_, i) => read('/p/CmUv48D' + (10 + i) + 'xd')))
+  const count = wanted => crowd.filter(({ status }) => status === wanted).length
+  assert.ok(count(200) > 30 && count(307) > 0 && count(200) + count(307) === 90, count(200) + ' previews')
   const kept = await memory()
   assert.ok(kept.length > 0)
   assert.ok(kept.reduce((sum, { memory }) => sum + memory, 0) <= 16 << 20)

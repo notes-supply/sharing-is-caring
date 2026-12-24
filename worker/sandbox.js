@@ -6,7 +6,11 @@ const ENDED = -1
 const TIMED_OUT = -2
 const OFFLINE = -3
 const MOST_IDLE_BYTES = 16 * 1024 * 1024
+const MOST_BUSY_BYTES = 64 * 1024 * 1024
 const idle = []
+const busy = new Set()
+
+const size = sandboxes => sandboxes.reduce((sum, { wasm }) => sum + wasm.memory.buffer.byteLength, 0)
 
 const suspending = run => new WebAssembly.Suspending(run)
 const fields = lines => {
@@ -118,11 +122,9 @@ class Sandbox {
     this.wasm.blood_free(this.input, this.capacity)
     const { response } = this
     this.job = this.sources = this.arrived = this.response = this.answered = this.wake = null
-    if (idle.reduce((sum, { size }) => sum + size, this.size) <= MOST_IDLE_BYTES) idle.push(this)
+    if (size([this, ...idle]) <= MOST_IDLE_BYTES) idle.push(this)
     return response
   }
-
-  get size() { return this.wasm.memory.buffer.byteLength }
 
   trapped(error) {
     const at = this.wasm.__blood_last_trap_ptr() >>> 0
@@ -133,13 +135,16 @@ class Sandbox {
 
 export const open = (input, job) => (idle.pop() ?? new Sandbox()).begin(input, job)
 
+export const isFull = () => size([...busy]) > MOST_BUSY_BYTES
+
 export function run(name, sandbox) {
   const { job, wasm, input, length } = sandbox
   const answered = new Promise(resolve => { sandbox.answered = resolve })
+  busy.add(sandbox)
   const finished = WebAssembly.promising(wasm[name])(input, length).then(() => sandbox.end(), error => {
     sandbox.trapped(error)
     throw error
-  })
+  }).finally(() => busy.delete(sandbox))
   job.waitUntil(finished.catch(() => {}))
   return Promise.race([answered, finished])
 }

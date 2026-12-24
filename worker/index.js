@@ -1,4 +1,4 @@
-import { open, run } from './sandbox.js'
+import { isFull, open, run } from './sandbox.js'
 
 export { PublicPost } from './post.js'
 
@@ -19,7 +19,9 @@ export default {
     const link = () => open(input, job).call('edge_fallback')
     try {
       const sandbox = open(input, job)
-      return sandbox.call('edge_redirect') ?? run('edge_answer', sandbox).catch(link).catch(unavailable)
+      const redirect = sandbox.call('edge_redirect')
+      if (redirect) return redirect
+      return isFull() ? sandbox.call('edge_fallback') : run('edge_answer', sandbox).catch(link).catch(unavailable)
     } catch {
       return unavailable()
     }
