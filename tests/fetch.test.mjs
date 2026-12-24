@@ -18,6 +18,16 @@ test('an error answer counts as soon as its status is known', async t => {
   }
 })
 
+test('every request says that it accepts any type', async t => {
+  const accepted = []
+  const { read } = await site(t, { web: (url, request) => {
+    accepted.push(request.headers.get('Accept'))
+    return embed(url) ? new Response('') : new Response(page)
+  } })
+  await read('/p/' + code)
+  assert.deepEqual(accepted, ['*/*', '*/*'])
+})
+
 test('a stalled page ends at its time limit', async t => {
   const { read } = await site(t, { web: () => stalled() })
   const { status, ms } = await read('/p/' + code)

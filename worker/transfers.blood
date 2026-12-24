@@ -18,7 +18,7 @@ priv fn start(get: web.Get) -> Call needs { Js } {
         call.done = .Some(.Err(.Timeout))
         return call
     }
-    let headers: Vec<(str, str)> = [("User-Agent", get.agent())]
+    let headers: Vec<(str, str)> = [("User-Agent", get.agent()), ("Accept", "*/*")]
     if get.header is .Some(pair) { headers.push(pair.clone()) }
     call.id = Js.fetch(get.url, lines(headers), ms.to_u32())
     call
