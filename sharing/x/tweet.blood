@@ -5,7 +5,7 @@ priv const GOOD_BITRATE: u64 = 4_000_000
 
 priv struct Related { address: Address, repost: bool, shown: bool = false }
 
-pub fn is_private(raw: [u8]) -> bool {
+pub fn is_private(raw: str) -> bool {
     let tweet = std.json.Cursor.new(raw)
     json.text(tweet, ["__typename"]) == .Some("TweetTombstone") || is_protected(tweet)
 }
@@ -14,7 +14,7 @@ priv fn is_protected(tweet: std.json.Cursor) -> bool {
     json.at(tweet, ["user", "protected"]) is .Some(flag) && (flag.as_bool() ?? false)
 }
 
-pub fn parse(raw: [u8], id: str, page: str) -> Option<content.Preview> {
+pub fn parse(raw: str, id: str, page: str) -> Option<content.Preview> {
     let tweet = std.json.Cursor.new(raw)
     if json.text(tweet, ["id_str"])? != id { return .None }
     let extra: content.Extra = .Nothing
@@ -77,9 +77,8 @@ priv fn show(tweet: std.json.Cursor, link: Option<Related>, page: str) -> Option
     let quoting = link is .Some(l) && l.shown
     if !quoting && text == "" && media.is_empty() { return .None }
     let language = json.text(tweet, ["lang"]) ?? ""
-    let avatar = json.text(tweet, ["user", "profile_image_url_https"]) ?? ""
     .Some(content.Story {
-        avatar: web.cdn_url(avatar.replace("_normal.", "_200x200."), ["pbs.twimg.com"]),
+        avatar: avatar(json.text(tweet, ["user", "profile_image_url_https"]) ?? ""),
         published: words.seconds(json.text(tweet, ["created_at"]) ?? ""),
         language: if language.len() == 2 { .Some(language) } else { .None },
         text,
@@ -128,7 +127,7 @@ priv fn card_picture(tweet: std.json.Cursor) -> Option<content.Media> {
 }
 
 priv fn continued(raw: str, page: str, address: Address) -> Option<str> {
-    let full = record(page, address)?.text
+    let full = full_text(page, address)?
     let shown = markup.decode_entities(raw).trim()
     while (try shown.rfind(SHORT)) is .Ok(from) && next_link(shown, from) is .Some((_, to)) && to == shown.len() {
         shown = shown[..from].trim()

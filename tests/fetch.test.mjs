@@ -33,7 +33,6 @@ test('an entry that cannot be read is fetched again', async t => {
   await read('/p/' + code)
   assert.equal(calls.length, asked)
   const [[name, key]] = await kept()
-  assert.match(name, /^previews-\d+$/)
   const { body: saved } = await cached(name, key)
   for (const body of [Buffer.concat([saved, Buffer.alloc(1)]), saved.subarray(0, -1), '{}', '']) {
     await keep(name, key, body)
@@ -42,6 +41,26 @@ test('an entry that cannot be read is fetched again', async t => {
     assert.equal(calls.length, asked)
     await sleep(50)
   }
+})
+
+test('an expired preview is served at once, then refreshed once', async t => {
+  const outcomes = [[() => new Response(page.replace('Text', 'Later')), 'Later'], [() => new Response(null, { status: 503 }), 'Text'], [() => new Response(null, { status: 404 }), undefined]]
+  await Promise.all(outcomes.map(async ([next, expected]) => {
+    let answer = () => new Response(page)
+    const { read, calls, later } = await site(t, { web: url => embed(url) ? new Response('') : answer() })
+    const text = async () => (await read('/p/' + code)).body.toString().match(/og:description" content="(\w+)/)?.[1]
+    assert.equal(await text(), 'Text')
+    await later(301)
+    answer = () => sleep(500).then(next)
+    calls.length = 0
+    const start = performance.now()
+    assert.deepEqual([await text(), await text()], ['Text', 'Text'])
+    assert.ok(performance.now() - start < 400)
+    await sleep(800)
+    assert.equal(calls.length, 2)
+    assert.equal(await text(), expected)
+    assert.equal(calls.length, 2)
+  }))
 })
 
 test('a trap gives the crawler the link and is not remembered', async t => {

@@ -26,12 +26,36 @@ test('crawlers of one post share one browser and its answer', async t => {
   assert.deepEqual(calls, ['chromium', 'close', 'x.com/OpenAI/status/' + openai])
 })
 
-test('without a browser the post comes from public pages and is not kept', async t => {
-  const { read, calls } = await site(t, { limited: true, web: pages })
+test('without a browser the post comes from public pages and is completed a minute later', async t => {
+  let busy = true
+  const web = url => pages(url)
+  const { read, calls, later } = await site(t, { web, browser: () => busy ? new Response(null, { status: 429 }) : post('thso')() })
   const { body } = await read('/x/' + thso)
   assert.match(body.toString(), /@thsottiaux/)
+  await sleep(100)
+  busy = false
+  calls.length = 0
   await read('/x/' + thso)
-  assert.equal(calls.filter(call => call.startsWith('publish')).length, 2)
+  assert.deepEqual(calls, [])
+  await later(61)
+  assert.deepEqual((await read('/x/' + thso)).body, body)
+  await sleep(500)
+  assert.deepEqual(calls, ['chromium', 'close'])
+  assert.notDeepEqual((await read('/x/' + thso)).body, body)
+})
+
+test('an expired post is served at once everywhere', async t => {
+  let wait = 0
+  const { read, calls, later, forget } = await site(t, { browser: () => post('thso', wait)() })
+  const { body } = await read('/x/' + thso)
+  wait = 900
+  await later(301)
+  await forget()
+  const again = await read('/x/' + thso)
+  assert.deepEqual(again.body, body)
+  assert.ok(again.ms < 400, again.ms + ' ms')
+  await sleep(1200)
+  assert.equal(calls.filter(call => call === 'chromium').length, 2)
 })
 
 test('a visitor never waits for X', async t => {
@@ -75,27 +99,27 @@ test('when everything stalls the crawler gets the link in time', async t => {
   assert.ok(ms < 6800, ms + ' ms')
 })
 
-test('a denied post has no preview and starts no second browser', async t => {
+test('a denied post starts one browser and is remembered', async t => {
   const { read, calls } = await site(t, { browser: () => Response.json({ result: { status: 404 } }), web: pages })
   assert.equal((await read('/x/' + openai)).status, 307)
+  await sleep(100)
+  const { status, ms } = await read('/x/' + openai)
+  assert.equal(status, 307)
+  assert.ok(ms < 200, ms + ' ms')
   assert.deepEqual(calls, ['chromium'])
 })
 
 const failures = {
-  'fails': source => source.replace('async refresh(version, id) {', "$& throw Error('failed')"),
-  'has another layout': source => source.replace('Number(version) !== layout', 'true'),
-  'never answers': source => source.replace('async refresh(version, id) {', '$& await new Promise(() => {})')
+  'fails': source => source.replace('async refresh(id) {', "$& throw Error('failed')"),
+  'has another layout': source => source.replace('Response((saved', "Response('{}' + (saved"),
+  'never answers': source => source.replace('async refresh(id) {', '$& await new Promise(() => {})')
 }
 for (const [name, change] of Object.entries(failures)) {
   test('the site reads the public page itself when the X object ' + name, async t => {
-    let up = false
-    const { read, calls } = await site(t, { web: url => up ? pages(url) : new Response(null, { status: 503 }), patch: { 'post.js': change } })
-    assert.equal((await read('/x/' + thso)).status, 307)
-    up = true
+    const { read } = await site(t, { browser: () => new Response(null, { status: 503 }), web: pages, patch: { 'post.js': change } })
     const { status, body, ms } = await read('/x/' + thso)
     assert.equal(status, 200)
     assert.match(body.toString(), /@thsottiaux/)
     assert.ok(ms < 6800, ms + ' ms')
-    assert.ok(!calls.includes('chromium'))
   })
 }

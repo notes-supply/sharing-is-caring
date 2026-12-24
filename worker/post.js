@@ -1,21 +1,14 @@
-import { layout, open, run } from './sandbox.js'
+import { open, run } from './sandbox.js'
 import { load } from './widget.js'
 
 const hosts = ['platform.twitter.com', 'cdn.syndication.twimg.com', 'abs.twimg.com']
-const lifetime = 300_000
-const refreshWindow = 120_000
+const denied = '{"__typename":"TweetTombstone"}'
 const after = ms => new Promise(resolve => setTimeout(resolve, ms))
 const within = (ms, task) => Promise.race([task, after(ms)]).catch(() => {})
 
-async function read(id, tweet = '') {
-  const [{ status, body }] = await run('edge_post', open(id + '\n' + tweet))
-  if (status === 502) throw Error('Post unavailable')
-  return { status, body }
-}
-
 export class PublicPost {
   constructor(ctx, env) {
-    Object.assign(this, { ctx, env, retry: 0 })
+    Object.assign(this, { ctx, env, version: 'post-' + env.VERSION?.id })
   }
 
   alarm() {
@@ -23,30 +16,21 @@ export class PublicPost {
   }
 
   async fetch(request) {
-    const [, version, id] = new URL(request.url).pathname.split('/')
-    if (Number(version) !== layout) throw Error('Another version')
-    const saved = await this.ctx.storage.get(version)
-    const now = Date.now()
-    const hit = saved?.until > now
-    if (!hit || (saved.until - now <= refreshWindow && now >= this.retry)) {
-      if (!this.pending) this.retry = now + 30_000
-      this.pending ??= this.refresh(version, id).finally(() => { this.pending = undefined })
-      this.ctx.waitUntil(this.pending)
+    const saved = await this.ctx.storage.get(this.version)
+    if (!(saved?.until > Date.now())) {
+      this.pending ??= this.refresh(new URL(request.url).pathname.slice(1)).finally(() => { this.pending = undefined })
+      this.ctx.waitUntil(this.pending.catch(() => {}))
     }
-    const { status = 200, preview, until = now } = hit ? saved : await this.pending
-    return new Response(preview, { status, headers: { 'Cache-Control': 'max-age=' + Math.floor((until - now) / 1000) } })
+    return new Response((saved ?? await this.pending).entry)
   }
 
-  async refresh(version, id) {
-    const { status, body, lasting } = await this.find(id)
-    if (status === 404 || status === 410) await this.ctx.storage.deleteAll()
-    if (status !== 200) return { status }
-    const preview = await new Response(body).arrayBuffer()
-    if (!lasting) return { preview }
-    const until = Date.now() + lifetime
-    await this.ctx.storage.setAlarm(until)
-    await this.ctx.storage.put(version, { preview, until })
-    return { preview, until }
+  async refresh(id) {
+    const { entry, until, forget, lasting } = await this.find(id)
+    if (lasting) {
+      await this.ctx.storage.setAlarm(forget)
+      await this.ctx.storage.put(this.version, { entry, until })
+    }
+    return { entry }
   }
 
   async find(id) {
@@ -55,8 +39,16 @@ export class PublicPost {
     const browsed = Promise.any([first, second()])
     const early = await within(400, browsed)
     if (early) return early
-    const pages = read(id).catch(() => ({ status: 502 }))
+    const pages = this.read(id)
+    pages.catch(() => {})
     return await within(4250, browsed) ?? pages
+  }
+
+  async read(id, tweet = '') {
+    const response = await run('edge_post', open(id + '\n' + tweet, this.ctx))
+    if (response.status !== 200) throw Error('Post unavailable')
+    const [until, forget] = ['Until', 'Forget'].map(name => 1000 * response.headers.get(name))
+    return { entry: await response.arrayBuffer(), until, forget }
   }
 
   async widget(id, stateless = false) {
@@ -71,9 +63,9 @@ export class PublicPost {
     if (session) ctx.waitUntil(env.BROWSER.closeSession(session))
     if (!response.ok) throw Error('Browser unavailable')
     const { result } = await response.json()
-    if (result?.status >= 400 && result.status < 500) return { status: result.status }
-    if (!result?.body) throw Error('Post unavailable')
-    const tweet = result.base64Encoded ? new TextDecoder().decode(Uint8Array.from(atob(result.body), c => c.charCodeAt(0))) : result.body
-    return { ...await read(id, tweet), lasting: true }
+    const gone = result?.status === 404 || result?.status === 410
+    if (!gone && !result?.body) throw Error('Post unavailable')
+    const body = result.base64Encoded ? new TextDecoder().decode(Uint8Array.from(atob(result.body), c => c.charCodeAt(0))) : result.body
+    return { ...await this.read(id, gone ? denied : body), lasting: true }
   }
 }

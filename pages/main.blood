@@ -66,7 +66,7 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std
     }
     if args[0] == "pack" {
         for line in std.sys.Fs.read_text(args[1])?.lines() {
-            let packed = content.pack(.Some(std.json.decode<Row>(line)?.preview))
+            let packed = content.pack(content.Entry { until_s: std.u64.MAX, found: .Some(std.json.decode<Row>(line)?.preview) })
             std.sys.Stdio.write_out("${std.enc.base64_str(packed.view_of(), .Standard)}\n")?
         }
         return 0

@@ -54,37 +54,16 @@ test "an error status ends the transfer before its body" {
     assert shown(read(Get.prefix("", 2), 206, [], b"body", 4)) == "206 bo"
 }
 
-priv fn moved(follow: Follow, url: str, status: u16, to: str) -> str {
-    shown(read(Get { url: "$url", header: .Some(("Accept", "a/b")), follow }, status, [("location", "$to")], b"", 1))
-}
-
-test "a renamed GitHub page is followed only to the same route" {
-    assert moved(.GitHubPage, "https://github.com/a/b", 301, "https://github.com/c/d") == "to https://github.com/c/d"
-    assert moved(.GitHubPage, "https://github.com/a/b/pull/1", 301, "https://github.com/c/d/pull/1") == "to https://github.com/c/d/pull/1"
-    for to in ["https://github.com/c/d/pull/2", "https://github.com/c", "https://github.com/../d/pull/1", "https://example.org/c/d/pull/1", ""] {
-        assert moved(.GitHubPage, "https://github.com/a/b/pull/1", 301, to) == "Refused.Status { code: 301 }"
+test "one redirect within the same site is followed" {
+    let get = Get { url: "https://a.test/api/x?q=1", header: .Some(("Accept", "a/b")), read: .First(9) }
+    for (to, url) in [("/api/y?q=1", "https://a.test/api/y?q=1"), ("https://a.test/z", "https://a.test/z")] {
+        let .Some(moved) = next(get, 301, to) else { fail std.NotFound {} }
+        assert moved.url == url && moved.header == get.header && moved.read == get.read
+        assert next(moved, 301, "/again") is .None
+        assert shown(read(get, 307, [("location", "$to")], b"", 1)) == "to $url"
     }
-    assert moved(.GitHubPage, "https://github.com/a/b", 302, "https://github.com/c/d") == "Refused.Status { code: 302 }"
-    assert moved(.Nothing, "https://github.com/a/b", 301, "https://github.com/c/d") == "Refused.Status { code: 301 }"
-}
-
-test "a renamed Hub repository keeps its kind and query" {
-    for to in ["/api/models/c/d", "https://huggingface.co/api/models/c/d?x=1"] {
-        assert moved(.HubApi, "https://huggingface.co/api/models/a/b?expand=c", 307, to) == "to https://huggingface.co/api/models/c/d?expand=c"
-    }
-    for to in ["/api/datasets/c/d", "/api/models/c", "/api/models/c/d/e", "https://example.org/api/models/c/d"] {
-        assert moved(.HubApi, "https://huggingface.co/api/models/a/b", 307, to) == "Refused.Status { code: 307 }"
-    }
-    let get = Get { url: "https://huggingface.co/api/models/a/b", header: .Some(("Accept", "a/b")), follow: .HubApi }
-    assert get.moved(301, "/api/models/c/d") is .Some(next) && next.header is .None
-}
-
-test "a moved GitHub API answer names its new address in the body" {
-    let get = Get { url: "https://api.github.com/repos/a/b", follow: .GitHubApi }
-    let body = b"{\"message\":\"Moved Permanently\",\"url\":\"https://api.github.com/repositories/42/pulls/1\"}"
-    assert shown(read(get, 301, [], body, 7)) == "to https://api.github.com/repositories/42/pulls/1"
-    assert shown(read(get, 301, [], b"{\"message\":\"Moved Permanently\",\"url\":\"https://api.github.com/user\"}", 7)) == "Refused.Status { code: 301 }"
-    assert shown(read(get, 200, [], body, 7)).starts_with("200 {")
+    for to in ["", "https://a.test.evil/", "https://b.test/x", "http://a.test/x", "login"] { assert next(get, 302, to) is .None }
+    assert next(get, 200, "/x") is .None && next(Get { read: .Headers, ..get }, 301, "/x") is .None
 }
 
 priv layer Upstream.Limits: Upstream needs { std.sys.Clock } {

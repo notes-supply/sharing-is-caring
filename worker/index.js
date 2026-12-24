@@ -1,35 +1,24 @@
 import { open, run } from './sandbox.js'
-import { PublicPost } from './post.js'
 
-export { PublicPost }
+export { PublicPost } from './post.js'
 
 const unavailable = () => new Response('Unavailable.', { status: 503, headers: { 'Cache-Control': 'no-store' } })
 
-function click(request, agent, job, otherwise) {
-  const sandbox = open(request.method + '\n' + request.url + '\n' + agent, job)
-  try {
-    if (sandbox.wasm.edge_redirect(sandbox.input, sandbox.length)) return sandbox.end()
-  } catch (error) {
-    sandbox.trapped(error)
-    return unavailable()
-  }
-  return otherwise(sandbox)
-}
-
-function withoutPreview(request, job) {
-  const response = click(request, '', job, unavailable)
-  response.headers.set('Cache-Control', 'no-store')
-  return response
-}
-
 export default {
   fetch(request, env, ctx) {
+    const input = [request.method, request.url, request.headers.get('User-Agent') ?? ''].join('\n')
     const job = {
       request,
+      version: env.VERSION?.id,
       waitUntil: task => ctx.waitUntil(task),
-      post: async (path, signal) => env.POSTS.getByName(path.split('/')[1]).fetch('https://post/' + path, { signal })
+      post: (id, signal) => env.POSTS.getByName(id).fetch('https://post/' + id, { signal })
     }
-    return click(request, request.headers.get('User-Agent') ?? '', job, sandbox =>
-      run('edge_answer', sandbox).then(([response]) => response, () => withoutPreview(request, job)))
+    const link = () => open(input, job).call('edge_fallback')
+    try {
+      const sandbox = open(input, job)
+      return sandbox.call('edge_redirect') ?? run('edge_answer', sandbox).catch(link).catch(unavailable)
+    } catch {
+      return unavailable()
+    }
   }
 }

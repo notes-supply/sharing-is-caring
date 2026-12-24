@@ -23,21 +23,22 @@ class Sandbox {
     const env = {
       js_answer: (status, headers, headersLength, body, bodyLength) => {
         this.response = new Response(bodyLength ? this.bytes(body, bodyLength).slice() : null, { status, headers: fields(this.text(headers, headersLength)) })
+        this.answered?.(this.response)
       },
       js_now: () => Date.now(),
       js_keep: (name, nameLength, key, keyLength, value, valueLength, ttl) => {
-        const url = this.text(key, keyLength)
+        const url = this.address(key, keyLength)
         const entry = new Response(this.bytes(value, valueLength).slice(), { headers: { 'Cache-Control': 'public, max-age=' + ttl } })
-        this.job.waitUntil(caches.open(this.text(name, nameLength)).then(cache => cache.put(url, entry)))
+        this.job.waitUntil(this.cache(name, nameLength).then(cache => cache.put(url, entry)))
       },
       js_cached: (name, nameLength, key, keyLength) => {
-        const url = this.text(key, keyLength)
-        return this.open(caches.open(this.text(name, nameLength)).then(cache => cache.match(url)))
+        const url = this.address(key, keyLength)
+        return this.open(this.cache(name, nameLength).then(cache => cache.match(url)))
       },
       js_fetch: (url, urlLength, headers, headersLength, ms) => this.open(fetch(this.text(url, urlLength), {
         headers: fields(this.text(headers, headersLength)), redirect: 'manual', signal: AbortSignal.timeout(ms)
       })),
-      js_post: (path, length, ms) => this.open(this.job.post(this.text(path, length), AbortSignal.timeout(ms))),
+      js_post: (id, length, ms) => this.open(this.job.post(this.text(id, length), AbortSignal.timeout(ms))),
       js_visitor: () => this.open(Promise.resolve(this.job.request)),
       js_next: suspending(async () => {
         while (!this.arrived.length) await new Promise(resolve => { this.wake = resolve })
@@ -75,6 +76,8 @@ class Sandbox {
 
   bytes(at, length) { return new Uint8Array(this.wasm.memory.buffer, at >>> 0, length >>> 0) }
   text(at, length) { return decoder.decode(this.bytes(at, length)) }
+  address(key, length) { return new URL('/' + encodeURIComponent(this.text(key, length)), this.job.request.url).href }
+  cache(name, length) { return caches.open(this.text(name, length) + '-' + this.job.version) }
 
   open(pending) {
     const id = this.sources.push({}) - 1
@@ -101,10 +104,20 @@ class Sandbox {
     return this
   }
 
+  call(name) {
+    try {
+      this.wasm[name](this.input, this.length)
+    } catch (error) {
+      this.trapped(error)
+      throw error
+    }
+    return this.response && this.end()
+  }
+
   end() {
     this.wasm.blood_free(this.input, this.capacity)
     const { response } = this
-    this.job = this.sources = this.arrived = this.response = this.wake = null
+    this.job = this.sources = this.arrived = this.response = this.answered = this.wake = null
     if (idle.reduce((sum, { size }) => sum + size, this.size) <= MOST_IDLE_BYTES) idle.push(this)
     return response
   }
@@ -120,15 +133,15 @@ class Sandbox {
 
 export const open = (input, job) => (idle.pop() ?? new Sandbox()).begin(input, job)
 
-export async function run(name, sandbox) {
-  try {
-    const status = await WebAssembly.promising(sandbox.wasm[name])(sandbox.input, sandbox.length)
-    return [sandbox.end(), status]
-  } catch (error) {
+export function run(name, sandbox) {
+  const { job, wasm, input, length } = sandbox
+  const answered = new Promise(resolve => { sandbox.answered = resolve })
+  const finished = WebAssembly.promising(wasm[name])(input, length).then(() => sandbox.end(), error => {
     sandbox.trapped(error)
     throw error
-  }
+  })
+  job.waitUntil(finished.catch(() => {}))
+  return Promise.race([answered, finished])
 }
 
 idle.push(new Sandbox())
-export const layout = idle[0].wasm.edge_layout()

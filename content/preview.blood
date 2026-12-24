@@ -1,6 +1,6 @@
 namespace content
 
-pub const LAYOUT: u64 = 5
+priv const STALE_S: u64 = 3_600
 
 @derive(bind.Pack, std.Json)
 pub struct Preview {
@@ -62,20 +62,28 @@ pub struct Quote {
     pub repost: bool
 }
 
+@derive(bind.Pack)
+pub struct Entry {
+    pub until_s: u64
+    pub found: Option<Preview>
+}
+
 @derive(Copy)
 pub struct OtherLayout {}
 
-pub fn pack(found: Option<Preview>) -> buf<u8> {
+pub fn Entry.forget_s(entry: Entry) -> u64 { entry.until_s + (if entry.found.is_some() { STALE_S } else { 0 }) }
+
+pub fn pack(entry: Entry) -> buf<u8> {
     let out = std.buf.new<u8>()
-    found.pack(mut out)
+    entry.pack(mut out)
     out
 }
 
-pub fn unpack(bytes: [u8]) -> Option<Preview> fails { OtherLayout } {
+pub fn unpack(bytes: [u8]) -> Entry fails { OtherLayout } {
     let r = bind.reader(bytes) ?? fail OtherLayout {}
-    let found = bind.Pack.unpack<Option<Preview>>(bytes, mut r) ?? fail OtherLayout {}
+    let entry = bind.Pack.unpack<Entry>(bytes, mut r) ?? fail OtherLayout {}
     bind.finished(bytes, r) ?? fail OtherLayout {}
-    found
+    entry
 }
 
 pub fn Story.by(name: Option<str>, username: str) -> Story {

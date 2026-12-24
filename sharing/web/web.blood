@@ -9,7 +9,7 @@ pub struct Get {
     pub ms: u64 = 3_000
     pub until: u64 = std.u64.MAX
     pub read: Read = .All(BODY_LIMIT)
-    pub follow: Follow = .Nothing
+    pub moved: bool = false
 }
 
 @derive(Eq, Show)
@@ -19,9 +19,6 @@ pub enum Read {
     First { bytes: u64 }
     Between { start: str, end: str, limit: u64 }
 }
-
-@derive(Copy, Eq, Show)
-pub enum Follow { Nothing, GitHubPage, GitHubApi, HubApi }
 
 pub struct Reply {
     pub status: u16 = 0
@@ -37,6 +34,14 @@ pub enum Refused {
     Status { code: u16 }
     Invalid
     Missing
+}
+
+pub fn Refused.is_final(why: Refused) -> bool {
+    match why {
+        .Missing => true,
+        .Status(code) => code == 404 || code == 410,
+        _ => false,
+    }
 }
 
 pub struct Saved {
@@ -66,6 +71,14 @@ priv fn after(ms: u64) -> u64 needs { std.sys.Clock } { std.sys.Clock.now() + ms
 
 pub fn Get.prefix(url: str, bytes: u64) -> Get {
     Get { url: "$url", header: .Some(("Range", "bytes=0-${bytes - 1}")), read: .First(bytes) }
+}
+
+priv fn next(get: Get, status: u16, location: str) -> Option<Get> from {} {
+    if get.moved || get.read is .Headers || !(status is 301 | 302 | 303 | 307 | 308) { return .None }
+    let site = get.url[..get.url.find_from("/", "https://".len()) ?? get.url.len()]
+    let url = if location.starts_with("/") { "$site$location" } else { location.clone() }
+    if !url.starts_with("$site/") { return .None }
+    .Some(Get { url, moved: true, ..get.clone() })
 }
 
 pub fn Get.ms_left(get: Get, now: u64) -> u64 { std.num.min(get.ms, get.until.saturating_sub(now) / MILLISECOND) }

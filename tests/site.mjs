@@ -17,8 +17,12 @@ const send = (path, body) => fetch('https://test.invalid' + path, { method: 'POS
 const limiter = name => ({ limit: async () => ({ success: (await send('/limit', { name })).ok }) })
 const fakes = {
   BROWSER: { script: (code, options) => send('/script', { engine: options.browser ?? 'chromium' }), closeSession: id => send('/close', { id }) },
-  LAUNCHES: limiter('LAUNCHES'), STATELESS: limiter('STATELESS')
+  LAUNCHES: limiter('LAUNCHES'), STATELESS: limiter('STATELESS'), VERSION: { id: 'test' }
 }
+
+const now = Date.now
+let shift = 0
+Date.now = () => now() + shift
 
 const kept = []
 const open = caches.open.bind(caches)
@@ -39,6 +43,8 @@ export default {
     if (hostname !== 'control.invalid') return Site.fetch(request, { ...env, ...fakes }, ctx)
     if (pathname === '/memory') return Response.json(inspect())
     if (pathname === '/kept') return Response.json(kept)
+    if (pathname === '/forget') return Response.json(await Promise.all(kept.splice(0).map(async ([name, key]) => (await open(name)).delete(key))))
+    if (pathname === '/later') return Response.json(shift += 1000 * searchParams.get('seconds'))
     const cache = await open(searchParams.get('cache'))
     if (request.method === 'GET') return await cache.match(searchParams.get('key')) ?? new Response(null, { status: 404 })
     await cache.put(searchParams.get('key'), new Response(request.body, { headers: { 'Cache-Control': 'public, max-age=3600' } }))
@@ -62,7 +68,7 @@ export function inspect() {
 
 export async function site(t, { browser, web = () => new Response(null, { status: 503 }), limited = false, patch = {} } = {}) {
   const calls = []
-  const names = ['index', 'sandbox', 'video', 'post', 'widget']
+  const names = ['index', 'sandbox', 'post', 'widget']
   const sources = Object.fromEntries(names.map(name => [name + '.js', built(name + '.js').toString()]))
   sources['sandbox.js'] += inspect
   for (const [name, change] of Object.entries(patch)) sources[name] = change(sources[name])
@@ -107,6 +113,8 @@ export async function site(t, { browser, web = () => new Response(null, { status
     calls,
     read: (path, headers = { 'User-Agent': 'WhatsApp/2' }, options) => send(new URL(path, 'https://sharing.sh'), { headers, ...options }),
     memory: async () => JSON.parse((await send('https://control.invalid/memory')).body),
+    later: seconds => send('https://control.invalid/later?seconds=' + seconds),
+    forget: () => send('https://control.invalid/forget'),
     kept: async () => JSON.parse((await send('https://control.invalid/kept')).body),
     cached: (cache, key) => send('https://control.invalid/?' + new URLSearchParams({ cache, key })),
     keep: (cache, key, body) => send('https://control.invalid/?' + new URLSearchParams({ cache, key }), { method: 'PUT', body })

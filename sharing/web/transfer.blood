@@ -16,8 +16,8 @@ pub fn Transfer.new(get: Get) -> Transfer { Transfer { get: get.clone(), held: s
 
 pub fn Transfer.begin(mut t: Transfer, status: u16, move headers: Vec<(str, str)>) -> bool {
     t.reply = Reply { status, headers }
-    t.next = t.get.moved(status, t.reply.header("Location") ?? "")
-    t.next.is_none() && !(t.get.read is .Headers) && (is_ok(status) || t.reads_move())
+    t.next = next(t.get, status, "${t.reply.header("Location") ?? ""}")
+    is_ok(status) && !(t.get.read is .Headers)
 }
 
 pub fn Transfer.push(mut t: Transfer, chunk: [u8]) -> bool fails { Refused } {
@@ -56,7 +56,6 @@ pub fn Transfer.finish(move t: Transfer) -> Outcome fails { Refused } {
     let status = t.reply.status
     if t.next is .Some(get) { return .Moved(get.clone()) }
     if t.get.read is .Headers { return .Done(t.reply) }
-    if t.reads_move() { return .Moved(t.get.moved_api(t.held.view_of()) ?? fail .Status(status)) }
     if !is_ok(status) { fail .Status(status) }
     if t.get.read is .Between { limit, .. } {
         if !t.inside { fail .Missing }
@@ -64,8 +63,6 @@ pub fn Transfer.finish(move t: Transfer) -> Outcome fails { Refused } {
     }
     .Done(Reply { body: std.bytes.Bytes.into_vec(move t.held), ..t.reply })
 }
-
-priv fn Transfer.reads_move(t: Transfer) -> bool { t.reply.status == 301 && t.get.follow is .GitHubApi }
 
 priv fn is_ok(status: u16) -> bool { status >= 200 && status <= 299 }
 
