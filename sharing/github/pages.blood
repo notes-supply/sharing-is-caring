@@ -48,8 +48,8 @@ priv fn release(repo: str, arg: str) -> content.Preview needs { web.Upstream } f
 
 priv fn discussion(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let shown = load(html("$repo/discussions/$id"))?
-    let title = markup.head(shown, shown.len()).property("og:title") ?? fail .Missing
-    let tags = markup.div(shown, "discussion_bucket", 64 * 1024) ?? fail .Missing
+    let title = markup.head(shown, shown.len()).property("og:title") ?? fail .Invalid
+    let tags = markup.div(shown, "discussion_bucket", 64 * 1024) ?? fail .Invalid
     let details = content.GitHub { repo: "$repo", context: "Discussion #$id" }
     if tags.any({ tag => tag.attr("title") == .Some("Answered") }) { details.facts.push("Answered") }
     for tag in tags {
