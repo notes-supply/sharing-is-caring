@@ -90,7 +90,7 @@ priv fn Sheet.activity(s: Sheet) -> Vec<(str, str)> {
         (repo.pulls, "PR", "pulls")
     ] {
         let n = count ?? 0
-        if n > 0 { shown.push((if n == CAPPED { "5K+ ${unit}s" } else { content.counted(n, unit) }, "$path")) }
+        if n > 0 { shown.push((if n == CAPPED { "5K+ ${unit}s" } else { github.counted(n, unit) }, "$path")) }
     }
     shown
 }

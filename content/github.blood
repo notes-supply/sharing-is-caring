@@ -103,5 +103,3 @@ pub fn Language.percentage(lang: Language) -> str {
     let n = lang.tenths
     if n == 0 { "<0.1%" } else if n % 10 == 0 { "${n / 10}%" } else { "${n / 10}.${n % 10}%" }
 }
-
-pub fn counted(n: u64, unit: str) -> str { "${words.compact(n)} $unit${if n == 1 { "" } else { "s" }}" }

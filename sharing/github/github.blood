@@ -44,8 +44,10 @@ pub fn preview(move details: content.GitHub, title: str, body: str, author: Auth
 }
 
 pub fn counts(found: [(Option<u64>, str)]) -> Vec<str> {
-    [content.counted(count ?? 0, unit) for (count, unit) in found if (count ?? 0) > 0]
+    [counted(count ?? 0, unit) for (count, unit) in found if (count ?? 0) > 0]
 }
+
+pub fn counted(n: u64, unit: str) -> str { "${words.compact(n)} $unit${if n == 1 { "" } else { "s" }}" }
 
 pub fn cut(text: view str, mark: str) -> (str, str) from {} {
     let pair = text.split_once(mark) ?? return ("$text", "")
