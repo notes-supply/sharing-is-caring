@@ -7,10 +7,8 @@ const site = await startWorker({
   dev: { server: { hostname: '127.0.0.1', port: 0 }, watch: false }
 })
 try {
-  const url = await site.url
-  const { stdout } = await promisify(execFile)('python3', ['scripts/verify.py', '--local'], {
-    env: { ...process.env, SITE_URL: url.origin }
-  })
+  const { origin } = await site.url
+  const { stdout } = await promisify(execFile)('python3', ['scripts/verify.py', '--offline', '--url', origin])
   process.stdout.write(stdout)
 } finally {
   await site.dispose()

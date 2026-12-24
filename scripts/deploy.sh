@@ -14,13 +14,22 @@ live() {
     jq -er '[.versions[] | select(.percentage == 100)][0].version_id'
 }
 
+check() {
+  for attempt in 1 2 3; do
+    python3 scripts/verify.py --commit "$commit" "$@" && return
+    echo "Check $attempt of 3 failed."
+    sleep 5
+  done
+  return 1
+}
+
 restore() {
   local code=$?
   $finished && return
   trap '' INT TERM
   set +e
   if [[ $(live) == "$before" ]]; then
-    echo "sharing.sh still runs $before."
+    echo "::error::Visitors still get $before."
   elif wrangler rollback "$before" --yes --message "Undo $commit"; then
     echo "::error::Put sharing.sh back to $before."
   else
@@ -38,14 +47,10 @@ echo "$commit" > assets/version.txt
 output=$(mktemp)
 WRANGLER_OUTPUT_FILE_PATH=$output wrangler versions upload --message "$commit"
 version=$(jq -er 'select(.type == "version-upload").version_id' "$output")
-wrangler versions deploy "$version@100%" --yes --message "$commit"
 
-for attempt in 1 2 3; do
-  if python3 scripts/verify.py --commit "$commit"; then
-    finished=true
-    break
-  fi
-  echo "Check $attempt of 3 failed."
-  sleep 5
-done
-$finished
+wrangler versions deploy "$before@100%" "$version@0%" --yes --message "Try $commit"
+check --version "$version"
+
+wrangler versions deploy "$version@100%" --yes --message "$commit"
+check
+finished=true

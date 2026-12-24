@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 most=2300000
 
+blood pkg fetch
 mkdir -p build/browser
 rm -f build/*.js build/*.wasm
 BLOOD_WASM_LD="$PWD/worker/wasm-ld" blood build worker --target wasm32-unknown-unknown --emit cdylib --opt s -o build/sharing.wasm
