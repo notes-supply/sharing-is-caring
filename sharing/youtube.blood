@@ -11,13 +11,13 @@ pub fn fetch(id: str) -> content.Preview needs { web.Upstream } fails { web.Refu
 pub fn preview(about: str, page: str) -> Option<content.Preview> {
     let video = std.json.Cursor.new(about)
     let player = std.json.Cursor.new(page)
-    let nothing = std.json.Cursor.new("{}")
-    let details = json.at(player, ["videoDetails"]) ?? nothing
-    let facts = json.at(player, ["microformat", "playerMicroformatRenderer"]) ?? nothing
     let author = json.text(video, ["author_name"]) ?? ""
-    let description = json.text(details, ["shortDescription"]) ?? ""
-    let counts = content.Counts { likes: json.count(facts, ["likeCount"]), views: views(details, facts) }
-    let is_partial = counts.likes.is_none() && counts.views.is_none()
+    let description = json.text(player, ["videoDetails", "shortDescription"]) ?? ""
+    let counts = content.Counts {
+        likes: json.count(player, ["microformat", "playerMicroformatRenderer", "likeCount"]),
+        views: json.count(player, ["videoDetails", "viewCount"]),
+    }
+    let is_partial = counts == content.Counts {}
     let size = content.Size.checked(json.count(video, ["width"]), json.count(video, ["height"]))
     .Some(content.Preview {
         story: content.Story {
@@ -32,8 +32,4 @@ pub fn preview(about: str, page: str) -> Option<content.Preview> {
         extra: if size is .Some(player_size) { .Player(player_size) } else { .Nothing }
         keep_s: if is_partial { 60 } else { 300 }
     })
-}
-
-priv fn views(details: std.json.Cursor, facts: std.json.Cursor) -> Option<u64> {
-    .Some(json.count(details, ["viewCount"]) ?? json.count(facts, ["viewCount"])?)
 }

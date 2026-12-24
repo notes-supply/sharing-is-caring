@@ -37,7 +37,7 @@ pub fn head(html: str, limit: u64) -> Head {
     while next_tag(source, mut at, { name, _ => name.eq_ignore_ascii_case("meta") }) is .Some(tag) {
         if limit < std.u64.MAX && tag.is("/head") { break }
         if tag.is("meta") {
-            found.meta.push(tag)
+            if (tag.attr("content") ?? "").trim() != "" { found.meta.push(tag) }
         } else if tag.is("title") && !tag.closed && found.title.is_none() {
             found.title = .Some(decode_entities(tag.text))
         }

@@ -147,8 +147,8 @@ priv fn platform(host: view str, url: Url) -> Link fails { NotFound } {
         require(url.path.is_empty())?
         return shared(.Site, host[..host.len() - 13])?
     }
-    let (first, second, third) = (url.at(0), url.at(1), url.at(2))
-    match (without_www(host), url.len(), first) {
+    let (name, second, third) = (without_www(host), url.at(1), url.at(2))
+    match (name, url.len(), url.at(0)) {
         ("huggingface.co" | "hf.co", _, _) => hub(url)?,
         ("github.com", _, _) => github(url, false)?,
         ("raw.githubusercontent.com", _, _) => github_raw(url)?,
@@ -161,14 +161,14 @@ priv fn platform(host: view str, url: Url) -> Link fails { NotFound } {
         ("tiktok.com" | "m.tiktok.com", _, _) => tiktok_path(url)?,
         ("soundcloud.com" | "m.soundcloud.com", _, _) => soundcloud(url)?,
         ("redd.it", 1, id) => reddit(id, "")?,
-        (host, _, _) if is_reddit(host) => reddit_path(url)?,
+        _ if is_reddit(name) => reddit_path(url)?,
         ("bsky.app" | "fxbsky.app", 4, "profile") if third == "post" => bluesky(second, url.at(3))?,
         ("claude.ai", 2, "artifact") => shared(.Artifact, second)?,
         ("claude.ai", 3, "public") if second == "artifacts" => shared(.PublishedArtifact, third)?,
         ("chatgpt.com", 2, "s") => shared(.Thread, second)?,
         ("chatgpt.com", 2, "share") => shared(.Chat, second)?,
         ("chatgpt.com", 3, "canvas") if second == "shared" => shared(.Canvas, third)?,
-        (host, _, _) => research_host(host, url)?,
+        _ => research_host(name, url)?,
     }
 }
 

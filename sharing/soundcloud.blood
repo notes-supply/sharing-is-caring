@@ -19,9 +19,9 @@ pub fn preview(about: str, page: str, url: str) -> Option<content.Preview> {
     let item = if found is .Some(i) { items[i] } else { std.json.Cursor.new("{}") }
     let uploader = name(data, ["author_name"]) ?? ""
     let artist = name(item, ["publisher_metadata", "artist"]) ?? uploader.clone()
-    let title = "${words.trimmed(json.text(data, ["title"])?)}"
+    let raw = json.text(data, ["title"])?.trim()
+    let title = (raw.strip_suffix(" by $uploader") ?? raw).trim()
     if title == "" { return .None }
-    title = title.strip_suffix(" by $uploader") ?? title
     if artist != "" && (try title.split_once(" - ")) is .Ok(parts) {
         if parts.before == artist || parts.before.starts_with("$artist & ") {
             artist = parts.before.clone()

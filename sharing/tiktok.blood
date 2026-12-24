@@ -40,17 +40,23 @@ priv fn count(post: std.json.Cursor, key: str) -> Option<u64> {
 }
 
 priv fn picture(image: std.json.Cursor) -> Option<content.Media> {
-    let size = content.Size.checked(json.count(image, ["imageWidth"]), json.count(image, ["imageHeight"]))
-    for url in json.items(image, ["imageURL", "urlList"], 10) {
-        if web.cdn_url(json.text(url, []) ?? "", CDNS) is .Some(found) { return .Some(content.Media { image: found, size }) }
-    }
-    .None
+    .Some(content.Media {
+        image: first_image([json.text(url, []) for url in json.items(image, ["imageURL", "urlList"], 10)])?,
+        size: content.Size.checked(json.count(image, ["imageWidth"]), json.count(image, ["imageHeight"])),
+    })
 }
 
 priv fn cover(post: std.json.Cursor, user: str) -> Option<content.Media> {
     .Some(content.Media {
-        image: web.cdn_url(json.text(post, ["video", "cover"])?, CDNS)?,
+        image: first_image([json.text(post, ["video", "cover"]), json.text(post, ["video", "originCover"])])?,
         size: content.Size.checked(json.count(post, ["video", "width"]), json.count(post, ["video", "height"])),
         alt: "Video by @$user",
     })
+}
+
+priv fn first_image(urls: [Option<str>]) -> Option<str> {
+    for url in urls {
+        if web.cdn_url(url ?? "", CDNS) is .Some(found) { return .Some(found) }
+    }
+    .None
 }

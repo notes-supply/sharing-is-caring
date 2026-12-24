@@ -5,7 +5,7 @@ priv const NAMES: str = "\"author\":{\"uniqueId\":\"ana\",\"nickname\":\"Ana\"}"
 test "a TikTok video shows its cover, text and public counts" {
     let story = tiktok.story("""
         {"statusCode":0,"itemInfo":{"itemStruct":{"id":"123","desc":"Guess #dogs","createTime":"1564234358","textLanguage":"en",$NAMES,
-        "video":{"width":576,"height":1024,"cover":"https://p16.tiktokcdn-us.com/cover.image?x=1"},
+        "video":{"width":576,"height":1024,"cover":"","originCover":"https://p16.tiktokcdn-us.com/cover.image?x=1"},
         "stats":{"diggCount":1,"commentCount":5615},
         "statsV2":{"diggCount":"35500","shareCount":"2252","playCount":"161500","collectCount":"669"}}}},"webapp.a-b":{}}
         """, "123") ?? fail NotFound {}
@@ -78,6 +78,8 @@ test "Bluesky links are written out by byte offset and appear once" {
     assert story.text == "🌊 docs v1.0 $url"
     assert story.title == "@a.test" && story.language == .Some("en") && story.counts.likes == .Some(0)
     assert story.media[0].image == "https://cdn.bsky.app/img/test.jpg"
+    let shortened = "{\"text\":\"See example.org/hel... now\",\"facets\":[{\"index\":{\"byteStart\":4,\"byteEnd\":22},\"features\":[{\"uri\":\"$url\"}]}]}"
+    assert bluesky_story(shortened, "null")?.text == "See $url now"
 }
 
 test "Bluesky quotes keep their link next to attached media" {
@@ -102,16 +104,22 @@ test "YouTube counts and text come from the player data when it is there" {
     }
 }
 
-test "shared pages show their own title and never the site's" {
-    let url = "https://my.demo.chatgpt.site/"
-    let html = "<title>ChatGPT - Solar system</title><meta name='description' content='Planets'><meta property='og:image' content='/a.png'>"
-    let story = assistants.page(html, url, .Site) ?? fail NotFound {}
-    assert story.title == "Solar system" && story.text == "Planets"
-    assert story.media == [content.Media { image: "https://my.demo.chatgpt.site/a.png", alt: "Solar system" }]
-    for (page, share) in [("$html<meta property='og:title' content='Claude'>", links.Share.Artifact), ("<title>Check out this chat</title>", links.Share.Chat)] {
-        assert assistants.page(page, url, share).is_none()
+test "shared pages show their own title and picture and never the site's" {
+    let url = "https://claude.ai/public/artifacts/1"
+    let html = "<meta property='og:title' content=' '><title>ChatGPT - Solar system</title><meta name='description' content='Planets'><meta property='og:image' content='IMAGE'>"
+    for (image, shown) in [
+        ("/public/artifacts/1/screenshot.png", "https://claude.ai/public/artifacts/1/screenshot.png")
+        ("https://a.frame.claudeusercontent.com/card.jpg", "https://a.frame.claudeusercontent.com/card.jpg")
+        ("/images/artifact-icons/cards/artifact.png", "")
+        ("https://evil.test/a.png", "")
+    ] {
+        let story = assistants.page(html.replace("IMAGE", image), url) ?? fail NotFound {}
+        assert story.title == "Solar system" && story.text == "Planets"
+        assert [item.image.clone() for item in story.media] == (if shown == "" { [] } else { [shown.clone()] })
     }
-    assert assistants.page(html.replace("/a.png", "https://evil.test/a.png"), url, .Site) is .Some(other) && other.media.is_empty()
+    for page in ["$html<meta property='og:title' content='Claude'>", "<title>Check out this chat</title>", html.replace("Planets", "Sign in to Claude to continue.")] {
+        assert assistants.page(page, url).is_none()
+    }
 }
 
 test "a shared chat shows its last answer to the first question" {

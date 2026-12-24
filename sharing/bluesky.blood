@@ -58,7 +58,7 @@ priv fn caption(record: std.json.Cursor, move card: str) -> Option<str> {
         if !is_range { continue }
         let label: view str = raw[start..end]
         text.push(raw[at..start])
-        if !url.contains(words.without_end(label, "…")) { text.push("$label ") }
+        if !url.contains(words.without_end(words.without_end(label, "…"), "...")) { text.push("$label ") }
         text.push(url)
         at = end
     }

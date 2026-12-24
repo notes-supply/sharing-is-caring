@@ -1,22 +1,18 @@
 namespace instagram
 
 priv const CDNS: [str; 2] = ["cdninstagram.com", "fbcdn.net"]
-priv const HEAD_LIMIT: u64 = 128 * 1024
 
 pub fn fetch(code: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let page = "https://www.instagram.com/p/$code/"
-    let embed = web.text(web.Get { url: "${page}embed/captioned/" }) ?? ""
-    if embedded(embed, code) is .Some(story) { return content.Preview { story } }
+    let script: web.Read = .Between { start: "\"contextJSON\":", end: "</script>", limit: 1024 * 1024 }
+    let context = web.text(web.Get { url: "${page}embed/captioned/", read: script }) ?? ""
+    if embedded(context, code) is .Some(story) { return content.Preview { story } }
     content.Preview { story: open_graph(web.text(web.Get { url: page })?) ?? fail .Missing }
 }
 
-pub fn embedded(html: str, code: str) -> Option<content.Story> {
-    let key = "\"contextJSON\""
-    let start = (html.find(key) ?? return .None) + key.len()
-    let colon = html.skip_bytes(start) { c => std.text.is_ascii_space(c) }
-    if !html.matches_at(colon, ":") { return .None }
-    let context = std.json.Cursor.new(html[colon + 1..]).as_str() ?? return .None
-    let post = json.at(std.json.Cursor.new(context), ["gql_data", "shortcode_media"])?
+pub fn embedded(context: str, code: str) -> Option<content.Story> {
+    let data = json.text(std.json.Cursor.new(context), [])?
+    let post = json.at(std.json.Cursor.new(data), ["gql_data", "shortcode_media"])?
     if json.text(post, ["shortcode"])? != code { return .None }
     let story = content.Story.by(json.text(post, ["owner", "full_name"]), json.text(post, ["owner", "username"])?)
     let slides = json.items(post, ["edge_sidecar_to_children", "edges"], 20)
@@ -45,7 +41,7 @@ priv fn photo(parent: std.json.Cursor, path: [str]) -> Option<content.Media> {
 }
 
 pub fn open_graph(html: str) -> Option<content.Story> {
-    let head = markup.head(html, HEAD_LIMIT)
+    let head = markup.head(html, 128 * 1024)
     let video = head.property("og:video:secure_url") ?? head.property("og:video") ?? ""
     .Some(content.Story {
         media: [content.Media { image: web.cdn_url(head.property("og:image")?, CDNS)?, video: web.cdn_url(video, CDNS) }],

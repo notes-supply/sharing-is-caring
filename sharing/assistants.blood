@@ -4,7 +4,7 @@ pub fn fetch(share: links.Share, id: str) -> content.Preview needs { web.Upstrea
     let is_thread = share is .Thread
     let url = if is_thread { "https://chatgpt.com/backend-api/wham/shared_threads/$id" } else { share.url(id) }
     let found = web.text(web.Get { url: url.clone() })?
-    content.Preview { story: (if is_thread { thread(found) } else { page(found, url, share) }) ?? fail .Missing }
+    content.Preview { story: (if is_thread { thread(found) } else { page(found, url) }) ?? fail .Missing }
 }
 
 pub fn thread(raw: str) -> Option<content.Story> {
@@ -21,14 +21,15 @@ pub fn thread(raw: str) -> Option<content.Story> {
     if title == "" { .None } else { .Some(content.Story { title, text: words.excerpt(answer, 520, 6) }) }
 }
 
-pub fn page(html: str, url: str, share: links.Share) -> Option<content.Story> {
+pub fn page(html: str, url: str) -> Option<content.Story> {
     let head = markup.head(html, 32 * 1024)
     let name = (head.property("og:title") ?? head.title.clone()?).trim()
     let title = name.strip_prefix("ChatGPT - ") ?? name
-    if title is "" | "ChatGPT" | "Claude" | "Claude Artifact" | "Shared chat" | "Check out this chat" { return .None }
     let text = head.property("og:description") ?? head.property("description") ?? ""
+    let is_empty = title is "" | "ChatGPT" | "Claude" | "Claude Artifact" | "Shared chat" | "Check out this chat"
+    if is_empty || text == "Sign in to Claude to continue." { return .None }
     let media: Vec<content.Media> = []
-    if picture(head, url, share) is .Some(image) {
+    if picture(head, url) is .Some(image) {
         media.push(content.Media { image, alt: words.excerpt(head.property("og:image:alt") ?? title.clone(), 256, 2) })
     }
     .Some(content.Story {
@@ -38,12 +39,8 @@ pub fn page(html: str, url: str, share: links.Share) -> Option<content.Story> {
     })
 }
 
-priv fn picture(head: markup.Head, url: str, share: links.Share) -> Option<str> {
-    let host: str = match share {
-        .Artifact | .PublishedArtifact => "frame.claudeusercontent.com",
-        .Site => "${url.split("/")[2]}",
-        _ => return .None,
-    }
+priv fn picture(head: markup.Head, url: str) -> Option<str> {
     let image = std.url.resolve(url, head.property("og:image")?) ?? return .None
-    web.cdn_url(image.href(), [host])
+    let is_own = image.href().starts_with(url)
+    web.cdn_url(image.href(), [if is_own { image.host.clone() } else { "frame.claudeusercontent.com" }])
 }
