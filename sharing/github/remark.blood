@@ -50,8 +50,8 @@ priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.U
     if anchor.starts_with("pullrequestreview-") { title = verdict(tags) }
     if anchor.starts_with("discussion_r") {
         let (place, text) = thread(shown[..shown.find("id=\"$anchor\"") ?? 0]) ?? fail .Missing
-        title = place
-        if text != "" { details.code = .Some(.Patch { path: "", text, start: .None }) }
+        title = place.clone()
+        if text != "" { details.code = .Some(.Patch { path: place, text, start: .None }) }
     }
     preview(details, title, found.body, found.author, found.published)
 }

@@ -74,7 +74,8 @@ priv fn Sheet.picture(s: Sheet, budget: u64) -> Option<content.Media> {
 }
 
 priv fn Sheet.facts(s: Sheet) -> Vec<str> {
-    let facts = [s.snippet.language.clone(), s.snippet.location.clone(), if s.snippet.partial { "Excerpt" } else { "" }]
+    let location = if s.snippet.location == s.story.title { "" } else { s.snippet.location.clone() }
+    let facts = [s.snippet.language.clone(), location, if s.snippet.partial { "Excerpt" } else { "" }]
     if s.details.changes is .Some(lines) { facts.push("+${lines.added} −${lines.removed}") }
     for fact in s.details.facts { facts.push(fact.clone()) }
     if s.details.repository is .Some(repo) {
@@ -113,23 +114,23 @@ priv fn Sheet.component(s: Sheet) -> Option<str> {
 
 priv fn Sheet.draw(s: Sheet, text: str, budget: u64) -> str {
     let speaks = s.card.is_some() && (s.details.repository is .None || cards.cover(s.story, s.details).is_some())
-    let parts: Vec<str> = if speaks { [] } else { s.heading() }
-    if speaks { add(mut parts, s.gallery(budget)) }
-    let is_titled = s.kind is .Commit | .Compare && s.details.code.is_some()
-    if speaks && is_titled { show(mut parts, "**${words.markdown(s.story.title)}**") }
-    if !(speaks && s.kind is .Repository | .Profile) { show(mut parts, text) }
-    if !speaks {
-        show(mut parts, s.fenced())
-        add(mut parts, s.gallery(budget))
-        if s.card.is_none() { show(mut parts, small(words.markdown(words.joined(s.facts(), GAP)))) }
+    let is_diff = s.kind is .Commit | .Compare && s.details.code.is_some()
+    let picture = s.gallery(budget)
+    let parts: Vec<str> = if speaks {
+        [
+            picture
+            if is_diff { show("**${words.markdown(s.story.title)}**") } else { "" }
+            if s.kind is .Repository | .Profile { "" } else { show(text) }
+        ]
+    } else {
+        let facts = if s.card.is_none() { small(words.markdown(words.joined(s.facts(), GAP))) } else { "" }
+        [s.heading(), show(text), show(s.fenced()), picture, show(facts)]
     }
-    for line in s.lines(speaks) { show(mut parts, line) }
-    page.component(parts, s.accent)
+    for line in s.lines(speaks) { parts.push(show(line)) }
+    page.component([part for part in parts if part != ""], s.accent)
 }
 
-priv fn add(mut parts: Vec<str>, part: str) { if part != "" { parts.push("$part") } }
-
-priv fn show(mut parts: Vec<str>, text: str) { if text != "" { parts.push(page.display(text)) } }
+priv fn show(text: str) -> str { if text == "" { "" } else { page.display(text) } }
 
 priv fn small(text: str) -> str { if text == "" { "" } else { "-# $text" } }
 
@@ -138,11 +139,11 @@ priv fn Sheet.gallery(s: Sheet, budget: u64) -> str {
     page.gallery([page.picture(media.image, media.alt)])
 }
 
-priv fn Sheet.heading(s: Sheet) -> Vec<str> {
+priv fn Sheet.heading(s: Sheet) -> str {
     let context = if s.details.context == "GitHub" || !s.has_name() { "" } else { s.details.context.clone() }
     let line = words.joined([words.markdown(context), s.state(), words.markdown(s.author()), s.day()], GAP)
     let heading = page.display(words.joined(["## ${words.markdown(s.story.title)}", small(line)], "\n"))
-    [if s.story.avatar is .Some(url) { page.beside([heading], url) } else { heading }]
+    if s.story.avatar is .Some(url) { page.beside([heading], url) } else { heading }
 }
 
 priv fn Sheet.fenced(s: Sheet) -> str {

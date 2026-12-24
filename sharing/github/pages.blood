@@ -1,5 +1,7 @@
 namespace github
 
+priv const SOURCE_ARCHIVES: u64 = 2
+
 priv fn profile(login: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let shown = load(html(login))?
     let head = markup.head(shown, shown.len())
@@ -39,7 +41,7 @@ priv fn release(repo: str, arg: str) -> content.Preview needs { web.Upstream } f
     let details = content.GitHub {
         repo: "$repo"
         context: if title == tag { kind } else { "$kind $tag" }
-        facts: counts([(counter(shown, "Assets</span>\n"), "asset")])
+        facts: counts([(counter(shown, "Assets</span>\n").filter({ n => n > SOURCE_ARCHIVES }), "asset")])
     }
     preview(details, title, found.body, found.author, found.published)
 }
