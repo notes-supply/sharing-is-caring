@@ -49,9 +49,11 @@ test "one photo keeps its own address while the text fits" {
     post.media = photos(1)
     let short = embed(shown("/p/code", DISCORD, content.Preview { story: post.clone() })?)?
     assert short.contains("https://s.fbcdn.net/0.jpg") && !short.contains("Read full post")
-    post.text = "word ".repeat(480)
+    post.avatar = .Some("https://s.fbcdn.net/me?${"a".repeat(400)}")
+    post.text = "word ".repeat(380)
     let long = embed(shown("/p/code", DISCORD, content.Preview { story: post })?)?
     assert long.contains("https://s.test/media/instagram/code/0.jpg") && !long.contains("Read full post")
+    assert long.contains("https://s.fbcdn.net/me?")
 }
 
 test "two translations share the space and one link to the post" {

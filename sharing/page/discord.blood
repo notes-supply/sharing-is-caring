@@ -9,7 +9,11 @@ priv const READABLE: u64 = 512
 priv struct Plan { alt: u64, items: u64, short_urls: bool, avatar: bool }
 
 priv fn Plan.trim(mut plan: Plan) -> bool {
-    if plan.avatar {
+    if !plan.short_urls {
+        plan.short_urls = true
+    } else if plan.alt > SHORT_ALT {
+        plan.alt = SHORT_ALT
+    } else if plan.avatar {
         plan.avatar = false
     } else if plan.alt > 0 {
         plan.alt = 0
@@ -29,13 +33,13 @@ pub fn component(post: page.social.Post, origin: str) -> Option<str> {
     let size = if post.caption.truncated { page.MAX_BYTES } else { quote_size + words.json_len(post.caption.full()) }
     let avatar = post.story.avatar.clone() ?? ""
     let plan = Plan { alt: LONG_ALT, items: page.social.MAX_MEDIA, short_urls: post.media.len() > 1, avatar: avatar != "" }
-    if spent(post, origin, plan) + size > page.MAX_BYTES {
+    let bare = Plan { alt: 0, short_urls: true, avatar: false, ..plan }
+    let wanted = size
+    if spent(post, origin, bare) + size > page.MAX_BYTES {
         plan = Plan { alt: SHORT_ALT, short_urls: true, avatar: plan.avatar && avatar.len() <= LONG_AVATAR, ..plan }
-        let bare = Plan { alt: 0, avatar: false, ..plan }
-        let is_whole = spent(post, origin, bare) + size <= page.MAX_BYTES
-        let wanted = if is_whole { size } else { std.num.min(size, READABLE) }
-        while spent(post, origin, plan) + wanted > page.MAX_BYTES && plan.trim() {}
+        wanted = std.num.min(size, READABLE)
     }
+    while spent(post, origin, plan) + wanted > page.MAX_BYTES && plan.trim() {}
     let room = page.MAX_BYTES.saturating_sub(spent(post, origin, plan))
     let text = post.caption.fit(page.portion(room, quote_size), post.link.original)?
     let inner = quoted.fit(room - words.json_len(text), quote.url)?
