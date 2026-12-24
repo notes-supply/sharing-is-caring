@@ -25,7 +25,7 @@ pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
         }
         _ => fail NotFound {},
     }
-    let start_seconds: Option<u64> = if site == "SoundCloud" { (try soundcloud_time(url)).ok() } else { .None }
+    let start_seconds: Option<u64> = if site == "SoundCloud" { soundcloud_start(url) } else { .None }
     Short { site: site.to_owned(), url: "https://$target", languages, start_seconds }
 }
 

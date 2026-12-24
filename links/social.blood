@@ -1,8 +1,8 @@
 namespace links
 
 priv fn x(user: view str, id: view str, media: view str) -> Link fails { NotFound } {
-    require(handle(user, 15, "_") && positive(id, 20))?
-    number(id, std.u64.MAX)?
+    require(handle(user, 15, "_"))?
+    ordinal(id, std.u64.MAX)?
     let post = Post.X("$id")
     if media.is_empty() {
         return Link {
@@ -13,7 +13,7 @@ priv fn x(user: view str, id: view str, media: view str) -> Link fails { NotFoun
     }
     let (kind, position) = cut(media, '/')
     require(kind is "photo" | "video")?
-    let n = index(position, 4)?
+    let n = ordinal(position, 4)?
     let account: view str = if user == "i" { "i/web" } else { user }
     Link {
         post
@@ -47,7 +47,7 @@ priv fn instagram(kind: view str, code: view str, params: view str) -> Link fail
         share_path: "/$short/$code"
     }
     if (try { query(params, "img_index") ?? query(params, "i")? }) is .Ok(selected) {
-        let n = index(selected, 20)?
+        let n = ordinal(selected, 20)?
         link.media_index = .Some(n - 1)
         append(mut link, "?img_index=$n", "i=$n")
     }
@@ -63,8 +63,8 @@ priv fn instagram_path(url: Url) -> Link fails { NotFound } {
 }
 
 priv fn tiktok(user: view str, page: view str, id: view str) -> Link fails { NotFound } {
-    require(positive(id, 20) && (user.is_empty() || handle(user, 24, "._")))?
-    number(id, std.u64.MAX)?
+    require(user.is_empty() || handle(user, 24, "._"))?
+    ordinal(id, std.u64.MAX)?
     let kind: view str = if user.is_empty() { "video" } else { page }
     Link {
         post: .TikTok("$id")
@@ -96,25 +96,19 @@ priv fn youtube(id: view str, url: Url) -> Link fails { NotFound } {
         original: "https://www.youtube.com/watch?v=$id"
         share_path: "/$id"
     }
-    if (try youtube_start(url)) is .Ok(seconds) {
+    let start = query(url.params, "t") ?? query(url.params, "start") ?? url.fragment.strip_prefix("#t=") ?? ""
+    if (try moment(start)) is .Ok(seconds) {
         link.start_seconds = .Some(seconds)
         append(mut link, "&t=${seconds}s", "t=$seconds")
     }
     if (try query(url.params, "list")) is .Ok(list) && handle(list, 128, "_-") {
         append(mut link, "&list=$list", "list=$list")
-        if (try { index(query(url.params, "index")?, 100_000)? }) is .Ok(n) { append(mut link, "&index=$n", "index=$n") }
+        if (try { ordinal(query(url.params, "index")?, 100_000)? }) is .Ok(n) { append(mut link, "&index=$n", "index=$n") }
     }
     if (try query(url.params, "lc")) is .Ok(comment) && handle(comment, 128, "._-") {
         append(mut link, "&lc=$comment", "lc=$comment")
     }
     link
-}
-
-priv fn youtube_start(url: Url) -> u64 fails { NotFound } {
-    let text = query(url.params, "t") ?? query(url.params, "start") ?? url.fragment.strip_prefix("#t=")?
-    let seconds = timestamp(text)?
-    require(seconds > 0)?
-    seconds
 }
 
 priv fn youtube_path(url: Url) -> Link fails { NotFound } {
@@ -153,13 +147,6 @@ priv fn is_reddit(host: view str) -> bool {
 
 priv fn reddit_path(url: Url) -> Link fails { NotFound } {
     let path = if url.at(0) == "r" && handle(url.at(1), 24, "_") { url.skip(2) } else { url }
-    let (count, id, slug, comment) = (path.len(), path.at(1), path.at(2), path.at(3))
-    require(path.at(0) == "comments" && count <= 4 && (count == 2 || reddit_slug(slug)))?
-    reddit(id, comment)?
-}
-
-priv fn reddit_slug(raw: view str) -> bool {
-    let slug = percent_decode(raw) ?? return false
-    let bytes: [u8] = slug
-    bytes.len() <= 255 && !bytes.any({ b => b < 32 || b == 127 || b == '/' || b == '\\' }) && !(slug is "" | "." | "..")
+    require(path.at(0) == "comments" && path.len() <= 4)?
+    reddit(path.at(1), path.at(3))?
 }

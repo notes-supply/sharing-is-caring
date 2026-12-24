@@ -103,23 +103,16 @@ priv fn hex(text: view str) -> bool {
     bytes.all({ b => std.text.is_ascii_hexdigit(b) })
 }
 
-priv fn positive(text: view str, max: u64) -> bool {
-    text.len() <= max && !text.starts_with("0") && digits(text)
-}
-
 priv fn number(text: view str, max: u64) -> u64 fails { NotFound } {
-    let n = std.num.parse_u64(text) catch {
-        std.Malformed { .. } => fail NotFound {},
-        std.Overflow {} => fail NotFound {},
-    }
+    require(digits(text))?
+    let n = std.num.parse_u64(text) ?? fail NotFound {}
     require(n <= max)?
     n
 }
 
-priv fn index(text: view str, max: u64) -> u64 fails { NotFound } {
-    let n = number(text, max)?
-    require(n > 0)?
-    n
+priv fn ordinal(text: view str, max: u64) -> u64 fails { NotFound } {
+    require(!text.starts_with("0"))?
+    number(text, max)?
 }
 
 priv fn percent_decode(text: view str) -> str fails { NotFound } {

@@ -1,6 +1,7 @@
 namespace links
 
 pub const LIMIT: u64 = 4096
+priv const SERIAL_LIMIT: u64 = 4_294_967_295
 
 @derive(Eq, Hash, Show)
 pub enum Post {

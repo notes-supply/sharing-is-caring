@@ -56,7 +56,7 @@ priv fn hub(url: Url) -> Link fails { NotFound } {
     let tail = page.skip(if single { 1 } else { 2 })
     require(match kind {
         .Paper => paper(first),
-        .Post => hub_name(first) && digits(second) && (try number(second, std.u64.MAX)).is_ok(),
+        .Post => hub_name(first) && (try ordinal(second, std.u64.MAX)).is_ok(),
         _ => hub_name(first) && (single || hub_name(second)),
     })?
     require(kind.repository() || tail.path.is_empty())?
@@ -71,8 +71,8 @@ priv fn hub(url: Url) -> Link fails { NotFound } {
         "discussions" => {
             route.push("/discussions")
             if tail.len() > 1 {
-                require(tail.len() == 2 && digits(revision))?
-                index(revision, std.u32.MAX.to_u64())?
+                require(tail.len() == 2)?
+                ordinal(revision, SERIAL_LIMIT)?
                 route.push("/$revision")
                 key.push("/discussions/$revision")
             }

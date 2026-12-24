@@ -10,34 +10,20 @@ pub enum Share {
     Site
 }
 
-pub fn Share.site(share: Share) -> str {
+priv fn Share.facts(share: Share, id: view str) -> (str, str, str) {
     match share {
-        .Artifact | .PublishedArtifact => "Claude Artifact",
-        .Canvas => "ChatGPT Canvas",
-        .Chat | .Thread => "ChatGPT",
-        .Site => "ChatGPT Sites",
+        .Artifact => ("Claude Artifact", "https://claude.ai/artifact/$id", "/a/$id"),
+        .PublishedArtifact => ("Claude Artifact", "https://claude.ai/public/artifacts/$id", "/a/$id"),
+        .Canvas => ("ChatGPT Canvas", "https://chatgpt.com/canvas/shared/$id", "/canvas/$id"),
+        .Chat => ("ChatGPT", "https://chatgpt.com/share/$id", "/g/$id"),
+        .Thread => ("ChatGPT", "https://chatgpt.com/s/$id", "/g/$id"),
+        .Site => ("ChatGPT Sites", "https://$id.chatgpt.site/", "/site/$id"),
     }
 }
 
-pub fn Share.url(share: Share, id: str) -> str {
-    match share {
-        .Artifact => "https://claude.ai/artifact/$id",
-        .PublishedArtifact => "https://claude.ai/public/artifacts/$id",
-        .Canvas => "https://chatgpt.com/canvas/shared/$id",
-        .Chat => "https://chatgpt.com/share/$id",
-        .Thread => "https://chatgpt.com/s/$id",
-        .Site => "https://$id.chatgpt.site/",
-    }
-}
+pub fn Share.site(share: Share) -> str { share.facts("").0 }
 
-pub fn Share.path(share: Share, id: str) -> str {
-    match share {
-        .Artifact | .PublishedArtifact => "/a/$id",
-        .Canvas => "/canvas/$id",
-        .Chat | .Thread => "/g/$id",
-        .Site => "/site/$id",
-    }
-}
+pub fn Share.url(share: Share, id: str) -> str { share.facts(id).1 }
 
 priv fn shared(share: Share, id: view str) -> Link fails { NotFound } {
     require(match share {
@@ -50,7 +36,8 @@ priv fn shared(share: Share, id: view str) -> Link fails { NotFound } {
             site_label(slug) && site_label(account)
         }
     })?
-    Link { post: .Shared(share, "$id"), original: share.url(id), share_path: share.path(id) }
+    let (_, original, share_path) = share.facts(id)
+    Link { post: .Shared(share, "$id"), original, share_path }
 }
 
 priv fn site_label(label: view str) -> bool {
