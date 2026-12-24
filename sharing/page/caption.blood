@@ -36,12 +36,13 @@ pub fn Captions.fit(c: Captions, budget: u64, original: str) -> Option<str> { c.
 priv fn Captions.within(c: Captions, budget: u64, style: Style, original: str) -> Option<str> {
     let gap = style.size("\n\n")
     let room = budget
+    let link = "$original"
     let sections: Vec<str> = []
     for i in 0..c.entries.len() {
         if i > 0 { room = room.saturating_sub(gap) }
         let others = if i + 1 < c.entries.len() { gap + style.size(c.entries[i + 1].whole(style)) } else { 0 }
-        let is_linked = sections.any({ section => section.contains("]($original)") })
-        let section = c.entries[i].fit(portion(room, others), c.truncated, style, if is_linked { "" } else { original })?
+        let section = c.entries[i].fit(portion(room, others), c.truncated, style, link)?
+        if section.contains("]($original)") { link = "" }
         room -= style.size(section)
         sections.push(section)
     }

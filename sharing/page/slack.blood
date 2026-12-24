@@ -10,7 +10,7 @@ pub fn headline(post: page.social.Post, text: str) -> str {
         line.push(if introduces { " — " } else { " " })
         line.push(paragraphs[1])
     }
-    line.replace("\n", " ")
+    std.text.join(words.split(line), " ")
 }
 
 priv fn unwritten(post: page.social.Post) -> str {

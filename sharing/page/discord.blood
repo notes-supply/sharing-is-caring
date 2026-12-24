@@ -6,29 +6,15 @@ priv const LONG_AVATAR: u64 = 350
 priv const READABLE: u64 = 512
 
 @derive(Copy)
-priv struct Plan {
-    alt: u64 = LONG_ALT
-    short_urls: bool
-    avatar: bool
-    details: bool = true
-    tracks: u64
-    media: u64
-    quoted: u64
-}
+priv struct Plan { alt: u64, items: u64, short_urls: bool, avatar: bool }
 
 priv fn Plan.trim(mut plan: Plan) -> bool {
     if plan.avatar {
         plan.avatar = false
     } else if plan.alt > 0 {
         plan.alt = 0
-    } else if plan.tracks > 0 {
-        plan.tracks -= 1
-    } else if plan.details {
-        plan.details = false
-    } else if plan.quoted > 0 && plan.quoted >= plan.media {
-        plan.quoted -= 1
-    } else if plan.media > 1 {
-        plan.media -= 1
+    } else if plan.items > 1 {
+        plan.items -= 1
     } else {
         return false
     }
@@ -39,19 +25,12 @@ pub fn component(post: page.social.Post, origin: str) -> Option<str> {
     let nothing = content.Quote { url: "", story: content.Story { title: "" }, repost: false }
     let quote = if post.extra is .Quoted(quote) { quote.clone() } else { nothing }
     let quoted = page.Captions.new(quote.story)
-    let plan = Plan {
-        short_urls: post.media.len() > 1
-        avatar: post.story.avatar.is_some()
-        tracks: if post.extra is .Music(music) { music.tracks.len() } else { 0 }
-        media: post.media.len()
-        quoted: if post.link.media_index.is_none() { quote.story.media.len() } else { 0 }
-    }
     let quote_size = if quoted.truncated { page.MAX_BYTES } else { words.json_len(quoted.full()) }
     let size = if post.caption.truncated { page.MAX_BYTES } else { quote_size + words.json_len(post.caption.full()) }
+    let avatar = post.story.avatar.clone() ?? ""
+    let plan = Plan { alt: LONG_ALT, items: page.social.MAX_MEDIA, short_urls: post.media.len() > 1, avatar: avatar != "" }
     if spent(post, origin, plan) + size > page.MAX_BYTES {
-        plan.short_urls = true
-        plan.alt = SHORT_ALT
-        plan.avatar = plan.avatar && (post.story.avatar.clone() ?? "").len() <= LONG_AVATAR
+        plan = Plan { alt: SHORT_ALT, short_urls: true, avatar: plan.avatar && avatar.len() <= LONG_AVATAR, ..plan }
         let bare = Plan { alt: 0, avatar: false, ..plan }
         let is_whole = spent(post, origin, bare) + size <= page.MAX_BYTES
         let wanted = if is_whole { size } else { std.num.min(size, READABLE) }
@@ -70,7 +49,7 @@ priv fn draw(post: page.social.Post, origin: str, plan: Plan, text: str, inner: 
     let story = post.story
     let link = post.link
     let parts: Vec<str> = [page.display(header(post))]
-    if plan.details && post.extra is .Music(music) {
+    if post.extra is .Music(music) {
         page.show(mut parts, words.joined([words.markdown(music.facts), page.small(words.markdown(music.credits))], "\n"))
     }
     page.show(mut parts, text)
@@ -81,17 +60,19 @@ priv fn draw(post: page.social.Post, origin: str, plan: Plan, text: str, inner: 
         parts = [page.beside(parts, url)]
         parts.append_move(move below)
     }
-    if plan.media > 0 { parts.push(gallery(link, post.media.view_of()[..plan.media], origin, plan)) }
-    if link.media_index.is_none() && plan.media < story.media.len() {
+    if !post.media.is_empty() { parts.push(gallery(link, post.media, origin, plan)) }
+    if link.media_index.is_none() && plan.items < story.media.len() {
         page.show(mut parts, "[View all ${story.media.len()} items](${link.original})")
     }
     if post.extra is .Quoted(quote) {
         page.show(mut parts, quote_block(quote, inner))
-        if plan.quoted > 0 { parts.push(gallery(link, quote.story.media.view_of()[..plan.quoted], origin, plan)) }
+        if link.media_index.is_none() && !quote.story.media.is_empty() {
+            parts.push(gallery(link, quote.story.media, origin, plan))
+        }
     }
     let stats = page.small(page.counts_line(link.post, story.counts, true))
-    if plan.details && post.extra is .Music(music) {
-        page.show(mut parts, tracklist(music, plan.tracks, link.original))
+    if post.extra is .Music(music) {
+        page.show(mut parts, tracklist(music, plan.items, link.original))
         stats = words.joined([stats, page.small(followers(music))], "\n")
     }
     page.show(mut parts, stats)
@@ -100,14 +81,15 @@ priv fn draw(post: page.social.Post, origin: str, plan: Plan, text: str, inner: 
 
 priv fn gallery(link: links.Link, media: [content.Media], origin: str, plan: Plan) -> str {
     let items: Vec<str> = []
-    for i in 0..media.len() {
+    let count = std.num.min(plan.items, media.len())
+    for i in 0..count {
         let item = media[i]
         let url = item.video.clone() ?? item.image.clone()
         if plan.short_urls && link.post is .Instagram(code) {
             let ending = if item.video.is_some() { "mp4" } else { "jpg" }
             url = "$origin/media/instagram/$code/${link.media_index ?? i}.$ending"
         }
-        let alt = words.excerpt(item.alt, std.num.min(plan.alt, LONG_ALT / media.len()), 20)
+        let alt = words.excerpt(item.alt, std.num.min(plan.alt, LONG_ALT / count), 20)
         items.push(page.picture(url, if plan.alt == 0 { "" } else { alt }))
     }
     page.gallery(items)
@@ -117,7 +99,7 @@ priv fn header(post: page.social.Post) -> str {
     let site = post.link.post.site()
     let (name, by) = byline(post.story, post.link.original, if post.extra is .Music(_) { "Listen" } else { "Post" })
     let facts: Vec<str> = [by]
-    if post.extra is .Music(music) { facts.push(page.byline(music, post.link)) }
+    if post.extra is .Music(music) { facts.push(page.social.music_line(music, post.link)) }
     if post.story.handle != .Some(site.clone()) { facts.push(site) }
     if post.extra is .Quoted(quote) && quote.repost { facts.push("Reposted") }
     facts.push(ago(post.story))
@@ -164,9 +146,10 @@ priv fn followers(music: content.Music) -> str {
     "$name · ${words.counted(artist.followers, "follower")}"
 }
 
-priv fn tracklist(music: content.Music, shown: u64, url: str) -> str {
+priv fn tracklist(music: content.Music, limit: u64, url: str) -> str {
+    let shown = music.tracks.slice(0, std.num.min(limit, music.tracks.len()))
     let list: Vec<str> = []
-    for track in music.tracks.view_of()[..shown] {
+    for track in shown {
         let number = ""
         number.push_u64_pad_start(track.number, 2, std.text.Char('0'))
         let line = if page.is_label(track.title) {
@@ -176,7 +159,9 @@ priv fn tracklist(music: content.Music, shown: u64, url: str) -> str {
         }
         list.push(words.joined([line, words.markdown(track.artist.clone() ?? ""), track.duration.clone() ?? ""], " · "))
     }
-    if shown > 0 && music.track_count is .Some(count) && count > shown { list.push("-# [All $count tracks]($url)") }
+    if music.track_count is .Some(count) && !shown.is_empty() && count > shown.len() {
+        list.push(page.small("[All $count tracks]($url)"))
+    }
     std.text.join(list, "\n")
 }
 

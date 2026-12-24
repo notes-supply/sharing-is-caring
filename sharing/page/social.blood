@@ -4,7 +4,7 @@ priv const TITLE_BYTES: u64 = 70
 priv const DESCRIPTION_BYTES: u64 = 350
 priv const SLACK_TITLE_BYTES: u64 = 180
 priv const SLACK_DESCRIPTION_BYTES: u64 = 900
-priv const MAX_MEDIA: u64 = 10
+pub const MAX_MEDIA: u64 = 10
 
 pub struct Post {
     pub link: links.Link
@@ -82,28 +82,30 @@ priv fn Post.text(post: Post, budget: u64) -> str {
 priv fn about(music: content.Music, link: links.Link) -> str {
     let titles = std.text.join([track.title.clone() for track in music.tracks], " · ")
     let tracks = if titles == "" { "" } else { "Tracks include $titles" }
-    words.joined([page.byline(music, link), music.facts.clone(), music.credits.clone(), tracks], "\n")
+    words.joined([music_line(music, link), music.facts.clone(), music.credits.clone(), tracks], "\n")
+}
+
+pub fn music_line(music: content.Music, link: links.Link) -> str {
+    let start = if link.start_seconds is .Some(seconds) { "From ${links.playback_time(seconds)}" } else { "" }
+    words.joined([music.summary.clone(), start], " · ")
 }
 
 priv fn Post.headline(post: Post, crawler: sharing.Crawler, text: str) -> (str, str) {
     let story = post.story
+    let has_title = post.link.post is .SoundCloud(_) | .Shared(_, _) | .HuggingFace(.Blog, _)
+    let by = if has_title { story.handle.clone() ?? "" } else { author(story) }
     let site = post.link.post.site()
+    let source = words.joined([words.excerpt(by, 72, 1), site.clone()], " · ")
     let limit = if crawler is .Slack { SLACK_TITLE_BYTES } else { TITLE_BYTES }
-    let source = "${words.excerpt(author(story), 72, 1)} · $site"
-    match post.link.post {
-        .YouTube(_) => (page.player.title(post, limit, crawler.is_discord()), site),
-        .SoundCloud(_) => (words.excerpt(story.title, limit, 1), if story.handle.is_some() { source } else { site }),
-        .Shared(_, _) | .HuggingFace(.Blog, _) => (words.excerpt(story.title, limit, 1), site),
-        _ => {
-            if crawler is .Slack {
-                let is_repost = post.extra is .Quoted(quote) && quote.repost
-                let title = words.excerpt(page.slack.headline(post, text), limit, 1)
-                return (title, if is_repost { "Reposted by $source" } else { source })
-            }
-            let name = if story.handle is .Some(handle) { "${story.title} ($handle)" } else { story.title.clone() }
-            (words.excerpt(name, limit, 1), site)
-        }
+    if post.link.post is .YouTube(_) { return (page.player.title(post, limit, crawler.is_discord()), site) }
+    if has_title { return (words.excerpt(story.title, limit, 1), source) }
+    if crawler is .Slack {
+        let is_repost = post.extra is .Quoted(quote) && quote.repost
+        let title = words.excerpt(page.slack.headline(post, text), limit, 1)
+        return (title, if is_repost { "Reposted by $source" } else { source })
     }
+    let name = if story.handle is .Some(handle) { "${story.title} ($handle)" } else { story.title.clone() }
+    (words.excerpt(name, limit, 1), site)
 }
 
 priv fn accent(post: links.Post) -> u32 {
