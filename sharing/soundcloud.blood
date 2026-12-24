@@ -19,13 +19,13 @@ pub fn preview(about: str, page: str, url: str) -> Option<content.Preview> {
     let item = if found is .Some(i) { items[i] } else { std.json.Cursor.new("{}") }
     let uploader = name(data, ["author_name"]) ?? ""
     let artist = name(item, ["publisher_metadata", "artist"]) ?? uploader.clone()
-    let raw = json.text(data, ["title"])?.trim()
-    let title = (raw.strip_suffix(" by $uploader") ?? raw).trim()
+    let raw = words.trimmed(json.text(data, ["title"])?)
+    let title = words.trimmed(raw.strip_suffix(" by $uploader") ?? raw)
     if title == "" { return .None }
     if artist != "" && (try title.split_once(" - ")) is .Ok(parts) {
         if parts.before == artist || parts.before.starts_with("$artist & ") {
             artist = parts.before.clone()
-            title = parts.after.trim()
+            title = words.trimmed(parts.after)
         }
     }
     let known = [title.clone(), artist.clone(), uploader]
@@ -157,7 +157,7 @@ priv fn cover(data: std.json.Cursor, item: std.json.Cursor, title: str) -> Optio
 priv fn description(raw: str, known: [str]) -> str {
     let text = markup.plain_text(raw)
     if has_link(text) {
-        text = markup.plain_text(raw.trim().split("\n")[0])
+        text = markup.plain_text(words.trimmed(raw).split("\n")[0])
         if text.ends_with(":") || has_link(text) { return "" }
     }
     if text == known[0] || text == known[1] { "" } else { words.excerpt(text, 210, 1) }

@@ -89,7 +89,7 @@ pub fn between(text: str, start: str, end: str) -> str {
 pub fn without_last(title: str, mark: str) -> str { title[..title.rfind(mark) ?? title.len()].clone() }
 
 pub fn number(text: str) -> Option<u64> {
-    let shown = text.replace(",", "").trim()
+    let shown = words.trimmed(text.replace(",", ""))
     let n = std.num.parse_u64(words.without_end(shown, "+")) ?? return .None
     if n > std.u32.MAX { .None } else if shown.ends_with("+") { .Some(n + 1) } else { .Some(n) }
 }

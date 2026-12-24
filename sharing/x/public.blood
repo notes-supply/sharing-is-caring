@@ -28,7 +28,7 @@ pub fn read_page(page: str, id: str) -> Option<content.Story> {
     .Some(content.Story {
         avatar: avatar(string(post, "authorAvatarUrl") ?? ""),
         published: words.seconds(head.property("article:published_time") ?? ""),
-        text: text.trim(),
+        text: words.trimmed(text),
         truncated: full.is_none() && text.ends_with("…"),
         media,
         counts: content.Counts { replies: number(post, "replyCount") },
@@ -64,7 +64,7 @@ pub fn read_embed(raw: str, id: str) -> Option<content.Story> {
         if tag.before == "br" { text.push("\n") }
         text.push(if target.starts_with(SHORT) { target[..short_end(target, 0)] } else { tag.after[..] })
     }
-    text = markup.decode_entities(text).trim()
+    text = words.trimmed(markup.decode_entities(text))
     let language = words.after(paragraph, "lang=\"")?
     .Some(content.Story {
         language: two_letters(language[..language.find("\"") ?? 0]),

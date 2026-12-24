@@ -116,7 +116,7 @@ priv fn thread(before: str) -> Option<(str, str, str)> {
     let inside = false
     while markup.next_tag(diff, mut at) is .Some(tag) {
         let shown = markup.decode_entities(tag.text)
-        if path == "" && tag.has_class("text-mono") { path = shown.trim() }
+        if path == "" && tag.has_class("text-mono") { path = words.trimmed(shown) }
         if tag.attr("data-line-number") is .Some(n) { number = n }
         if tag.is("/td") { inside = false }
         if inside { lines[lines.len() - 1].push(shown) }

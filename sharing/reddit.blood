@@ -9,7 +9,7 @@ pub fn fetch(id: str) -> content.Preview needs { web.Upstream } fails { web.Refu
 
 pub fn story(about: str, id: str) -> Option<content.Story> {
     let post = std.json.Cursor.new(about)
-    let text = json.text(post, ["title"])?.trim()
+    let text = words.trimmed(json.text(post, ["title"])?)
     let place = subreddit(json.text(post, ["html"])?, id)?
     let author = json.text(post, ["author_name"]) ?? ""
     let is_known = author != "" && !author.starts_with("[")

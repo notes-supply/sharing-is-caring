@@ -15,7 +15,7 @@ pub fn thread(raw: str) -> Option<content.Story> {
         for item in json.items(turn, ["items"], 1_000) {
             let is_final = (json.text(item, ["phase"]) ?? "final_answer") == "final_answer"
             let text = json.text(item, ["text"]) ?? ""
-            if is_final && json.text(item, ["type"]) == .Some("agentMessage") && text.trim() != "" { answer = text }
+            if is_final && json.text(item, ["type"]) == .Some("agentMessage") && words.trimmed(text) != "" { answer = text }
         }
     }
     if title == "" { .None } else { .Some(content.Story { title, text: words.excerpt(answer, 520, 6) }) }
@@ -23,7 +23,7 @@ pub fn thread(raw: str) -> Option<content.Story> {
 
 pub fn page(html: str, url: str) -> Option<content.Story> {
     let head = markup.head(html, 32 * 1024)
-    let name = (head.property("og:title").filter { text => text.trim() != "" } ?? head.title.clone()?).trim()
+    let name = words.first([words.trimmed(head.property("og:title") ?? ""), words.trimmed(head.title.clone() ?? "")])
     let title = name.strip_prefix("ChatGPT - ") ?? name
     let text = head.property("og:description") ?? head.property("description") ?? ""
     let is_empty = title is "" | "ChatGPT" | "Claude" | "Claude Artifact" | "Shared chat" | "Check out this chat"

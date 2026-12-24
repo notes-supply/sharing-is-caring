@@ -29,8 +29,8 @@ pub fn web_links(text: str) -> Vec<(u64, u64)> {
 }
 
 pub fn without_last_links(text: str) -> str {
-    let shown = text.trim()
-    while (try shown.rfind(SHORT)) is .Ok(at) && short_end(shown, at) == shown.len() { shown = shown[..at].trim() }
+    let shown = words.trimmed(text)
+    while (try shown.rfind(SHORT)) is .Ok(at) && short_end(shown, at) == shown.len() { shown = words.trimmed(shown[..at]) }
     shown
 }
 

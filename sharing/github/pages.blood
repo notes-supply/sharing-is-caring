@@ -10,7 +10,7 @@ priv fn profile(login: str) -> content.Preview needs { web.Upstream } fails { we
     let (bio, rest) = words.cut(" ${head.property("og:description") ?? ""}", " $title has ")
     let repositories = number(words.cut(rest, " ").0)
     if title == "$name - Overview" {
-        title = markup.decode_entities(between(shown, "itemprop=\"name\">", "<")).trim()
+        title = words.trimmed(markup.decode_entities(between(shown, "itemprop=\"name\">", "<")))
         bio = markup.decode_entities(between(shown, "data-bio-text=\"", "\""))
         repositories = counter(shown, "Repositories\n")
     }

@@ -111,7 +111,7 @@ priv fn sections(files: std.json.Cursor, repo: str) -> Vec<content.Stat> {
     for file in of_kind(files, "readme") {
         if shown.is_empty() { shown.push(content.Stat { label: "README", value: "readme" }) }
         for entry in json.items(file, ["headerInfo", "toc"], 100) {
-            let label = (json.text(entry, ["text"]) ?? "").trim()
+            let label = words.trimmed(json.text(entry, ["text"]) ?? "")
             let value = words.encoded(json.text(entry, ["anchor"]) ?? "")
             let level = json.count(entry, ["level"]) ?? 0
             let lower = std.text.lower(label)

@@ -140,7 +140,7 @@ priv fn card_picture(tweet: std.json.Cursor) -> Option<content.Media> {
 }
 
 priv fn continues(full: str, raw: str) -> bool {
-    let opening = std.text.trim_matches(without_last_links(markup.decode_entities(raw)), "…").trim()
+    let opening = words.trimmed(std.text.trim_matches(without_last_links(markup.decode_entities(raw)), "…"))
     opening != "" && full.len() > opening.len() + "…".len() && markup.decode_entities(full).starts_with(opening)
 }
 
@@ -173,7 +173,7 @@ priv fn caption(raw: str, shortened: Shortened, other: Option<Related>) -> str {
     if other is .Some(o) && !o.shown && !shown.urls.any({ url => points_at(url, o) }) {
         shown.add(o.link.original, "\n\n", other)
     }
-    shown.text.trim()
+    words.trimmed(shown.text)
 }
 
 priv fn Shortened.expand(links: Shortened, url: str) -> str {
