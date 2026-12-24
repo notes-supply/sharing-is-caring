@@ -6,7 +6,6 @@ import { browser, host, until } from './browser.mjs'
 import { sleep } from './site.mjs'
 
 const assets = fileURLToPath(new URL('../assets', import.meta.url))
-const timeout = 60_000
 const broken = "export default 'AAAA'"
 
 async function visitor(t) {
@@ -17,7 +16,7 @@ async function visitor(t) {
   return { site, ...tab }
 }
 
-test('a returning visitor opens links without the site and gets a working new parser by clicking', { timeout }, async t => {
+test('a returning visitor opens links without the site and gets a working new parser by clicking', async t => {
   const { site, open } = await visitor(t)
   site.offline = true
   assert.equal(await open(site.url + '/x/jack/20?s=19'), 'https://x.com/jack/status/20')
@@ -39,7 +38,7 @@ test('a returning visitor opens links without the site and gets a working new pa
   await click(renewed)
 })
 
-test('the builder asks the site when a browser cannot run the parser', { timeout }, async t => {
+test('the builder asks the site when a browser cannot run the parser', async t => {
   const site = await host(t, assets)
   site.changed = { 'parser.wasm.js': broken, link: '/x/jack/20' }
   const { open, run } = await browser(t)
@@ -53,7 +52,7 @@ test('the builder asks the site when a browser cannot run the parser', { timeout
   assert.equal(await run('navigator.serviceWorker.getRegistrations().then(all => all.length)'), 0)
 })
 
-test('the service worker keeps shared text on the device and leaves other requests to the site', { timeout }, async t => {
+test('the service worker keeps shared text on the device and leaves other requests to the site', async t => {
   const { site, open, run } = await visitor(t)
   const link = 'https://soundcloud.com/excision/robokitty?x=1&y=a+b#t=1:23'
   for (const [fields, wanted] of [

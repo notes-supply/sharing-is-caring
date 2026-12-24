@@ -9,7 +9,11 @@ import { sleep } from './site.mjs'
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' }
 
 export async function until(check) {
-  while (!await check().catch(() => false)) await sleep(100)
+  const end = Date.now() + 20_000
+  while (!await check().catch(() => false)) {
+    if (Date.now() > end) throw Error('Never true: ' + check)
+    await sleep(100)
+  }
 }
 
 export async function host(t, assets) {
@@ -51,6 +55,7 @@ export async function browser(t) {
   let visited
   socket.addEventListener('message', ({ data }) => {
     const { method, params } = JSON.parse(data)
+    if (method === 'Fetch.requestPaused') send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200 })
     if (method !== 'Network.requestWillBeSent' || params.type !== 'Document') return
     visited = params.request.url + (params.request.urlFragment ?? '')
   })
@@ -66,6 +71,7 @@ export async function browser(t) {
     socket.send(JSON.stringify({ id, method, params }))
   })
   await send('Network.enable')
+  await send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] })
   return {
     async run(code) {
       const { result, exceptionDetails } = await send('Runtime.evaluate',

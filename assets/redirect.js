@@ -20,6 +20,9 @@ self.addEventListener('fetch', event => {
   const { request } = event
   const { origin, pathname, search } = new URL(request.url)
   if (request.mode !== 'navigate' || origin !== location.origin) return
-  if (request.method === 'GET' && pathname !== '/') event.respondWith(visit(request, pathname + search))
+  if (request.method === 'GET' && pathname !== '/') {
+    event.respondWith(visit(request, pathname + search))
+    event.waitUntil(self.registration.update().catch(() => {}))
+  }
   if (request.method === 'POST' && pathname === '/receive') event.respondWith(receive(request))
 })
