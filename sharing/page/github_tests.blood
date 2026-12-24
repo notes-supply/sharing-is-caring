@@ -14,7 +14,7 @@ test "a long description fills the message and ends with a link" {
 
 test "a title the card cannot draw is written out" {
     let story = content.Story { title: "修复 [它]", handle: .Some("@ada"), text: "正文", published: .Some(0) }
-    let shown = seen("/gh/a/b/i/1", story, content.GitHub { repo: "a/b", context: "Issue #1", state: .Some(.Closed), facts: ["bug"] })?
+    let shown = seen("/gh/a/b/i/1", story, content.GitHub { repo: "a/b", context: "Issue #1", state: .Some(.Closed), facts: [content.Fact { text: "bug" }] })?
     for part in ["## 修复 \\\\[它\\\\]\\n-# Closed · @ada · 1 Jan 1970", "正文", "-# bug", "[a/b](https://github.com/a/b) · [Issue #1](https://github.com/a/b/issues/1)"] {
         assert shown.contains(part)
     }

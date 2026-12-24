@@ -26,7 +26,7 @@ pub fn fetch(repo: str) -> content.Preview needs { web.Upstream } fails { web.Re
     let is_archived = json.flag(about, ["repo", "isArchived"]) ?? false
     let details = content.GitHub {
         repo: title.clone()
-        context: if is_archived { "Archived repository" } else { "GitHub" }
+        context: if is_archived { "Archived repository" } else { "" }
         repository: .Some(content.Repository {
             stars: json.count(about, ["stargazerCount"])
             forks: json.count(about, ["forksCount"])

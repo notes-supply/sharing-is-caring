@@ -30,7 +30,7 @@ priv fn directory(repo: str, arg: str) -> content.Preview needs { web.Upstream }
     let details = content.GitHub {
         repo: "$repo"
         context: reference(json.text(found, ["refInfo", "name"]) ?? decoded(cut(arg, "/").0))
-        facts: ["${words.exact(total)} ${if total == 1 { "entry" } else { "entries" }}"]
+        facts: [content.Fact { text: "${words.exact(total)} ${if total == 1 { "entry" } else { "entries" }}", unit: "entry" }]
         code: .Some(.Directory { names: std.text.join(names, "\n") })
     }
     let path = json.text(found, ["path"]) ?? "/"
@@ -57,8 +57,11 @@ priv fn gist(route: str, anchor: str) -> content.Preview needs { web.Upstream } 
 priv fn slug(name: str) -> str { std.text.lower(name).replace(".", "-").replace(" ", "-") }
 
 pub fn filename(name: str) -> str {
-    if name.len() <= 100 { return "$name" }
-    let tail = "${name[name.floor_char_boundary(name.len() - 93)..]}"
+    if name.len() <= 100 { "$name" } else { whole_folders("...${name[name.floor_char_boundary(name.len() - 93)..]}") }
+}
+
+pub fn whole_folders(path: str) -> str {
+    let tail = path.strip_prefix("...") ?? return path.clone()
     let (_, rest) = cut(tail, "/")
     if rest == "" { "…$tail" } else { "…/$rest" }
 }

@@ -13,7 +13,7 @@ pub fn cover(story: content.Story, details: content.GitHub) -> Option<Cover> {
     let name = fitted(path.after, WHITE, TEXT_WIDTH, [(84.0, 1), (72.0, 1), (60.0, 1), (50.0, 1)])
     let text = fitted(story.text, LIGHT, TEXT_WIDTH, [(40.0, 4), (36.0, 5)])
     let shown = Face.Sans.supports(story.title) && Face.Sans.supports(story.text) && !words.has_link(story.text)
-    if details.context != "GitHub" || !shown || !name.whole || !text.whole { return .None }
+    if details.context != "" || !shown || !name.whole || !text.whole { return .None }
     .Some(Cover { owner: path.before.clone(), name, text })
 }
 

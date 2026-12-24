@@ -9,7 +9,7 @@ priv fn issue(repo: str, id: str) -> content.Preview needs { web.Upstream } fail
     let route = ["payload", "issueViewerRoute", "data", "repository", "issue"]
     let found = json.at(std.json.Cursor.new(answer), route) ?? fail .Invalid
     let facts = [
-        words.excerpt(json.text(label, ["node", "name"]) ?? "", 36, 1)
+        content.Fact { text: words.excerpt(json.text(label, ["node", "name"]) ?? "", 36, 1) }
         for label in json.items(found, ["labels", "edges"], 2)
     ]
     facts.append_move(counts([(json.count(found, ["totalCommentsCount"]), "comment")]))
@@ -37,7 +37,8 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
             (json.count(tabs, ["conversationCount"]), "comment"),
         ])
         changes: changes(std.json.Cursor.new(answers.texts[3]), ["diffstat", "linesAdded"], ["diffstat", "linesDeleted"])
-        branches: .Some(content.Branches {
+        pull: .Some(content.Pull {
+            number: "$id"
             base: words.excerpt(json.text(found, ["baseBranch"]) ?? "", 100, 1)
             head: words.excerpt(json.text(found, ["headBranch"]) ?? "", 100, 1)
         })

@@ -18,6 +18,7 @@ pub struct Answer {
 }
 
 pub const FORM_LIMIT: u64 = 256 * 1024
+priv const CARD_S: u64 = 60
 priv const FORGET: str = "no-store"
 priv const REMEMBER: str = "private, max-age=86400"
 priv const TELEGRAM_VIDEO_LIMIT: u64 = 15 * 1024 * 1024
@@ -101,8 +102,9 @@ priv fn card(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outside 
         let avatars = provide { web.Upstream.Within(4_000) } { github.repository.avatars(preview) }
         let drawn = cards.draw(request.layout, request.link, preview, avatars)
         let .Some(body) = drawn else { return plain(404, "Image unavailable.") }
-        web.Cache.put("cards", key, body, preview.keep_s)
-        web.Saved { body, ttl_s: preview.keep_s }
+        let ttl_s = std.num.max(preview.keep_s, CARD_S)
+        web.Cache.put("cards", key, body, ttl_s)
+        web.Saved { body, ttl_s }
     }
     let headers: Vec<(str, str)> = [
         ("Content-Type", "image/png"),

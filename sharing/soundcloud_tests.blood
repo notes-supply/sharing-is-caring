@@ -47,7 +47,7 @@ test "details come from the public item at the same address" {
     assert track.keep_s == 300 && track.story.counts.views == .Some(7)
     for bad in [item.replace("/song", "/other"), "$item,\"public\":false", "$item,\"secret_token\":\"s-link\""] {
         let bare = shown("Song", "", bad)?
-        assert music(bare).summary == "Track" && bare.keep_s == 60
+        assert music(bare).summary == "Track" && bare.is_partial
     }
 }
 

@@ -27,7 +27,9 @@ test "damaged numbers are left out" {
         assert hunk([line.clone(), "+1", "+2"], "") is .None
     }
     assert number("8,545") == .Some(8545) && number("Not available") is .None && number("") is .None
-    assert counts([(number("5,000+"), "commit"), (number("0"), "file")]) == ["5K+ commits"]
+    let facts = counts([(number("5,000+"), "commit"), (number("0"), "file")], MOST_COUNTED)
+    assert facts == [content.Fact { text: "5K+ commits", unit: "commit" }]
+    assert counted(5_001, "star") == "5K stars"
 }
 
 test "a comparison counts in tabs or in its short list" {
@@ -56,7 +58,7 @@ test "a remark takes its writer, date and words from its own part of the page" {
     let found = Remark.of(tags)
     assert found.author.name == "@robot" && found.author.avatar.contains("/in/1")
     assert found.published == words.seconds("2026-01-02T00:00:00Z") && found.body == "One two"
-    assert verdict(tags) == "Changes requested"
+    assert verdict(tags).1 == "Changes requested"
     let app = named(markup.Tag { name: "a", source: "class=author href=/apps/robot" })
     assert app.name == "@robot" && app.avatar == ""
 }

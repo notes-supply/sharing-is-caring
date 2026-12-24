@@ -23,10 +23,10 @@ pub fn Snippet.of(link: links.Link, story: content.Story, details: content.GitHu
             let language = Language.of(story.title)
             Snippet { syntax: language.syntax, language: language.name, ..source(text, total, link.lines, budget) }
         },
-        .Some(.Patch { path, text, .. }) => Snippet {
+        .Some(.Patch { path, place, text, .. }) => Snippet {
             text: clip(text, std.num.min(budget, 1100)),
             syntax: "diff",
-            location: path.clone(),
+            location: words.joined([if path == story.title { "" } else { path.clone() }, place.clone()], " · "),
         },
         .Some(.Directory { names }) => Snippet { text: clip(names, std.num.min(budget, 1100)) },
     }

@@ -50,6 +50,9 @@ const cases = {
   'https://github.com/rust-lang/rust/pull/109999#discussion_r1159682196': [
     'rust-lang/rust · Comment on #109999 · @m-ou-se · compiler/rustc_session/src/options.rs · 6 Apr 2023\nIs it a problem to just keep'
   ],
+  'https://github.com/microsoft/TypeScript/pull/66041#discussion_r5023816927': [
+    'Comment on #66041 · @Copilot · tsc/internal/ls/autoimport/import_adder.go · line 390 · 22 Dec 2026\nFor a renamed re-export (Internal as Person), the direct', '+				return false'
+  ],
   'https://github.com/react/react/pull/28643#pullrequestreview-1960762302': ['react/react · Pull request #28643 · @kassens · Approved · 26 Mar 2024'],
   'https://github.com/rust-lang/rust': [
     'rust-lang/rust\nEmpowering everyone', '122K stars · 16.2K forks · 7.2K contributors · 1.6K watchers · Apache-2.0 · MIT · Rust 90.8% · HTML 6.2%', '160 releases · 352.9K commits · 5K+ open issues · 1.6K open PRs'
@@ -100,15 +103,24 @@ test('a link that GitHub redirects shows the page where it ends', async t => {
   assert.ok((await preview(t, 'https://github.com/old/axum/pull/2435/files')).alt.includes('Pull request #2435 · Files · axum/CHANGELOG.md'))
 })
 
-test('a review without words shows its pull request', async t => {
+test('a card shows what was found, whatever the link asked for', async t => {
   const review = '/tokio-rs/axum/pull/2435/partials/reviews/7'
   const empty = '<div id="pullrequestreview-7"><a class="author" href="/ada">ada</a> reviewed <relative-time datetime="2024-01-01T00:00:00Z"></div>'
-  const seen = (url, request) => url.pathname === review ? new Response(empty) : web(url, request)
-  assert.ok((await preview(t, axum + '/pull/2435#pullrequestreview-7', { web: seen })).alt.includes('Pull request #2435 · Merged'))
-})
-
-test('a comment that is gone shows its issue', async t => {
-  assert.ok((await preview(t, 'https://github.com/BurntSushi/ripgrep/issues/1000#issuecomment-1')).alt.includes('Issue #1000 · Completed'))
+  const { read } = await site(t, { web: (url, request) => url.pathname === review ? new Response(empty) : web(url, request) })
+  const card = async path => {
+    const { body } = await read(path, { 'User-Agent': 'Discordbot/2.0' })
+    const [, address, alt] = body.toString().match(/og:image" content="([^"]+)">\n.*?og:image:alt" content="([^"]+)/)
+    return { alt, png: (await read(address.replaceAll('&amp;', '&'), { 'User-Agent': 'Discordbot/2.0' })).body }
+  }
+  for (const [asked, shown, words] of [
+    ['/gh/tokio-rs/axum/pr/2435?pullrequestreview-7', '/gh/tokio-rs/axum/pr/2435', 'Pull request #2435 · Merged'],
+    ['/gh/BurntSushi/ripgrep/i/1000?issuecomment-1', '/gh/BurntSushi/ripgrep/i/1000', 'Issue #1000 · Completed'],
+    ['/gh/tokio-rs/axum/pr/2244/files?r1341618452', '/gh/tokio-rs/axum/pr/2244?discussion_r1341618452', 'json.rs · line 157']
+  ]) {
+    const [found, wanted] = [await card(asked), await card(shown)]
+    assert.ok(found.alt.includes(words), found.alt)
+    assert.ok(found.png.length > 1000 && found.png.equals(wanted.png), asked)
+  }
 })
 
 test('a comparison needs only one of its two pages', async t => {

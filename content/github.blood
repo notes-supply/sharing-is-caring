@@ -5,20 +5,27 @@ pub struct GitHub {
     pub repo: str
     pub context: str
     pub state: Option<State> = .None
-    pub facts: Vec<str> = []
+    pub comment: Option<Comment> = .None
+    pub facts: Vec<Fact> = []
     pub code: Option<Code> = .None
     pub repository: Option<Repository> = .None
     pub changes: Option<Changes> = .None
-    pub branches: Option<Branches> = .None
+    pub pull: Option<Pull> = .None
 }
 
 @derive(bind.Pack, std.Json, Copy, Eq, Show)
 pub enum State { Open, Closed, Merged, Draft, Completed }
 
+@derive(bind.Pack, std.Json, Copy, Eq, Show)
+pub enum Comment { Reply, Review, Approval }
+
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Fact { pub text: str, pub unit: str = "" }
+
 @derive(bind.Pack, std.Json, Eq, Show)
 pub enum Code {
     Source { text: str, total: Option<u64> }
-    Patch { path: str, text: str, start: Option<Start> }
+    Patch { path: str, place: str, text: str, start: Option<Start> }
     Directory { names: str }
 }
 
@@ -29,7 +36,7 @@ pub struct Start { pub old: u64, pub new: u64 }
 pub struct Changes { pub added: u64, pub removed: u64 }
 
 @derive(bind.Pack, std.Json, Eq, Show)
-pub struct Branches { pub base: str, pub head: str }
+pub struct Pull { pub number: str, pub base: str, pub head: str }
 
 @derive(bind.Pack, std.Json, Eq, Show)
 pub struct Repository {

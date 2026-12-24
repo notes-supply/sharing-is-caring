@@ -47,14 +47,17 @@ priv fn Sheet.state(s: Sheet) -> str { if s.details.state is .Some(state) { stat
 
 priv fn Sheet.day(s: Sheet) -> str { if s.story.published is .Some(time) { words.date(time) } else { "" } }
 
-priv fn Sheet.site(s: Sheet) -> str { words.joined([s.repo(), s.details.context.clone(), s.state(), s.author()], GAP) }
+priv fn Sheet.site(s: Sheet) -> str {
+    let context = if s.details.context == "" { "GitHub" } else { s.details.context.clone() }
+    words.joined([s.repo(), context, s.state(), s.author()], GAP)
+}
 
 priv fn Sheet.title(s: Sheet) -> str {
     words.joined([s.story.title.clone(), if s.kind is .File | .Gist { s.snippet.location.clone() } else { "" }], GAP)
 }
 
 priv fn Sheet.summary(s: Sheet, budget: u64) -> str {
-    let ends = if s.details.branches is .Some(b) { "${b.base} ← ${b.head}" } else { "" }
+    let ends = if s.details.pull is .Some(pull) { "${pull.base} ← ${pull.head}" } else { "" }
     let body = words.joined([words.joined([ends, s.story.text.clone()], "\n"), s.snippet.text.clone()], "\n\n")
     let facts = [labels(s.fame()), words.joined(s.facts(), GAP), labels(s.work())]
     let line = if s.kind is .File | .Gist { "" } else { words.joined(facts, GAP) }
@@ -75,7 +78,7 @@ priv fn Sheet.facts(s: Sheet) -> Vec<str> {
     let location = if s.snippet.location == s.story.title { "" } else { s.snippet.location.clone() }
     let facts = [s.snippet.language.clone(), location, if s.snippet.partial { "Excerpt" } else { "" }]
     if s.details.changes is .Some(lines) { facts.push("+${lines.added} −${lines.removed}") }
-    for fact in s.details.facts { facts.push(fact.clone()) }
+    for fact in s.details.facts { facts.push(fact.text.clone()) }
     if s.details.repository is .Some(repo) {
         facts.push(repo.license.clone() ?? "")
         for language in repo.languages { facts.push("${language.name} ${language.percentage()}") }
@@ -96,17 +99,18 @@ priv fn Sheet.fame(s: Sheet) -> Vec<(str, str)> {
 priv fn Sheet.work(s: Sheet) -> Vec<(str, str)> {
     let .Some(repo) = s.details.repository else { return [] }
     let tags = repo.tags.filter { _ => (repo.releases ?? 0) == 0 }
-    tabs(s.home(), [
+    let work = tabs(s.home(), [
         (repo.releases, "release", "releases")
         (tags, "tag", "tags")
         (repo.commits, "commit", "commits")
-        (repo.issues, "open issue", "issues")
-        (repo.pulls, "open PR", "pulls")
     ])
+    let open = [(repo.issues, "open issue", "issues"), (repo.pulls, "open PR", "pulls")]
+    work.append_move(tabs(s.home(), open, github.MOST_COUNTED))
+    work
 }
 
-priv fn tabs(home: str, counts: [(Option<u64>, str, str)]) -> Vec<(str, str)> {
-    [(github.counted(n ?? 0, unit), "$home/$path") for (n, unit, path) in counts if (n ?? 0) > 0]
+priv fn tabs(home: str, counts: [(Option<u64>, str, str)], most: u64 = std.u64.MAX) -> Vec<(str, str)> {
+    [(github.counted(n ?? 0, unit, most), "$home/$path") for (n, unit, path) in counts if (n ?? 0) > 0]
 }
 
 priv fn labels(tabs: [(str, str)]) -> str { std.text.join([label.clone() for (label, _) in tabs], GAP) }
@@ -151,7 +155,7 @@ priv fn Sheet.gallery(s: Sheet, budget: u64) -> str {
 }
 
 priv fn Sheet.heading(s: Sheet) -> str {
-    let context = if s.details.context == "GitHub" || !s.has_name() { "" } else { s.details.context.clone() }
+    let context = if s.has_name() { s.details.context.clone() } else { "" }
     let line = words.joined([words.markdown(context), s.state(), words.markdown(s.author()), s.day()], GAP)
     let title = if page.is_label(s.story.title) { link(s.story.title, s.link.original) } else { words.markdown(s.story.title) }
     let heading = page.display(words.joined(["## $title", page.small(line)], "\n"))
@@ -186,9 +190,9 @@ priv fn Sheet.lines(s: Sheet, speaks: bool) -> Vec<str> {
 
 priv fn Sheet.shortcuts(s: Sheet, url: str) -> Vec<(str, str)> {
     let repo = "https://github.com/${s.details.repo}"
-    if s.details.branches.is_some() {
-        let pull = "$repo/pull/${words.after_last(s.details.context, "#")}"
-        return [("Diff", "$pull/files"), ("Commits", "$pull/commits")]
+    if s.details.pull is .Some(pull) {
+        let page = "$repo/pull/${pull.number}"
+        return [("Diff", "$page/files"), ("Commits", "$page/commits")]
     }
     let route = url.strip_prefix("$repo/blob/") ?? return []
     if !(s.details.code is .Some(.Source { .. })) { return [] }

@@ -31,7 +31,7 @@ pub fn preview(about: str, page: str, url: str) -> Option<content.Preview> {
     let known = [title.clone(), artist.clone(), uploader]
     let media: Vec<content.Media> = []
     if cover(data, item, title) is .Some(image) { media.push(image) }
-    .Some(content.Preview {
+    let preview = content.Preview {
         story: content.Story {
             text: description(json.text(data, ["description"]) ?? "", known),
             title,
@@ -52,8 +52,8 @@ pub fn preview(about: str, page: str, url: str) -> Option<content.Preview> {
             track_count: json.count(item, ["track_count"]),
             tracks: tracks(item, artist),
         })
-        keep_s: if found.is_some() { 300 } else { content.PARTIAL_S }
-    })
+    }
+    .Some(preview.partial(found.is_none()))
 }
 
 priv fn is_public(item: std.json.Cursor) -> bool {

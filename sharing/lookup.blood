@@ -9,7 +9,7 @@ pub fn now_s() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000_
 
 pub fn entry(move found: Result<content.Preview, web.Refused>) -> content.Entry needs { std.sys.Clock } {
     let keep_s = match found {
-        .Ok(preview) => if preview.is_partial() { 0 } else { preview.keep_s },
+        .Ok(preview) => preview.keep_s,
         .Err(why) => if why.is_gone() { GONE_S } else { FAILED_S },
     }
     content.Entry { until_s: now_s() + keep_s, found: found.ok() }

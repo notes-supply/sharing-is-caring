@@ -42,7 +42,7 @@ priv layer x.Posts.Edge: x.Posts needs { Js } {
         let reply = receive_one(Js.post(id, POST_MS), .All(web.BODY_LIMIT))?
         let entry = content.unpack(reply.body) ?? fail .Invalid
         let preview = entry.found ?? fail .Status(404)
-        if !preview.is_partial() && entry.until_s <= nanoseconds() / 1_000_000_000 { preview.keep_s = 0 }
+        if entry.until_s <= nanoseconds() / 1_000_000_000 { preview.keep_s = 0 }
         .Some(preview)
     }
 }

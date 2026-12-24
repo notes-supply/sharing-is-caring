@@ -1,6 +1,6 @@
 namespace github
 
-priv const CAPPED: u64 = 5_001
+pub const MOST_COUNTED: u64 = 5_000
 
 pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let (page, anchor) = cut(path, "#")
@@ -45,7 +45,7 @@ priv fn show(
         .Discussion => discussion(repo, id)?,
     }
     let is_fixed = kind is .File | .Commit && is_full_hash(id)
-    if is_fixed && !found.is_partial() { found.keep_s = 3_600 }
+    if is_fixed && !found.is_partial { found.keep_s = 3_600 }
     found
 }
 
@@ -73,13 +73,12 @@ pub fn preview(
     }
 }
 
-pub fn counts(found: [(Option<u64>, str)]) -> Vec<str> {
-    [counted(count ?? 0, unit) for (count, unit) in found if (count ?? 0) > 0]
+pub fn counts(found: [(Option<u64>, str)], most: u64 = std.u64.MAX) -> Vec<content.Fact> {
+    [content.Fact { text: counted(n ?? 0, unit, most), unit: unit.clone() } for (n, unit) in found if (n ?? 0) > 0]
 }
 
-pub fn counted(n: u64, unit: str) -> str {
-    if n == CAPPED { return "5K+ ${unit}s" }
-    words.counted(n, unit)
+pub fn counted(n: u64, unit: str, most: u64 = std.u64.MAX) -> str {
+    if n > most { "${words.compact(most)}+ ${unit}s" } else { words.counted(n, unit) }
 }
 
 pub fn cut(text: view str, mark: str) -> (str, str) from {} {

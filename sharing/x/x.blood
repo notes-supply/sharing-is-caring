@@ -16,14 +16,14 @@ pub fn fetch(id: str) -> content.Preview needs { web.Upstream, Posts } fails { w
     match move (try Posts.find(id)) {
         .Ok(.Some(preview)) => preview,
         .Ok(.None) => from_pages(id, false)?,
-        .Err(why) => if why.is_gone() { fail why } else { content.Preview.partial(from_pages(id, false)?) },
+        .Err(why) => if why.is_gone() { fail why } else { from_pages(id, false)?.partial() },
     }
 }
 
 pub fn read(id: str, tweet: str) -> content.Preview needs { web.Upstream, std.sys.Clock } fails { web.Refused } {
     provide { web.Upstream.Within(READ_MS) } {
         if tweet == "" {
-            content.Preview.partial(from_pages(id, false)?)
+            from_pages(id, false)?.partial()
         } else if is_denied(tweet) {
             from_pages(id, false)?
         } else {
@@ -40,7 +40,7 @@ priv fn from_tweet(id: str, tweet: str) -> content.Preview needs { web.Upstream 
     if read_page(page, id) is .Some(story) && !story.truncated {
         if parse(tweet, id, story.text, follow(story.text, id)) is .Some(whole) { return whole }
     }
-    content.Preview.partial(move short)
+    short.partial()
 }
 
 priv fn from_pages(id: str, is_quoted: bool) -> content.Preview needs { web.Upstream } fails { web.Refused } {

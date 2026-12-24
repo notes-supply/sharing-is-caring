@@ -69,7 +69,7 @@ pub fn fetch(site: links.Research, id: str) -> content.Preview needs { web.Upstr
     paper.links.retain { link => !link.url.eq_ignore_ascii_case(here) }
     let story = content.Story { title: title.clone(), text }
     if media is .Some(item) { story.media.push(content.Media { alt: title, ..item }) }
-    content.Preview { story, extra: .Paper(paper), keep_s: if refused.is_some() { content.PARTIAL_S } else { 1_800 } }
+    content.Preview { story, extra: .Paper(paper), keep_s: 1_800 }.partial(refused.is_some())
 }
 
 priv fn Record.add(mut r: Record, other: Record) {

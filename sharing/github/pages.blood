@@ -15,15 +15,16 @@ priv fn profile(login: str) -> content.Preview needs { web.Upstream } fails { we
         repositories = counter(shown, "Repositories\n")
     }
     if title == "" { title = name.clone() }
-    let details = content.GitHub { repo: "", context: "GitHub", facts: counts([(repositories, "public repo")]) }
+    let details = content.GitHub { repo: "", context: "", facts: counts([(repositories, "public repo")]) }
     if followers(shown) is .Some(fact) { details.facts.push(fact) }
     preview(details, title, bio, Author { name: "@$name", avatar: head.property("og:image") ?? "" }, .None)
 }
 
-priv fn followers(shown: str) -> Option<str> {
+priv fn followers(shown: str) -> Option<content.Fact> {
     let before = shown[..shown.find("followers\n</a>") ?? return .None]
     let count = cut(before[(before.rfind("\">") ?? return .None) + 2..], "<").0
-    .Some("${std.text.ascii_upper_str(count)} follower${if count == "1" { "" } else { "s" }}")
+    let ending = if count == "1" { "" } else { "s" }
+    .Some(content.Fact { text: "${std.text.ascii_upper_str(count)} follower$ending", unit: "follower" })
 }
 
 priv fn release(repo: str, arg: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
@@ -50,11 +51,11 @@ priv fn discussion(repo: str, id: str) -> content.Preview needs { web.Upstream }
     let title = (head.property("og:title") ?? "").strip_suffix(" · Discussion #$id") ?? fail .Invalid
     let tags = markup.div(shown, "discussion_bucket", 64 * 1024) ?? []
     let details = content.GitHub { repo: "$repo", context: "Discussion #$id" }
-    if tags.any({ tag => tag.attr("title") == .Some("Answered") }) { details.facts.push("Answered") }
+    if tags.any({ tag => tag.attr("title") == .Some("Answered") }) { details.facts.push(content.Fact { text: "Answered" }) }
     for tag in tags {
         let fact = words.on_one_line(tag.text)
         if fact.ends_with(" comment") || fact.ends_with(" comments") {
-            details.facts.push(fact)
+            details.facts.push(content.Fact { text: fact, unit: "comment" })
             break
         }
     }

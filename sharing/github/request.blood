@@ -27,7 +27,7 @@ pub fn avatar(id: u64) -> web.Get {
 pub struct Answers { pub texts: Vec<str>, priv is_whole: bool }
 
 pub fn Answers.told(answers: Answers, move found: content.Preview) -> content.Preview {
-    if answers.is_whole { found } else { found.partial() }
+    found.partial(!answers.is_whole)
 }
 
 pub fn load_all(main: web.Get, sides: [web.Get]) -> Answers needs { web.Upstream } fails { web.Refused } {

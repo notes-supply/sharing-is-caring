@@ -17,7 +17,7 @@ priv fn files(repo: str, id: str, selected: str) -> content.Preview needs { web.
         repo: "$repo"
         context: "Pull request #$id · Files"
         changes: found.size
-        code: .Some(.Patch { path: found.place.clone(), text: found.text.clone(), start: .Some(found.start) })
+        code: .Some(.Patch { path: found.name.clone(), place: found.place.clone(), text: found.text.clone(), start: .Some(found.start) })
     }
     preview(details, filename(found.name), "", Author {}, .None)
 }
@@ -48,7 +48,10 @@ priv fn compare(repo: str, range: str, selected: str) -> content.Preview needs {
     let details = content.GitHub {
         repo: "$repo"
         context: "Compare"
-        facts: counts([(total(shown, "Commits\n", 1), "commit"), (total(shown, "Files changed\n", 2), "file")])
+        facts: counts([
+            (total(shown, "Commits\n", 1), "commit"),
+            (total(shown, "Files changed\n", 2), "file"),
+        ], MOST_COUNTED)
         code: patch(answers.texts[1], selected)
     }
     let (base, head) = cut(range, "...")
@@ -64,8 +67,7 @@ priv fn total(shown: str, tab: str, place: u64) -> Option<u64> {
 priv fn patch(diff: str, selected: str) -> Option<content.Code> {
     let found = change(diff, selected)?
     let path = words.excerpt(found.name, 150, 1)
-    if found.place != "" { path.push(" · ${found.place}") }
-    .Some(.Patch { path, text: found.text.clone(), start: .Some(found.start) })
+    .Some(.Patch { path, place: found.place.clone(), text: found.text.clone(), start: .Some(found.start) })
 }
 
 priv fn change(diff: str, selected: str) -> Option<Change> {

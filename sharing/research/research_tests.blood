@@ -129,7 +129,7 @@ test "a DOI takes what Crossref lacks from Europe PMC" {
     assert found.paper.authors == ["A. Lee", "R Group"] && found.paper.facts == ["Open access"]
     assert labels(found.paper) == "PubMed Full text PDF"
     let slow = shown(.Doi, "10.1234/timeout", [("crossref", crossref.replace("ABC", "timeout"))])?
-    assert slow.keep_s == 60 && slow.paper.kind == "Book chapter"
+    assert slow.keep_s == 0 && slow.paper.kind == "Book chapter"
     assert (try shown(.Doi, "10.1234/timeout", [])) is .Err(.Timeout)
 }
 

@@ -1,6 +1,6 @@
 namespace content
 
-pub const PARTIAL_S: u64 = 60
+priv const PARTIAL_S: u64 = 60
 priv const STALE_S: u64 = 3_600
 
 @derive(bind.Pack, std.Json)
@@ -8,6 +8,7 @@ pub struct Preview {
     pub story: Story
     pub extra: Extra = .Nothing
     pub keep_s: u64 = 300
+    pub is_partial: bool = false
 }
 
 @derive(bind.Pack, std.Json)
@@ -72,13 +73,13 @@ pub struct Entry {
 @derive(Copy)
 pub struct OtherLayout {}
 
-pub fn Preview.partial(move preview: Preview) -> Preview { Preview { keep_s: PARTIAL_S, ..preview } }
-
-pub fn Preview.is_partial(preview: Preview) -> bool { preview.keep_s == PARTIAL_S }
+pub fn Preview.partial(move preview: Preview, is_partial: bool = true) -> Preview {
+    if is_partial { Preview { keep_s: 0, is_partial, ..preview } } else { preview }
+}
 
 pub fn Entry.forget_s(entry: Entry) -> u64 {
     let .Some(preview) = entry.found else { return entry.until_s }
-    entry.until_s + (if preview.is_partial() { PARTIAL_S } else { STALE_S })
+    entry.until_s + (if preview.is_partial { PARTIAL_S } else { STALE_S })
 }
 
 pub fn pack(entry: Entry) -> buf<u8> {

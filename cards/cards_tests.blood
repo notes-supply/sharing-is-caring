@@ -37,16 +37,13 @@ test "long names break after a separator, then shrink, then end in an ellipsis" 
     assert !cut.whole && cut.lines[0].ends_with("…") && cut.style.width(cut.lines[0]) <= 900.0
 }
 
-priv fn patch(path: str) -> content.GitHub {
-    content.GitHub { repo: "o/r", context: "#1", code: .Some(.Patch { path: path.clone(), text: "+a", start: .None }) }
+priv fn patch(path: str, place: str = "") -> content.GitHub {
+    content.GitHub { repo: "o/r", context: "#1", code: .Some(.Patch { path: "$path", place: "$place", text: "+a", start: .None }) }
 }
 
 test "a diff takes its language from the changed file" {
-    let named = changed_file(.Commit, patch("src/a.rs · Line 3"), "Fix it")
-    assert named.before == "src/a.rs" && named.after == "Line 3"
-    let titled = changed_file(.Files, patch("Line 3"), "a.rs")
-    assert titled.before == "a.rs" && titled.after == "Line 3"
-    assert theme(.Commit, patch("src/a.rs"), "Fix it") == theme(.Files, patch("Line 3"), "b.rs")
+    assert changed_file(patch("src/a.rs", "Line 3"), "Fix it") == ("src/a.rs", "Line 3")
+    assert theme(.Commit, patch("src/a.rs"), "Fix it") == theme(.Files, patch("b.rs", "Line 3"), "b.rs")
 }
 
 priv fn repository(languages: Vec<(str, u16)>) -> content.Repository {

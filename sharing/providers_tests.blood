@@ -100,7 +100,7 @@ test "YouTube counts and text come from the player data when it is there" {
     assert full.keep_s == 300 && full.extra is .Player(size) && size.width == 960
     for page in ["", "Consent required", "{\"videoDetails\":{\"viewCount\":\"hidden\"},\"microformat\":[]}"] {
         let bare = youtube.preview(about, page) ?? fail NotFound {}
-        assert bare.story.text == "Ana" && bare.story.counts == content.Counts {} && bare.keep_s == 60
+        assert bare.story.text == "Ana" && bare.story.counts == content.Counts {} && bare.is_partial
     }
 }
 
