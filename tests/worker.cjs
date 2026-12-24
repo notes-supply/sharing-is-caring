@@ -3212,6 +3212,7 @@ test('Hub aliases follow one move within the same API and inaccessible pages fai
       case '/api/datasets/private': return Response.json({private:true,id:'owner/new'})
       case '/api/datasets/disabled': return Response.json({private:false,disabled:true,id:'owner/new'})
       case '/api/spaces/owner/private': return Response.json({private:false,visibility:'protected',id:'owner/private'})
+      case '/api/datasets/large': return Response.json({private:false,id:'owner/new',description:'x'.repeat(200000)})
       default: return new Response('unavailable',{status:429})
     }
   })
@@ -3220,12 +3221,12 @@ test('Hub aliases follow one move within the same API and inaccessible pages fai
   assert.equal(request.calls.length, 2)
   assert.ok(request.calls[1].searchParams.has('expand','private'))
   assert.ok(!request.calls[1].searchParams.has('expand','siblings'))
-  for (const path of ['datasets/evil','datasets/switch','datasets/private','datasets/disabled','spaces/owner/private','datasets/absent']) {
+  for (const path of ['datasets/evil','datasets/switch','datasets/private','datasets/disabled','datasets/large','spaces/owner/private','datasets/absent']) {
     const res = await request('/hf/' + path)
     assert.equal(res.status, 307)
     assert.equal(res.headers.get('Location'), 'https://huggingface.co/' + path)
   }
-  assert.equal(request.calls.length, 8)
+  assert.equal(request.calls.length, 9)
   assert.ok(request.calls.every(url => url.origin === 'https://huggingface.co'))
 })
 
