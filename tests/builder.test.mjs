@@ -51,6 +51,22 @@ test('a link keeps what matters and moves between languages', async () => {
   }
 })
 
+test('the builder takes no route of the parser for a language', async () => {
+  const known = read('assets/languages.txt').split('\n').map(line => line.slice(0, 2))
+  const letters = [...'abcdefghijklmnopqrstuvwxyz']
+  const routes = []
+  for (const code of letters.flatMap(first => letters.map(second => first + second))) {
+    for (const rest of ['CmUv48DLvxd', 'octo/repo', '20', '1b82ahh']) {
+      const path = '/' + code + '/' + rest
+      if (known.includes(code) || !await shorten(path)) continue
+      routes.push(code)
+      assert.deepEqual(linkLanguages(origin + path, origin), [], path)
+    }
+  }
+  assert.ok(['gh', 'hf', 'rd', 'sc', 'tt', 'tv'].every(code => routes.includes(code)), routes.join())
+  assert.equal(await shareLink(origin + '/tv/CmUv48DLvxd', origin, ['sv']), origin + '/sv/tv/CmUv48DLvxd')
+})
+
 test('only app links ask the site, without their tracking', async t => {
   const answers = [new Response('/sv/rd/15iyszj'), new Response('Bad', { status: 400 }),
     new Response('Busy', { status: 503 })]

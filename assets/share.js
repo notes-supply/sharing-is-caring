@@ -1,4 +1,4 @@
-const prefix = /^\/(?!(?:gh|hf|sc|rd|tt)\/)([a-z]{2}(?:,[a-z]{2})?)\/(?!status(?:es)?\/)/i
+const prefix = /^\/(?!(?:gh|hf|sc|rd|tt|tv)\/)([a-z]{2}(?:,[a-z]{2})?)\/(?!status(?:es)?\/)/i
 
 function inputPath(raw, origin) {
   const url = raw.trim()
