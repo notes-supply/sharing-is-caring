@@ -52,6 +52,7 @@ const cases = {
   'https://github.com/sindresorhus': ['@sindresorhus · Sindre Sorhus\nFull-Time Open-Sourcerer. Focused on Swift & JavaScript.', '1.1K public repos · 85.3K followers'],
   'https://github.com/vercel': ['@vercel · Vercel\nAgentic infrastructure for every app and agent.\n\n248 public repos · 32.9K followers'],
   'https://github.com/vercel/next.js/releases/tag/v16.0.0-canary.1': ['Pre-release · @nextjs-bot · v16.0.0-canary.1 · 10 Oct 2025\nCore Changes', '2 assets'],
+  'https://github.com/torvalds/linux/releases/tag/v6.9': ['torvalds/linux · Tag · v6.9\nLinux 6.9'],
   'https://github.com/orgs/community/discussions/5272': [
     'Discussion #5272 · @mik2 · Show tags in network graph · 24 Aug 2021\nThe network graph view', 'Answered · 1 comment'
   ],

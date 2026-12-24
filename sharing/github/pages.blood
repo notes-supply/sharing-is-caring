@@ -29,13 +29,18 @@ priv fn release(repo: str, arg: str) -> content.Preview needs { web.Upstream } f
     let head = markup.head(shown, shown.len())
     let title = without_last(head.property("og:title") ?? fail .Missing, " · ").strip_prefix("Release ") ?? fail .Missing
     let tag = decoded(cut(head.property("og:url") ?? "", "/releases/tag/").1)
+    let tags = markup.div(shown, "repo-content-pjax-container", 64 * 1024) ?? []
+    let found = Remark.of(tags)
     let kind = if shown.contains(">Pre-release</span>") { "Pre-release" } else { "Release" }
+    if tags.is_empty() {
+        kind = "Tag"
+        found.body = head.property("og:description") ?? ""
+    }
     let details = content.GitHub {
         repo: "$repo"
         context: if title == tag { kind } else { "$kind $tag" }
         facts: counts([(counter(shown, "Assets</span>\n"), "asset")])
     }
-    let found = Remark.of(markup.div(shown, "repo-content-pjax-container", 64 * 1024) ?? fail .Missing)
     preview(details, title, found.body, found.author, found.published)
 }
 
