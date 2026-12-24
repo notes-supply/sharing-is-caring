@@ -65,12 +65,7 @@ priv fn targets(prefix: view str) -> Vec<Language> fails { NotFound } {
 }
 
 priv fn language_prefix(languages: Vec<Language>) -> str {
-    let prefix = ""
-    for language in languages {
-        prefix.push(if prefix.is_empty() { "/" } else { "," })
-        prefix.push(language.code)
-    }
-    prefix
+    "/${std.text.join([language.code.clone() for language in languages], ",")}"
 }
 
 priv fn parse_input(input: view str) -> (view str, Vec<Language>) fails { NotFound } {

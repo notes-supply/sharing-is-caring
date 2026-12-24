@@ -46,6 +46,5 @@ priv fn site_label(label: view str) -> bool {
 
 priv fn uuid(id: view str) -> bool {
     let groups = split(id, '-')
-    groups.len() == 5 && groups.all({ group => hex(group) })
-        && groups[0].len() == 8 && groups[1].len() == 4 && groups[2].len() == 4 && groups[3].len() == 4 && groups[4].len() == 12
+    groups.all({ group => hex(group) }) && [group.len() for group in groups] == [8, 4, 4, 4, 12]
 }

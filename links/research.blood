@@ -160,28 +160,15 @@ priv fn unversioned(name: view str) -> view str fails { NotFound } {
     name[..name.len() - version.len() - 1]
 }
 
-priv fn alpha_slug(id: view str) -> bool {
-    let (month, slug) = cut(id, '.')
-    let bytes: [u8] = slug
-    month.len() == 4 && digits(month) && handle(slug, 160, "-")
-        && bytes.any({ b => std.text.is_ascii_alpha(b) })
-        && (std.text.is_ascii_alpha(bytes[0]) || slug.contains("-"))
-        && !split(slug, '-').any({ part => part.is_empty() })
-}
-
 priv fn arxiv(alias: view str, url: Url) -> Link fails { NotFound } {
     let alpha = alias == "alpha"
     let host = if alpha { "www.alphaxiv.org" } else { "arxiv.org" }
     let translated = alpha && url.at(0) is "de" | "es" | "fr" | "hi" | "ja" | "ko" | "ru" | "zh"
     let page = if translated { url.skip(1) } else { url }
     let locale = if translated { "${url.at(0)}/" } else { "" }
-    let (format, article) = match page.at(0) {
-        "abs" => ("abs", page.skip(1)),
-        "html" => ("html", page.skip(1)),
-        "pdf" => ("pdf", page.skip(1)),
-        "overview" if alpha => ("overview", page.skip(1)),
-        _ => ("abs", page),
-    }
+    let named = page.at(0) is "abs" | "html" | "pdf" || alpha && page.at(0) == "overview"
+    let format: view str = if named { page.at(0) } else { "abs" }
+    let article = if named { page.skip(1) } else { page }
     let raw = article.at(if article.len() == 2 { 1 } else { 0 })
     let extension = match format {
         "pdf" if raw.ends_with(".pdf") => ".pdf",
@@ -190,10 +177,12 @@ priv fn arxiv(alias: view str, url: Url) -> Link fails { NotFound } {
         _ => "",
     }
     let name: view str = raw[..raw.len() - extension.len()]
-    let (kind, id): (Research, str) = if alpha && article.len() == 1 && alpha_slug(name) {
-        (Research.AlphaXivSlug, "$name")
+    let (month, slug) = cut(name, '.')
+    let (kind, id): (Research, str) = if (try arxiv_id(article, name)) is .Ok(id) {
+        (if alpha { Research.AlphaXiv } else { Research.Arxiv }, id.clone())
     } else {
-        (if alpha { Research.AlphaXiv } else { Research.Arxiv }, arxiv_id(article, name)?)
+        require(alpha && article.len() == 1 && month.len() == 4 && digits(month) && handle(slug, 160, "-"))?
+        (Research.AlphaXivSlug, "$name")
     }
     let kept = if format == "pdf" { "" } else { extension }
     let short = if format == "abs" { "" } else { "$format/" }
