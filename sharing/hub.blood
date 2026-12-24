@@ -24,8 +24,8 @@ pub fn fetch(kind: links.Hub, key: str) -> content.Preview needs { web.Upstream 
     for reply in web.Upstream.send_all([web.Get { url: "$SITE/api/$path" } for path in paths]) {
         match try { read(kind, reply?.body)? } {
             .Ok(preview) => return preview.clone(),
-            .Err(.Missing | .Status(401 | 404)) => {}
-            .Err(refused) => why = refused,
+            .Err(.Status(401)) => {}
+            .Err(refused) => if !refused.is_gone() { why = refused },
         }
     }
     fail why

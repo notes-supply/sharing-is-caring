@@ -15,6 +15,9 @@ pub fn destination(agent_and_path: [u8], mut out: [u8]) -> u32 {
     write((try { visit(text(agent_and_path)?)? }).ok(), mut out)
 }
 
+@export("received")
+pub fn received(form: [u8], mut out: [u8]) -> u32 { write((try { links.received(text(form)?) }).ok(), mut out) }
+
 priv fn visit(text: str) -> str fails { NotFound } {
     let at = text.find("\n")?
     links.Link.parse(text[at + 1..])?.into_destination(text[..at])

@@ -162,3 +162,9 @@ test "unknown and malformed links are rejected" {
     assert (try Link.parse("x.com/jack/status/20?${"a".repeat(LIMIT)}")).is_err()
     for query in ["i=21", "img_index=0", "i=x"] { assert Link.parse("/r/abc?$query")? == Link.parse("/r/abc")? }
 }
+
+test "a shared form opens the builder with its first link" {
+    assert received("text=Watch+htTps%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw%3Ft%3D5%26v%3D1") == "/#share=htTps%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw%3Ft%3D5%26v%3D1"
+    assert received("text=(見てhttps://b.test/a)&url=no+link.org&title=https://a.test") == "/#share=https%3A%2F%2Fb.test%2Fa"
+    assert received("url=https%3A%2F%2F&text=ftp://a.test") == "/#share="
+}

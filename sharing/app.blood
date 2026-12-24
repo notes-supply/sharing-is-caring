@@ -60,7 +60,7 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
     if posted && v.method != "POST" { return plain(405, "Use POST.") }
     if !posted && v.method != "GET" && v.method != "HEAD" { return plain(405, "Use GET or HEAD.") }
     if route == "/receive" {
-        let builder = received(std.text.from_utf8_lossy(v.body))
+        let builder = links.received(std.text.from_utf8_lossy(v.body))
         return Answer { status: 303, headers: [("Location", builder), ("Cache-Control", "$FORGET")] }
     }
     if v.path.starts_with("/card/") { return card(v, mut stale) }

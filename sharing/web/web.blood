@@ -36,7 +36,7 @@ pub enum Refused {
     Missing
 }
 
-pub fn Refused.is_gone(why: Refused) -> bool { why is .Status(404) | .Status(410) }
+pub fn Refused.is_gone(why: Refused) -> bool { why is .Missing | .Status(400 | 404 | 410) }
 
 pub struct Saved {
     pub body: Vec<u8>

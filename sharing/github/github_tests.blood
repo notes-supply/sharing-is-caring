@@ -40,6 +40,7 @@ test "a comparison counts in tabs or in its short list" {
 test "prose starts after an empty heading and keeps single gaps" {
     assert prose("\nSummary:\n\n  One \n\n\n two\nSummary") == "One\n\ntwo\nSummary"
     assert visible("<h2>Description</h2>\n<p>a &amp; <b>b</b><br>\nc</p>") == "a & b\nc"
+    assert visible("<blockquote>\n<p>Why?</p>\n</blockquote>\n<p>Because</p>") == "> Why?\n\nBecause"
     let table = "<table>\n<tr>\n<th>Package</th>\n<th>To</th>\n</tr>\n<tr>\n<td>serde</td>\n<td>1.1</td>\n</tr>\n</table>"
     assert visible(table) == "Package To\nserde 1.1"
 }

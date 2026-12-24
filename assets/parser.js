@@ -2,7 +2,7 @@ import packed from './parser.wasm.js'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
-const answer = 8192
+const answer = 16384
 
 async function start() {
   const bytes = Uint8Array.from(atob(packed), letter => letter.charCodeAt(0))
@@ -26,6 +26,7 @@ async function call(name, input) {
 }
 
 export const destination = (path, agent) => call('destination', agent + '\n' + path)
+export const received = form => call('received', form)
 
 export async function shorten(link, site = '') {
   const path = await call('shorten', link).catch(() => {})

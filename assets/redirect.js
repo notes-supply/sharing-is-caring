@@ -1,6 +1,4 @@
-import { destination } from './parser.js'
-
-const address = /https?:\/\/[^\s<>]*[^\s<>()[\]"'.,:;!?]/i
+import { destination, received } from './parser.js'
 
 async function visit(request, path) {
   const target = await destination(path, navigator.userAgent).catch(() => {})
@@ -8,10 +6,8 @@ async function visit(request, path) {
 }
 
 async function receive(request) {
-  const form = await request.formData()
-  const links = ['url', 'text', 'title'].map(field => address.exec(form.get(field))?.[0])
-  const link = links.find(link => link?.length <= 4096) ?? ''
-  return Response.redirect('/#share=' + encodeURIComponent(link), 303)
+  const target = await received(await request.clone().text()).catch(() => {})
+  return target ? Response.redirect(target, 303) : fetch(request)
 }
 
 self.addEventListener('install', event => event.waitUntil(destination('/x/20', '').then(() => self.skipWaiting())))

@@ -12,12 +12,6 @@ test "each chat app is known by its name, in any case" {
     assert Crawler.from_agent("Mozilla/5.0 (Android) Slack/26.1") is .None
 }
 
-test "a shared form opens the builder with its first link" {
-    assert received("text=Watch+htTps%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw%3Ft%3D5%26v%3D1") == "/#share=htTps%3A%2F%2Fyoutu.be%2FjNQXAC9IVRw%3Ft%3D5%26v%3D1"
-    assert received("text=(見てhttps://b.test/a)&url=no+link.org&title=https://a.test") == "/#share=https%3A%2F%2Fb.test%2Fa"
-    assert received("url=https%3A%2F%2F&text=ftp://a.test") == "/#share="
-}
-
 priv layer x.Posts.Never: x.Posts { fn find(_id: str) -> Option<content.Preview> fails { web.Refused } { fail .Timeout } }
 
 priv layer web.Upstream.Never: web.Upstream {
