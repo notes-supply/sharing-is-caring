@@ -14,7 +14,7 @@ async function receive(request) {
   return Response.redirect('/#share=' + encodeURIComponent(link), 303)
 }
 
-self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('install', event => event.waitUntil(destination('/x/20', '').then(() => self.skipWaiting())))
 self.addEventListener('activate', event => event.waitUntil(caches.delete('sharing-parser')))
 self.addEventListener('fetch', event => {
   const { request } = event

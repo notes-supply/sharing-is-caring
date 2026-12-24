@@ -28,11 +28,11 @@ async function call(name, input) {
 export const destination = (path, agent) => call('destination', agent + '\n' + path)
 
 export async function shorten(link, site = '') {
-  const path = await call('shorten', link)
+  const path = await call('shorten', link).catch(() => {})
   if (path) return path
-  const body = await call('resolve_input', link)
+  const body = await call('resolve_input', link).catch(() => link)
   if (!body) return
-  const response = await fetch(site + '/link', { method: 'POST', body, signal: AbortSignal.timeout(10000) })
+  const response = await fetch(site + '/link', { method: 'POST', body })
   if (response.status === 400 || response.status === 413) return
   if (!response.ok) throw Error('Link service unavailable')
   return response.text()

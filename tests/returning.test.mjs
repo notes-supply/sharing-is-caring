@@ -3,9 +3,11 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { browser, host, until } from './browser.mjs'
+import { sleep } from './site.mjs'
 
 const assets = fileURLToPath(new URL('../assets', import.meta.url))
 const timeout = 60_000
+const broken = "export default 'AAAA'"
 
 async function visitor(t) {
   const site = await host(t, assets)
@@ -15,19 +17,40 @@ async function visitor(t) {
   return { site, ...tab }
 }
 
-test('a returning visitor opens links without the site and gets a new parser by clicking', { timeout }, async t => {
+test('a returning visitor opens links without the site and gets a working new parser by clicking', { timeout }, async t => {
   const { site, open } = await visitor(t)
   site.offline = true
   assert.equal(await open(site.url + '/x/jack/20?s=19'), 'https://x.com/jack/status/20')
-
-  const parser = await readFile(assets + '/parser.js', 'utf8')
-  site.changed['parser.js'] = parser.replace(/(call\('destination'.*\))/, "$1.then(url => url + '?new')")
   site.offline = false
-  site.asked.length = 0
-  assert.equal(await open(site.url + '/x/jack/21'), 'https://x.com/jack/status/21')
-  await until(async () => site.asked.includes('/parser.wasm.js'))
-  await until(async () => await open(site.url + '/x/jack/22') === 'https://x.com/jack/status/22?new')
-  assert.ok(!site.asked.includes('/x/jack/21'))
+
+  async function click(wanted) {
+    site.asked.length = 0
+    assert.equal(await open(site.url + '/x/jack/21'), wanted)
+    await until(async () => site.asked.includes('/parser.wasm.js'))
+    await sleep(500)
+    assert.ok(!site.asked.includes('/x/jack/21'))
+  }
+  const [today, renewed] = ['https://x.com/jack/status/21', 'https://x.com/jack/status/21?new']
+  site.changed = { 'parser.wasm.js': broken }
+  await click(today)
+  const parser = await readFile(assets + '/parser.js', 'utf8')
+  site.changed = { 'parser.js': parser.replace(/(call\('destination'.*\))/, "$1.then(url => url + '?new')") }
+  await click(today)
+  await click(renewed)
+})
+
+test('the builder asks the site when a browser cannot run the parser', { timeout }, async t => {
+  const site = await host(t, assets)
+  site.changed = { 'parser.wasm.js': broken, link: '/x/jack/20' }
+  const { open, run } = await browser(t)
+  await open(site.url)
+  await until(() => run('document.readyState === "complete"'))
+  await run(`{
+    document.querySelector('input').value = 'https://x.com/jack/status/20?s=19'
+    document.querySelector('form').requestSubmit()
+  }`)
+  await until(async () => await run('document.querySelector("input").value') === site.url + '/x/jack/20')
+  assert.equal(await run('navigator.serviceWorker.getRegistrations().then(all => all.length)'), 0)
 })
 
 test('the service worker keeps shared text on the device and leaves other requests to the site', { timeout }, async t => {
