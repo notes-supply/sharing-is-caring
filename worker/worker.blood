@@ -6,7 +6,7 @@ pub shareable extern service Js {
     fn keep(name: [u8], key: [u8], value: [u8], ttl_s: u32) = "js_keep";
     fn cached(name: [u8], key: [u8]) -> u32 = "js_cached";
     fn fetch(url: [u8], headers: [u8], ms: u32) -> u32 = "js_fetch";
-    fn post(path: [u8], ms: u32) -> u32 = "js_post";
+    fn post(id: [u8], ms: u32) -> u32 = "js_post";
     fn visitor() -> u32 = "js_visitor";
     fn next() -> u32 = "js_next";
     fn head(id: u32, mut out: [u8]) -> i32 = "js_head";
@@ -14,9 +14,9 @@ pub shareable extern service Js {
     fn close(id: u32) = "js_close";
 }
 
-priv fn nanoseconds() -> u64 needs { Js } { (Js.now() * 1_000_000.0).to_u64() }
-
 priv const POST_MS: u32 = 5_000
+
+priv fn nanoseconds() -> u64 needs { Js } { (Js.now() * 1_000_000.0).to_u64() }
 
 pub layer Clock.Edge: std.sys.Clock needs { Js } {
     fn now() -> u64 { nanoseconds() }
@@ -38,52 +38,41 @@ priv layer web.Cache.Edge: web.Cache needs { Js } {
 }
 
 priv layer x.Posts.Edge: x.Posts needs { Js } {
-    fn find(id: str) -> content.Preview fails { web.Refused } {
-        let reply = receive_one(Js.post("${content.LAYOUT}/$id", POST_MS), .All(web.BODY_LIMIT))?
-        let found = content.unpack(reply.body) ?? fail .Invalid
-        content.Preview { keep_s: std.num.min(reply.max_age(), 60), ..(found ?? fail .Invalid) }
+    fn find(id: str) -> Option<content.Preview> fails { web.Refused } {
+        let reply = receive_one(Js.post(id, POST_MS), .All(web.BODY_LIMIT))?
+        let entry = content.unpack(reply.body) ?? fail .Invalid
+        let preview = entry.found ?? fail .Status(404)
+        if !preview.is_partial() && entry.until_s <= nanoseconds() / 1_000_000_000 { preview.keep_s = 0 }
+        .Some(preview)
     }
 }
 
 priv fn visit(input: [u8]) -> sharing.Visit {
     let lines = std.text.from_utf8_lossy(input).split("\n")
-    sharing.Visit { method: lines[0].clone(), url: lines[1].clone(), agent: lines[2].clone() }
+    sharing.Visit { method: lines[0].clone(), origin: lines[1].clone(), path: lines[2].clone(), agent: lines[3].clone() }
 }
 
-priv fn lines(headers: [(str, str)]) -> str {
-    let out = ""
-    for (name, value) in headers {
-        if out != "" { out.push("\n") }
-        out.push(name)
-        out.push(": ")
-        out.push(value)
-    }
-    out
-}
+priv fn lines(headers: [(str, str)]) -> str { std.text.join(["${pair.0}: ${pair.1}" for pair in headers], "\n") }
 
-priv fn reply(found: sharing.Answer) needs { Js } {
-    Js.answer(found.status.to_u32(), lines(found.headers), found.body)
-}
-
-@export("edge_layout")
-pub fn layout() -> u32 { content.LAYOUT.to_u32() }
+priv fn reply(found: sharing.Answer) needs { Js } { Js.answer(found.status.to_u32(), lines(found.headers), found.body) }
 
 @export("edge_redirect")
-pub fn on_click(input: [u8]) -> bool needs { Js } {
-    let .Some(found) = sharing.redirect(visit(input)) else { return false }
-    reply(found)
-    true
-}
+pub fn on_click(input: [u8]) needs { Js } { if sharing.redirect(visit(input)) is .Some(found) { reply(found) } }
+
+@export("edge_fallback")
+pub fn on_trouble(input: [u8]) needs { Js } { reply(sharing.without_preview(visit(input))) }
 
 @export("edge_answer")
 pub fn on_visit(input: [u8]) needs { Js } {
     let seen = visit(input)
+    if seen.method == "POST" {
+        let sent = try receive_one(Js.visitor(), .First(sharing.FORM_LIMIT))
+        if move sent is .Ok(form) { seen.body = form.body }
+    }
     provide { Clock.Edge, web.Upstream.Edge, web.Cache.Edge, x.Posts.Edge } {
-        if seen.method == "POST" {
-            let sent = try receive_one(Js.visitor(), .First(sharing.FORM_LIMIT + 1))
-            if move sent is .Ok(form) { seen.body = form.body }
-        }
-        reply(sharing.answer(seen))
+        let found = sharing.answer(seen)
+        reply(found)
+        if found.stale is .Some(post) { sharing.refresh(post) }
     }
 }
 
@@ -91,9 +80,9 @@ pub fn on_visit(input: [u8]) needs { Js } {
 pub fn on_post(input: [u8]) needs { Js } {
     let asked = std.text.from_utf8_lossy(input).split_once("\n") ?? std.text.Pair { before: "", after: "" }
     provide { Clock.Edge, web.Upstream.Edge } {
-        try {
-            let preview = if asked.after == "" { x.from_pages_within(4_000, asked.before)? } else { x.from_tweet(asked.before, asked.after)? }
-            Js.answer(200, "", content.pack(.Some(preview)).view_of())
-        } catch { why => Js.answer(if why is .Status(code) { code.to_u32() } else { 502 }, "", "") }
+        let found = try x.read(asked.before, asked.after)
+        let status: u32 = if found is .Err(why) && !why.is_gone() { 502 } else { 200 }
+        let entry = sharing.entry(move found)
+        Js.answer(status, "Until: ${entry.until_s}\nForget: ${entry.forget_s()}", content.pack(entry).view_of())
     }
 }

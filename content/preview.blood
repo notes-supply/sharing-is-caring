@@ -1,6 +1,7 @@
 namespace content
 
-pub const LAYOUT: u64 = 5
+pub const PARTIAL_S: u64 = 60
+priv const STALE_S: u64 = 3_600
 
 @derive(bind.Pack, std.Json)
 pub struct Preview {
@@ -62,20 +63,35 @@ pub struct Quote {
     pub repost: bool
 }
 
+@derive(bind.Pack)
+pub struct Entry {
+    pub until_s: u64
+    pub found: Option<Preview>
+}
+
 @derive(Copy)
 pub struct OtherLayout {}
 
-pub fn pack(found: Option<Preview>) -> buf<u8> {
+pub fn Preview.partial(move preview: Preview) -> Preview { Preview { keep_s: PARTIAL_S, ..preview } }
+
+pub fn Preview.is_partial(preview: Preview) -> bool { preview.keep_s == PARTIAL_S }
+
+pub fn Entry.forget_s(entry: Entry) -> u64 {
+    let .Some(preview) = entry.found else { return entry.until_s }
+    entry.until_s + (if preview.is_partial() { PARTIAL_S } else { STALE_S })
+}
+
+pub fn pack(entry: Entry) -> buf<u8> {
     let out = std.buf.new<u8>()
-    found.pack(mut out)
+    entry.pack(mut out)
     out
 }
 
-pub fn unpack(bytes: [u8]) -> Option<Preview> fails { OtherLayout } {
+pub fn unpack(bytes: [u8]) -> Entry fails { OtherLayout } {
     let r = bind.reader(bytes) ?? fail OtherLayout {}
-    let found = bind.Pack.unpack<Option<Preview>>(bytes, mut r) ?? fail OtherLayout {}
+    let entry = bind.Pack.unpack<Entry>(bytes, mut r) ?? fail OtherLayout {}
     bind.finished(bytes, r) ?? fail OtherLayout {}
-    found
+    entry
 }
 
 pub fn Story.by(name: Option<str>, username: str) -> Story {

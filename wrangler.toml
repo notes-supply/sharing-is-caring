@@ -18,11 +18,17 @@ globs = ["*.wasm"]
 directory = "./assets"
 
 [limits]
-cpu_ms = 50
+cpu_ms = 200
 subrequests = 50
+
+[observability]
+enabled = false
 
 [browser]
 binding = "BROWSER"
+
+[version_metadata]
+binding = "VERSION"
 
 [[ratelimits]]
 name = "LAUNCHES"
@@ -38,6 +44,6 @@ simple = { limit = 10, period = 60 }
 name = "POSTS"
 class_name = "PublicPost"
 
-[[migrations]]
-tag = "v1"
-new_sqlite_classes = ["PublicPost"]
+[exports.PublicPost]
+type = "durable-object"
+storage = "sqlite"

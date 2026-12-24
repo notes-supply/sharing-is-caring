@@ -4,7 +4,7 @@ priv const JSON: (str, str) = ("Accept", "application/json")
 priv const API: (str, str) = ("Accept", "application/vnd.github.text+json")
 
 pub fn api(path: str) -> web.Get {
-    web.Get { url: "https://api.github.com/$path", header: .Some(API), ms: 2_500, read: .All(512 * 1024), follow: .GitHubApi }
+    web.Get { url: "https://api.github.com/$path", header: .Some(API), ms: 2_500, read: .All(512 * 1024) }
 }
 
 pub fn count(path: str) -> web.Get {
@@ -13,11 +13,11 @@ pub fn count(path: str) -> web.Get {
 }
 
 pub fn site(path: str, bytes: u64) -> web.Get {
-    web.Get { follow: .GitHubPage, ..web.Get.prefix("https://github.com/$path", bytes) }
+    web.Get.prefix("https://github.com/$path", bytes)
 }
 
 pub fn sidebar(url: str) -> web.Get {
-    web.Get { url: "$url", header: .Some(JSON), ms: 1_750, read: .All(16 * 1024), follow: .GitHubPage }
+    web.Get { url: "$url", header: .Some(JSON), ms: 1_750, read: .All(16 * 1024) }
 }
 
 pub fn diff(path: str, bytes: u64) -> web.Get {

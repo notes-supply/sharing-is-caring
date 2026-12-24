@@ -1,29 +1,30 @@
 namespace sharing
 
 pub fn received(form: str) -> str {
+    let path = "/#share="
     for key in ["url", "text", "title"] {
-        for word in words.split(field(form, key)) {
-            let parts = word.split_once("://") ?? continue
-            let is_web = parts.before.eq_ignore_ascii_case("https") || parts.before.eq_ignore_ascii_case("http")
-            if is_web && !parts.after.is_empty() && word.len() <= links.LIMIT {
-                let link = ""
-                std.enc.push_percent(mut link, word, .Component)
-                return "/#share=${link.replace("-", "%2D").replace(".", "%2E").replace("_", "%5F").replace("~", "%7E")}"
-            }
+        let text = field(form, key)
+        for span in words.links(text) {
+            let url: view str = text[span.from..span.to]
+            let scheme = (url.split_once("://") ?? continue).before
+            if url.len() > links.LIMIT || !["https", "http"].any({ name => scheme.eq_ignore_ascii_case(name) }) { continue }
+            std.enc.push_percent(mut path, url, .Component)
+            return path
         }
     }
-    "/#share="
+    path
 }
 
 priv fn field(form: str, wanted: str) -> str {
     for pair in form.split("&") {
         let parts = pair.split_once("=") ?? continue
-        let key = ""
-        std.enc.push_percent_decode_form_lossy(mut key, parts.before)
-        if key != wanted { continue }
-        let value = ""
-        std.enc.push_percent_decode_form_lossy(mut value, parts.after)
-        return value
+        if decoded(parts.before) == wanted { return decoded(parts.after) }
     }
     ""
+}
+
+priv fn decoded(raw: str) -> str {
+    let text = ""
+    std.enc.push_percent_decode_form_lossy(mut text, raw)
+    text
 }
