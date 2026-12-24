@@ -148,7 +148,8 @@ priv fn Sheet.heading(s: Sheet) -> str {
 
 priv fn Sheet.fenced(s: Sheet) -> str {
     let code = s.snippet.text
-    if code == "" { "" } else if code.contains("```") { words.markdown(code) } else { "```${s.snippet.syntax}\n$code\n```" }
+    if code == "" || code.contains("```") { return words.markdown(code) }
+    "```${s.snippet.syntax}\n$code\n```"
 }
 
 priv fn Sheet.has_name(s: Sheet) -> bool { s.kind is .File | .Directory | .Gist | .Profile | .Repository }
