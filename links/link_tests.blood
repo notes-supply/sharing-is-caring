@@ -148,9 +148,7 @@ test "unknown and malformed links are rejected" {
         "/x/notanid"
         "/x/name/12/p2/extra"
         "https://x.com/jack/status/20/photo/1/extra"
-        "/r/abc?i=21"
         "/b/unknown/abc"
-        "/p/a?img_index=0"
         "https://x.com/name/status/not-a-number"
         "/watch?v=hello"
         "/reel/abc%2Fdef"
@@ -162,4 +160,5 @@ test "unknown and malformed links are rejected" {
         assert (try Link.parse(input)).is_err()
     }
     assert (try Link.parse("x.com/jack/status/20?${"a".repeat(LIMIT)}")).is_err()
+    for query in ["i=21", "img_index=0", "i=x"] { assert Link.parse("/r/abc?$query")? == Link.parse("/r/abc")? }
 }
