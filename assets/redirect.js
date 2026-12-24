@@ -1,6 +1,6 @@
 import { destination } from './parser.js'
 
-const address = /(?:^|\s)(https?:\/\/[^\s<>]+)/i
+const address = /https?:\/\/[^\s<>]*[^\s<>()[\]"'.,:;!?]/i
 
 async function visit(request, path) {
   const target = await destination(path, navigator.userAgent).catch(() => {})
@@ -9,7 +9,7 @@ async function visit(request, path) {
 
 async function receive(request) {
   const form = await request.formData()
-  const links = ['url', 'text', 'title'].map(field => address.exec(form.get(field))?.[1])
+  const links = ['url', 'text', 'title'].map(field => address.exec(form.get(field))?.[0])
   const link = links.find(link => link?.length <= 4096) ?? ''
   return Response.redirect('/#share=' + encodeURIComponent(link), 303)
 }

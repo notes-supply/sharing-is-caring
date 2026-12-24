@@ -58,6 +58,7 @@ test('the service worker keeps shared text on the device and leaves other reques
     [{ url: link }, link],
     [{ title: 'Robo Kitty', text: 'Robo Kitty\n' + link }, link],
     [{ title: link }, link],
+    [{ text: '見て(' + link + ').' }, link],
     [{ text: 'Just text' }, '']
   ]) {
     await open(site.url)
