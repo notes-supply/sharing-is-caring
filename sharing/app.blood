@@ -70,10 +70,12 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
         return attachment(file, mut stale) ?? plain(404, "Media unavailable.")
     }
     if v.body.len() > links.LIMIT { return plain(413, "Invalid request body.") }
-    let input = if posted { std.text.from_utf8_slice(v.body) ?? return plain(400, "Invalid request body.") } else { v.path.clone() }
-    let link = find(input, v.origin) catch {
-        web.Refused.Missing => return plain(if posted { 400 } else { 404 }, "Unsupported post URL."),
-        _ => return without_preview(v),
+    let sent = std.text.from_utf8_slice(v.body) ?? return plain(400, "Invalid request body.")
+    let link = find(if posted { sent } else { v.path }, v.origin) catch {
+        why => {
+            if why is .Missing { return plain(if posted { 400 } else { 404 }, "Unsupported post URL.") }
+            return without_preview(v)
+        }
     }
     if route == "/link" { return plain(200, link.share_path) }
     let reader = if posted { Option.Some(Crawler.Preview) } else { Crawler.from_agent(v.agent) }
@@ -99,7 +101,8 @@ priv fn card(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outside 
     let saved = web.Cache.get("cards", key) ?? {
         let .Some(preview) = lookup(request.link.post, mut stale) else { return plain(404, "Post unavailable.") }
         let avatars = provide { web.Upstream.Within(4_000) } { github.repository.avatars(preview) }
-        let .Some(body) = cards.draw(request.layout, request.link, preview, avatars) else { return plain(404, "Image unavailable.") }
+        let drawn = cards.draw(request.layout, request.link, preview, avatars)
+        let .Some(body) = drawn else { return plain(404, "Image unavailable.") }
         web.Cache.put("cards", key, body, preview.keep_s)
         web.Saved { body, ttl_s: preview.keep_s }
     }

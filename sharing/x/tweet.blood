@@ -55,7 +55,8 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed
         let item = items[i]
         let image = web.cdn_url(json.text(item, ["media_url_https"]) ?? "", ["pbs.twimg.com"]) ?? continue
         let video = best_mp4(json.items(item, ["video_info", "variants"], 20))
-        media.push(content.Media { image, video, size: size_at(item, ["original_info"]), alt: json.text(item, ["ext_alt_text"]) ?? "" })
+        let alt = json.text(item, ["ext_alt_text"]) ?? ""
+        media.push(content.Media { image, video, size: size_at(item, ["original_info"]), alt })
         attachments.push(i)
         if json.text(item, ["url"]) is .Some(url) { shortened.attached.push(url) }
     }
@@ -96,7 +97,7 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed
         attachments: .Some(attachments),
         counts: content.Counts {
             likes: json.count(tweet, ["favorite_count"]),
-            replies: json.count(tweet, [if json.at(tweet, ["reply_count"]).is_some() { "reply_count" } else { "conversation_count" }]),
+            replies: .Some(json.count(tweet, ["reply_count"]) ?? json.count(tweet, ["conversation_count"])?),
             reposts: json.count(tweet, ["retweet_count"]),
             quotes: json.count(tweet, ["quote_count"]),
         },

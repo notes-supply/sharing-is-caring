@@ -16,7 +16,8 @@ priv fn visit(origin: str, req: http.Request) -> sharing.Visit {
 }
 
 priv fn response(found: sharing.Answer) -> http.Response {
-    let made = if found.body.is_empty() { http.Response.empty(found.status) } else { http.Response.bytes(found.status, found.body.clone()) }
+    let (status, body) = (found.status, found.body.clone())
+    let made = if body.is_empty() { http.Response.empty(status) } else { http.Response.bytes(status, body) }
     for (name, value) in found.headers {
         made = if name == "Content-Type" { made.with_content_type(value) } else { made.with_added_header(name, value) }
     }

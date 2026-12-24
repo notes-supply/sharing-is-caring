@@ -26,7 +26,7 @@ pub fn Site.load(dir: str, origin: str) -> Site needs { std.sys.Fs } fails { std
     for entry in std.sys.Fs.list(dir)? {
         let kind = kind_of(entry.name)
         let body = std.sys.Fs.read(std.path.join(dir, entry.name))?
-        if origin != "" && (kind.starts_with("text/") && kind != "text/javascript" || kind is "application/json" | "application/xml") {
+        if origin != "" && (kind.starts_with("text/") || kind is "application/json" | "application/xml") {
             body = std.bytes.of_str(moved(std.text.from_utf8_lossy(body), origin))
         }
         site.files.push(File { path: if entry.name == "index.html" { "/" } else { "/${entry.name}" }, kind, body })
