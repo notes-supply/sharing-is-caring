@@ -1,0 +1,72 @@
+namespace hub
+
+priv fn shown(kind: links.Hub, answer: str) -> str {
+    let found = read(kind, std.json.Cursor.new(answer)) ?? return "nothing"
+    let .Hub(hub) = found.extra else { return "not the Hub" }
+    let stats = ["${stat.value} ${stat.label}" for stat in hub.stats]
+    std.text.join(["$kind".replace("Hub.", ""), found.story.title.clone(), hub.owner.clone(), std.text.join(hub.facts, ", "), std.text.join(stats, ", "), found.story.text.clone()], " | ")
+}
+
+test "repositories show what their tags and fields say, in words" {
+    let model = r#"{"id":"Qwen/Qwen3-8B","likes":1589,"gated":"auto","downloads":4671433,"pipeline_tag":"text-generation","library_name":"sentence-transformers","tags":["gguf","safetensors","license:llama3.1"],"safetensors":{"parameters":{"BF16":8190735360},"total":8190735360}}"#
+    assert shown(.Model, model) == "Model | Qwen3-8B | Qwen | Text generation, Sentence Transformers, GGUF, BF16, Llama 3.1, Gated | 8.2B Parameters, 4.7M Downloads (30d), 1,589 Likes | "
+    let dataset = r#"{"id":"a/b","likes":1,"gated":false,"downloads":0,"tags":["task_categories:other","format:json","language:sv","size_categories:1K<n<10K","license:cc-by-nc-sa-4.0"],"description":"\n\t\tDataset Card\n\n\n\t\tStanford is a reading\tcomprehension dataset of questions.\n\nMore… See the full description on the dataset page: https://a.b"}"#
+    assert shown(.Dataset, dataset) == "Dataset | b | a | JSON, SV, CC BY-NC-SA 4.0 | 1K–10K Rows, 1 Likes | Stanford is a reading comprehension dataset of questions."
+    let space = r#"{"id":"a/b","sdk":"gradio","visibility":"public","cardData":{"title":"Try me","short_description":"Draw.","sdk_version":"5.1","license":"apache-2.0"},"runtime":{"stage":"RUNTIME_ERROR","hardware":{"current":"zero-a10g"}}}"#
+    assert shown(.Space, space) == "Space | Try me | a | Gradio 5.1, Apache 2.0 | Runtime error Status, ZeroGPU Hardware | Draw."
+}
+
+test "pages about people, papers and threads name who and what they are about" {
+    assert shown(.Profile, r#"{"user":"jane","fullname":"Jane Doe","numModels":4,"numDatasets":0,"numPapers":12000,"numFollowers":1,"details":"Hi"}"#) == "Profile | Jane Doe | @jane | 1 follower | 4 Models, 12K Papers | Hi"
+    assert shown(.Paper, r#"{"id":"1706.03762","title":"Attention","summary":"One\ntwo.","publishedAt":"2017-06-12","upvotes":3,"numTotalSpaces":2,"authors":[{"name":"A"},{"name":"H","hidden":true},{"name":"B"}]}"#) == "Paper | Attention | arXiv 1706.03762 | A & B, 2017 | 2 Spaces, 3 Upvotes | One two."
+    assert shown(.Collection, r#"{"title":"Mix","owner":{"name":"o"},"items":[{"id":"x/secret","type":"model","private":true},{"id":"x/y","type":"model","private":false},{"id":"x/z","type":"space"}]}"#) == "Collection | Mix | o | y | 1 Models, 1 Spaces | "
+    let thread = r#"{"num":5,"isPullRequest":true,"title":"Fix","status":"open","repo":{"name":"a/b"},"author":{"name":"alex"},"events":[{"type":"commit"},{"type":"comment","data":{"hidden":HIDDEN,"latest":{"raw":"Line one\n\nLine two"}}}]}"#
+    assert shown(.Model, thread.replace("HIDDEN", "false")) == "Model | Fix | a/b #5 | Open, alex |  | Line one\n\nLine two"
+    assert shown(.Model, thread.replace("HIDDEN", "true")).ends_with("|  | ")
+}
+
+test "a closed page has no preview" {
+    for mark in ["\"private\":true", "\"disabled\":true", "\"hidden\":true", "\"visibility\":\"protected\""] {
+        assert shown(.Space, "{\"id\":\"a/b\",$mark}") == "nothing"
+    }
+}
+
+priv const POST: str = r#"{"socialPost":{"url":"/posts/jane/1","author":{"name":"jane","fullname":"Jane"},"rawContent":"Hello","numComments":3,"attachments":[{"type":"image","url":"https://evil.example/a.png"},{"type":"video","url":"https://cdn-uploads.huggingface.co/b.mp4"}]}}"#
+
+priv layer web.Upstream.Hub: web.Upstream {
+    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> {
+        [answered(get.url[SITE.len()..get.url.find("?") ?? get.url.len()]) for get in gets]
+    }
+}
+
+priv fn answered(path: str) -> Result<web.Reply, web.Refused> {
+    let body = match path {
+        "/api/users/jane/overview" => r#"{"user":"jane"}"#,
+        "/api/models/gpt2" => r#"{"id":"openai-community/gpt2"}"#,
+        "/api/models/a/b/revision/dev" => r#"{"id":"a/b"}"#,
+        "/posts/jane/1" | "/posts/jane/2" => POST.replace("\"", "&quot;"),
+        _ => return .Err(.Status(404)),
+    }
+    .Ok(web.Reply { status: 200, body: std.bytes.of_str(body) })
+}
+
+test "a name is an organization, a user or an old model name" {
+    provide { web.Upstream.Hub } {
+        assert fetch(.Profile, "jane")?.story.title == "jane"
+        assert fetch(.Profile, "gpt2")?.story.title == "gpt2"
+        assert fetch(.Model, "a/b/tree/dev")?.story.title == "b"
+        assert (try fetch(.Profile, "nobody")).is_err()
+    }
+}
+
+test "a post keeps its own media and has to be the post that was asked for" {
+    provide { web.Upstream.Hub } {
+        let story = fetch(.Post, "jane/1")?.story
+        assert story.title == "Jane" && story.text == "Hello" && story.counts.replies == .Some(3)
+        assert story.media == [content.Media {
+            image: "https://cdn-thumbnails.huggingface.co/social-thumbnails/posts/jane/1.png"
+            video: .Some("https://cdn-uploads.huggingface.co/b.mp4")
+        }]
+        assert (try fetch(.Post, "jane/2")).is_err()
+    }
+}
