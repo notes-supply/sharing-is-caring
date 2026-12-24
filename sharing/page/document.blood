@@ -16,12 +16,14 @@ pub struct Document {
 
 pub fn Document.answer(d: Document, r: Reading) -> str {
     if r.crawler is .Preview { return d.json() }
-    let video: Option<str> = if d.media.len() > 0 { d.media[0].video.clone() } else { .None }
+    let video: Option<str> = if d.media.is_empty() { .None } else { d.media[0].video.clone() }
+    let pictures = d.media.slice(0, if video.is_some() { 1 } else { std.num.min(d.media.len(), MAX_PICTURES) })
+    if pictures.is_empty() && d.avatar is .Some((image, alt)) { pictures.push(content.Media { image: "$image", alt: "$alt" }) }
     let (kind, card) = if video.is_some() || d.player != "" { ("video.other", "player") }
         else if d.media.is_empty() { ("article", "summary") }
         else { ("article", "summary_large_image") }
-    let original = escape(r.link.original)
-    let title = escape_text(d.title)
+    let original = html.escape_attr(r.link.original)
+    let title = html.escape_text(d.title)
     let out = """
         <!doctype html><html lang="en"><head>
         <meta charset="utf-8">
@@ -35,17 +37,12 @@ pub fn Document.answer(d: Document, r: Reading) -> str {
     tag(mut out, "og:title", d.title)
     tag(mut out, "og:description", d.description)
     tag(mut out, "og:type", kind)
-    tag(mut out, "twitter:card", card)
     tag(mut out, "theme-color", "#${std.text.fmt_hex_u64(d.accent.to_u64(), 6)}")
+    tag(mut out, "twitter:card", card)
     tag(mut out, "twitter:title", d.title)
     tag(mut out, "twitter:description", d.description)
-    if d.media.len() > 0 {
-        picture_tags(mut out, "twitter:image", d.media[0])
-    } else if d.avatar is .Some((url, name)) {
-        for key in ["og:image", "twitter:image"] {
-            tag(mut out, key, url)
-            tag(mut out, "$key:alt", name)
-        }
+    if pictures.get_view(0) is .Some(first) {
+        picture_tags(mut out, "twitter:image", first)
     } else if r.link.post is .Shared(_, _) {
         tag(mut out, "twitter:image", "${r.origin}/icon.png")
     }
@@ -55,8 +52,7 @@ pub fn Document.answer(d: Document, r: Reading) -> str {
         tag(mut out, "og:video:secure_url", url)
     }
     out.push(d.player)
-    let shown = if video.is_some() { 1 } else { std.num.min(d.media.len(), MAX_PICTURES) }
-    for item in d.media.view_of()[..shown] { picture_tags(mut out, "og:image", item) }
+    for item in pictures { picture_tags(mut out, "og:image", item) }
     if d.component is .Some(json) {
         out.push("<script id=\"discord:component-embed\" type=\"application/json\">$json</script>\n")
     }
@@ -89,9 +85,5 @@ pub fn size_tags(mut out: str, key: str, size: content.Size) {
 
 pub fn tag(mut out: str, key: str, value: str) {
     let attribute = if key.starts_with("og:") { "property" } else { "name" }
-    out.push("<meta $attribute=\"$key\" content=\"${escape(value)}\">\n")
+    out.push("<meta $attribute=\"$key\" content=\"${html.escape_attr(value)}\">\n")
 }
-
-pub fn escape(raw: str) -> str { escape_text(raw).replace("\"", "&quot;") }
-
-priv fn escape_text(raw: str) -> str { raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") }

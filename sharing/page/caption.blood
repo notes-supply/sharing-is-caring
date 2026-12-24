@@ -52,8 +52,7 @@ priv fn Caption.new(label: str, text: str) -> Caption {
     let raw = "${words.trimmed(text)}"
     let c = Caption { label: "$label", raw: raw.clone() }
     let at: u64 = 0
-    let spans = words.urls(raw)
-    for span in spans {
+    for span in words.links(raw) {
         let found = "${raw[span.from..span.to]}"
         let bare = found.starts_with("www.") || !found.contains(":") && found.contains("/")
         let whole = found.starts_with("https://") || found.starts_with("http://")

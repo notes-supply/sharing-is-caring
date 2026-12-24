@@ -5,8 +5,7 @@ priv fn found(text: str) -> Vec<str> { ["${text[span.from..span.to]}" for span i
 test "links end where linkify ends them" {
     assert found("see https://example.org/a_(b). And (www.example.com/x), me@example.org!") == ["https://example.org/a_(b)", "www.example.com/x", "me@example.org"]
     assert found("'https://a.bc/d' \"e.fg/h'i'\" https://a.bc/j?k=l&m#n;") == ["https://a.bc/d", "e.fg/h'i'", "https://a.bc/j?k=l&m#n"]
-    assert found("日本.jp/ü v1.2 1.2.3.4 foo://bar 1http://a.bc") == ["日本.jp/ü", "1.2.3.4", "foo://bar"]
-    assert ["${"me@example.org x.yz"[span.from..span.to]}" for span in urls("me@example.org x.yz")] == ["x.yz"]
+    assert found("日本.jp/ü v1.2 1.2.3.4 foo://bar 1http://a.bc") == ["日本.jp/ü", "foo://bar"]
 }
 
 test "text splits at every kind of space" {

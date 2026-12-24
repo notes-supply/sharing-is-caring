@@ -11,19 +11,14 @@ pub fn fetch(link: links.Link, preview: content.Preview, origin: str) -> Vec<Opt
     let request = masked(source)
     if codes.is_empty() || !has_letters(request.text) { return [] }
     let key = "$origin/${std.text.join(codes, ",")}/${std.text.fmt_hex_u64(std.hash.xxh64(source, 0), 16)}"
-    if web.Cache.get(SHELF, key) is .Some(saved) && unpack(saved.body) is .Some(found) { return found }
+    if web.Cache.get(SHELF, key) is .Some(saved) {
+        if (try std.json.decode_bytes<Vec<Option<str>>>(saved.body)) is .Ok(kept) { return kept }
+    }
     let replies = web.Upstream.send_all([request.get(code) for code in codes])
     let found: Vec<Option<str>> = []
     for i in 0..codes.len() { found.push(if replies[i] is .Ok(reply) { request.read(reply.body, codes[i]) } else { .None }) }
-    let packed = std.buf.new<u8>()
-    found.pack(mut packed)
-    web.Cache.put(SHELF, key, packed.view_of(), if found.all({ text => text.is_some() }) { 3_600 } else { 60 })
+    web.Cache.put(SHELF, key, std.json.encode(found), if found.all({ text => text.is_some() }) { 3_600 } else { 60 })
     found
-}
-
-priv fn unpack(bytes: [u8]) -> Option<Vec<Option<str>>> {
-    let r = bind.reader(bytes) ?? return .None
-    .Some(bind.Pack.unpack<Vec<Option<str>>>(bytes, mut r) ?? return .None)
 }
 
 pub fn versions(link: links.Link, story: content.Story, translations: Vec<Option<str>>) -> Vec<(links.Language, str)> {
@@ -72,14 +67,21 @@ priv fn Masked.mask(mut m: Masked, text: str) {
     while at < text.len() {
         let next = text.decode_char(at)
         let end = at + next.len
-        let is_name = next.c == '@' || next.c == '#'
-        while is_name && end < text.len() && in_name(text.decode_char(end).c) { end += text.decode_char(end).len }
-        if is_name || next.c == '[' { m.keep(text[at..end]) } else { m.text.push(text[at..end]) }
+        if next.c == '@' || next.c == '#' { end = name_end(text, end) }
+        if next.c == '[' || end > at + next.len { m.keep(text[at..end]) } else { m.text.push(text[at..end]) }
         at = end
     }
 }
 
-priv fn in_name(c: std.text.Char) -> bool { std.text.is_alphanumeric(c) || c == '_' || c == '-' || c == '.' }
+priv fn name_end(text: str, from: u64) -> u64 {
+    let end = from
+    while end < text.len() {
+        let next = text.decode_char(end)
+        if !std.text.is_alphanumeric(next.c) && next.c != '_' && next.c != '-' && next.c != '.' { break }
+        end += next.len
+    }
+    end
+}
 
 priv fn restore(m: Masked, text: str) -> Option<str> {
     let pieces = text.split("[")

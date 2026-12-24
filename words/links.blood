@@ -1,7 +1,7 @@
 namespace words
 
 @derive(Copy, Eq, Show)
-pub struct Span { pub from: u64, pub to: u64, pub email: bool = false }
+pub struct Span { pub from: u64, pub to: u64 }
 
 pub fn links(text: str) -> Vec<Span> {
     let found: Vec<Span> = []
@@ -23,8 +23,6 @@ pub fn links(text: str) -> Vec<Span> {
     found
 }
 
-pub fn urls(text: str) -> Vec<Span> { [span for span in links(text) if !span.email] }
-
 pub fn has_link(text: str) -> bool { !links(text).is_empty() }
 
 priv fn link_at(text: str, from: u64, end: u64) -> Option<Span> {
@@ -39,7 +37,7 @@ priv fn link_at(text: str, from: u64, end: u64) -> Option<Span> {
     let to = host_end(text, host)
     let is_part = from > 0 && (text.byte(from - 1) == '/' || text.byte(from - 1) == '@')
     if is_part || !is_domain(text[host..to]) { return .None }
-    .Some(Span { from, to: if email { to } else { address_end(text, to) }, email })
+    .Some(Span { from, to: if email { to } else { address_end(text, to) } })
 }
 
 priv fn name_end(text: str, from: u64) -> u64 {

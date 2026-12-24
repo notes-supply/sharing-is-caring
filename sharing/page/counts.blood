@@ -1,23 +1,24 @@
 namespace page
 
 pub fn counts_line(post: links.Post, counts: content.Counts, short: bool) -> str {
-    let is_player = post is .YouTube(_) | .SoundCloud(_)
-    let view = if post is .SoundCloud(_) { "play" } else { "view" }
-    let reply = if is_player || post is .Instagram(_) { "comment" } else { "reply" }
-    let shown: Vec<str> = []
-    let order: Vec<(Option<u64>, str)> = [
-        (if is_player { counts.views } else { .None }, view.clone()),
-        (counts.likes, "like"),
-        (counts.replies, reply),
-        (counts.reposts, "repost"),
-        (counts.quotes, "quote"),
-        (counts.bookmarks, "bookmark"),
-        (if is_player { .None } else { counts.views }, view),
-    ]
-    for (count, word) in order {
-        if count is .Some(n) { shown.push(words.counted(n, word, short)) }
+    let (view, reply, repost) = match post {
+        .SoundCloud(_) => ("play", "comment", "repost"),
+        .YouTube(_) | .Instagram(_) => ("view", "comment", "repost"),
+        _ => ("view", "reply", "repost"),
     }
-    std.text.join(shown, " · ")
+    let views = phrase(counts.views, view, short)
+    let others = words.joined([
+        phrase(counts.likes, "like", short)
+        phrase(counts.replies, reply, short)
+        phrase(counts.reposts, repost, short)
+        phrase(counts.quotes, "quote", short)
+        phrase(counts.bookmarks, "bookmark", short)
+    ], " · ")
+    words.joined(if post is .YouTube(_) | .SoundCloud(_) { [views, others] } else { [others, views] }, " · ")
+}
+
+priv fn phrase(count: Option<u64>, unit: str, short: bool) -> str {
+    if count is .Some(n) { words.counted(n, unit, short) } else { "" }
 }
 
 pub fn byline(music: content.Music, link: links.Link) -> str {
