@@ -18,8 +18,11 @@ globs = ["*.wasm"]
 directory = "./assets"
 
 [limits]
-cpu_ms = 50
+cpu_ms = 200
 subrequests = 50
+
+[observability]
+enabled = false
 
 [browser]
 binding = "BROWSER"
