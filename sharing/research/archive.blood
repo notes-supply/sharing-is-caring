@@ -1,3 +1,0 @@
-namespace research.archive
-
-pub fn fetch(_id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }

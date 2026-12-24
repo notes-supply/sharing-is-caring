@@ -15,6 +15,10 @@ pub struct Paper {
 @derive(bind.Pack, std.Json, Eq, Show)
 pub struct Resource { pub label: str, pub url: str }
 
+pub fn Paper.link(mut paper: Paper, label: str, url: str) {
+    if !paper.links.any({ known => known.label == label }) { paper.links.push(Resource { label: "$label", url: "$url" }) }
+}
+
 pub fn Paper.is_notice(paper: Paper) -> bool {
     paper.kind is "Retracted Publication" | "Retraction of Publication" | "Expression of Concern" | "Published Erratum"
 }

@@ -1,24 +1,141 @@
 namespace research
 
-pub fn fetch(site: links.Research, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+pub struct Record {
+    pub title: str = ""
+    pub text: str = ""
+    pub paper: content.Paper = content.Paper {}
+    pub notes: Vec<str> = []
+    pub media: Vec<content.Media> = []
+}
+
+priv struct Source { url: str, read: fn(str, str) -> Option<Record> }
+
+priv fn sources(site: links.Research, id: str) -> Vec<Source> {
     match site {
-        .Arxiv | .AlphaXiv | .AlphaXivSlug => research.arxiv.fetch(site, id)?,
-        .PubMed | .Pmc => research.pubmed.fetch(site, id)?,
-        .Doi => research.doi.fetch(id)?,
-        .BioRxiv | .MedRxiv => research.preprint.fetch(site, id)?,
-        .Archive => research.archive.fetch(id)?,
-        .OpenReview => research.openreview.fetch(id)?,
+        .Arxiv | .AlphaXiv => [
+            Source { url: home(.Arxiv, id), read: from_arxiv },
+            Source { url: home(.AlphaXiv, id), read: from_alphaxiv },
+        ],
+        .AlphaXivSlug => [Source { url: home(site, id), read: from_alphaxiv_slug }],
+        .PubMed => [europe_pmc("EXT_ID%3A$id+AND+SRC%3AMED"), medline("pubmed", id)],
+        .Pmc => [europe_pmc("PMCID%3A$id"), medline("pmc", id[3..])],
+        .Doi => {
+            let query = ""
+            std.enc.push_percent(mut query, id, .Component)
+            [
+                Source { url: "https://api.crossref.org/works/${doi_path(id)}", read: from_crossref },
+                Source { url: "https://api.datacite.org/dois/${doi_path(id)}", read: from_datacite },
+                europe_pmc("DOI%3A%22$query%22"),
+            ]
+        }
+        .BioRxiv => [Source { url: "https://api.biorxiv.org/details/biorxiv/${versioned(id).0}", read: from_biorxiv }],
+        .MedRxiv => [Source { url: "https://api.biorxiv.org/details/medrxiv/${versioned(id).0}", read: from_biorxiv }],
+        .Archive => [Source { url: "https://archive.org/metadata/$id", read: from_archive }],
+        .OpenReview => [
+            Source { url: "https://api2.openreview.net/notes?id=$id", read: from_openreview },
+            Source { url: "https://api.openreview.net/notes?id=$id", read: from_openreview },
+        ],
     }
 }
 
-pub fn preview(move paper: content.Paper, title: str, text: str) -> content.Preview fails { web.Refused } {
-    let shown = words.trimmed(title)
-    if shown == "" { fail .Missing }
-    content.Preview { story: content.Story { title: "$shown", text: "${words.trimmed(text)}" }, extra: .Paper(paper), keep_s: 1_800 }
+pub fn home(site: links.Research, id: str) -> str {
+    match site {
+        .Arxiv => "https://arxiv.org/abs/$id",
+        .AlphaXiv | .AlphaXivSlug => "https://www.alphaxiv.org/abs/$id",
+        .PubMed => "https://pubmed.ncbi.nlm.nih.gov/$id/",
+        .Pmc => "https://pmc.ncbi.nlm.nih.gov/articles/$id/",
+        .Doi => "https://doi.org/${doi_path(id)}",
+        .BioRxiv => "https://www.biorxiv.org/content/$id",
+        .MedRxiv => "https://www.medrxiv.org/content/$id",
+        .Archive => "https://archive.org/details/$id",
+        .OpenReview => "https://openreview.net/forum?id=$id",
+    }
 }
 
-pub fn date(raw: str) -> str {
-    let day = "${raw[..raw.find("T") ?? raw.len()]}"
+pub fn fetch(site: links.Research, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let asked = sources(site, id)
+    let ms: u64 = if asked.len() == 1 { 6_000 } else { 2_000 }
+    let gets = [web.Get { url: source.url.clone(), ms } for source in asked]
+    let replies = web.Upstream.send_all(gets)
+    let found = Record {}
+    let keep_s: u64 = 1_800
+    for i in 0..asked.len() {
+        match replies[i] {
+            .Ok(reply) => {
+                let read = asked[i].read
+                if read(std.text.from_utf8_lossy(reply.body), id) is .Some(record) { found.add(record) }
+            }
+            .Err(.Status(404)) => {}
+            .Err(_) => { keep_s = 60 }
+        }
+    }
+    if found.title == "" { fail .Missing }
+    let paper = found.paper.clone()
+    paper.facts.append_cloned(found.notes)
+    if paper.doi is .Some(doi) && doi_path(doi) != "" { paper.link("DOI", home(.Doi, doi)) }
+    let here = home(site, id)
+    paper.links.retain { link => !link.url.eq_ignore_ascii_case(here) }
+    let media = [content.Media { alt: found.title.clone(), ..item.clone() } for item in found.media]
+    content.Preview { story: content.Story { title: found.title.clone(), text: found.text.clone(), media }, extra: .Paper(paper), keep_s }
+}
+
+priv fn Record.add(mut r: Record, other: Record) {
+    let more = other.paper
+    supply(mut r.title, other.title)
+    supply(mut r.text, other.text)
+    supply(mut r.paper.venue, more.venue)
+    supply(mut r.paper.date, more.date)
+    supply_all(mut r.paper.authors, more.authors)
+    supply_all(mut r.paper.topics, more.topics)
+    supply_all(mut r.paper.facts, more.facts)
+    if r.media.is_empty() { r.media = other.media.clone() }
+    if r.paper.doi is .None { r.paper.doi = more.doi.clone() }
+    if r.paper.kind == "" || more.is_notice() { r.paper.kind = more.kind.clone() }
+    for note in other.notes { if note != "" { r.notes.push(note.clone()) } }
+    for link in more.links { r.paper.link(link.label, link.url) }
+}
+
+priv fn supply(mut mine: str, other: str) { if mine == "" { mine = other.clone() } }
+
+priv fn supply_all(mut mine: Vec<str>, other: Vec<str>) {
+    if mine.is_empty() { mine = [item.clone() for item in other if item != ""] }
+}
+
+priv fn doi_path(doi: str) -> str { links.doi_path(doi) ?? "" }
+
+pub fn versioned(id: str) -> (str, str) {
+    let from = id.rskip_bytes(id.len()) { c => std.text.is_ascii_digit(c) }
+    let revised = from > 1 && from < id.len() && id.byte(from - 1) == 'v' && std.text.is_ascii_digit(id.byte(from - 2))
+    if revised { (id[..from - 1].clone(), id[from..].clone()) } else { (id.clone(), "") }
+}
+
+priv fn text(c: std.json.Cursor, path: [str]) -> str { "${words.trimmed(json.text(c, path) ?? "")}" }
+
+priv fn strings(c: std.json.Cursor, path: [str]) -> Vec<str> {
+    let values = json.items(c, path, std.u64.MAX)
+    if values.is_empty() && json.at(c, path) is .Some(value) { values.push(value) }
+    let shown = [markup.plain_text(value.as_str() ?? "") for value in values]
+    shown.retain { value => value != "" }
+    shown
+}
+
+priv fn flat(raw: str) -> str { std.text.join(words.split(raw), " ") }
+
+pub fn joined(parts: Vec<str>, separator: str) -> str {
+    std.text.join([part.clone() for part in parts if part != ""], separator)
+}
+
+priv fn given_first(name: str) -> str {
+    let parts = name.split_once(", ") ?? return flat(name)
+    flat("${parts.after} ${parts.before}")
+}
+
+priv fn date(raw: str) -> str {
+    let day = ""
+    for part in "${raw[..raw.find("T") ?? raw.len()]}".replace("/", "-").split("-") {
+        if day != "" { day.push("-") }
+        day.push_pad_start(part, 2, std.text.Char('0'))
+    }
     let whole = match day.len() {
         4 => "$day-01-01",
         7 => "$day-01",
@@ -29,28 +146,47 @@ pub fn date(raw: str) -> str {
     match day.len() { 4 => day, 7 => shown[2..].clone(), _ => shown }
 }
 
-pub fn strings(c: std.json.Cursor, path: [str]) -> Vec<str> {
-    let found: Vec<str> = []
-    let values = json.items(c, path, std.u64.MAX)
-    if values.is_empty() { values.push(json.at(c, path) ?? return found) }
-    for value in values {
-        let shown = markup.plain_text(value.as_str() ?? continue)
-        if shown != "" { found.push(shown) }
-    }
-    found
+priv fn day_first(raw: str) -> str {
+    let parts = words.split(raw)
+    parts.reverse()
+    std.text.join(parts, " ")
 }
 
-pub fn abstract_text(raw: str) -> str {
+priv fn abstract_text(raw: str) -> str {
     let sections: Vec<str> = []
     for part in raw.split("<h4>") {
-        let shown = if (try part.split_once("</h4>")) is .Ok(section) {
-            let label = "${words.trimmed_end(words.without_end(markup.plain_text(section.before), ":"))}"
-            let body = markup.plain_text(section.after)
-            if label == "" || label.eq_ignore_ascii_case("abstract") { body } else { "$label: $body" }
-        } else { markup.plain_text(part) }
-        if shown != "" { sections.push(shown) }
+        let section = part.split_once("</h4>") ?? std.text.Pair { before: "", after: part.clone() }
+        let label = "${words.trimmed_end(words.without_end(markup.plain_text(section.before), ":"))}"
+        let body = markup.plain_text(section.after)
+        sections.push(if label == "" || body == "" || label.eq_ignore_ascii_case("abstract") { body } else { "$label: $body" })
     }
-    std.text.join(sections, "\n")
+    joined(sections, "\n")
 }
 
-pub fn counted(n: u64, unit: str) -> str { "${words.exact(n)} $unit${if n == 1 { "" } else { "s" }}" }
+priv fn counted(n: Option<u64>, unit: str) -> str {
+    match n {
+        .Some(0) | .None => "",
+        .Some(1) => "1 $unit",
+        .Some(n) => "${words.exact(n)} ${unit}s",
+    }
+}
+
+priv fn place(volume: str, issue: str, pages: str) -> str {
+    joined([if issue == "" { "$volume" } else { "$volume($issue)" }, "$pages"], ": ")
+}
+
+priv fn first_of(options: Vec<str>) -> str {
+    for option in options { if option != "" { return option.clone() } }
+    ""
+}
+
+priv fn people(c: std.json.Cursor, path: [str], given: str, family: str) -> Vec<str> {
+    [first_of([
+        joined([text(person, ["$given"]), text(person, ["$family"])], " "),
+        text(person, ["name"]),
+        text(person, ["fullName"]),
+        text(person, ["collectiveName"]),
+    ]) for person in json.items(c, path, std.u64.MAX)]
+}
+
+priv fn capitalized(name: str) -> str { if name == "" { "" } else { "${"${name[..1]}".ascii_upper_str()}${name[1..]}" } }

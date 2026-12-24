@@ -1,0 +1,90 @@
+namespace research
+
+priv fn from_biorxiv(body: str, id: str) -> Option<Record> {
+    let (doi, wanted) = versioned(id)
+    let editions = json.items(std.json.Cursor.new(body), ["collection"], std.u64.MAX)
+    editions.retain { item => wanted == "" || text(item, ["version"]) == wanted }
+    let item = editions.pop() ?? return .None
+    let license = text(item, ["license"])
+    let server = text(item, ["server"]).ascii_lower_str()
+    let paper = content.Paper {
+        authors: [given_first(name) for name in text(item, ["authors"]).split(";")]
+        date: date(text(item, ["date"]))
+        kind: "Preprint"
+        topics: [text(item, ["category"])]
+        facts: [
+            if wanted == "" { "v${text(item, ["version"])}" } else { "" },
+            if license.starts_with("cc_") && license != "cc_no" { license.replace("_", " ").ascii_upper_str() } else { "" },
+        ]
+        doi: .Some(doi)
+    }
+    paper.link("PDF", "https://www.$server.org/content/$id.full.pdf")
+    let published = text(item, ["published"])
+    if doi_path(published) != "" { paper.link("Published version", home(.Doi, published)) }
+    .Some(Record { title: text(item, ["title"]), text: markup.plain_text(text(item, ["abstract"])), paper })
+}
+
+priv fn from_openreview(body: str, id: str) -> Option<Record> {
+    let notes = json.items(std.json.Cursor.new(body), ["notes"], std.u64.MAX)
+    notes.retain { note => text(note, ["id"]) == id }
+    let note = notes.pop() ?? return .None
+    let readers = strings(note, ["readers"])
+    if !readers.is_empty() && !readers.contains("everyone") { return .None }
+    let ms = json.time(note, ["pdate"]) ?? (json.time(note, ["cdate"]) ?? 0)
+    let paper = content.Paper {
+        authors: strings(note, submitted(note, "authors"))
+        venue: text(note, submitted(note, "venue"))
+        date: if ms == 0 { "" } else { words.date(ms / 1_000) }
+        topics: strings(note, submitted(note, "keywords"))
+        facts: [text(note, submitted(note, "TL;DR"))]
+    }
+    if text(note, submitted(note, "pdf")) != "" { paper.link("PDF", "https://openreview.net/pdf?id=$id") }
+    .Some(Record { title: text(note, submitted(note, "title")), text: text(note, submitted(note, "abstract")), paper })
+}
+
+priv fn submitted(note: std.json.Cursor, key: str) -> Vec<str> {
+    if json.at(note, ["content", "$key", "value"]).is_some() { ["content", "$key", "value"] } else { ["content", "$key"] }
+}
+
+priv fn from_archive(body: str, id: str) -> Option<Record> {
+    let data = std.json.Cursor.new(body)
+    let item = json.at(data, ["metadata"])?
+    if text(item, ["identifier"]) != id || is_set(data, "is_dark") || is_set(item, "private") { return .None }
+    let day = first_of([text(item, ["date"]), text(item, ["year"])])
+    let scans = std.num.parse_u64(text(item, ["imagecount"])) ?? 0
+    let paper = content.Paper {
+        authors: strings(item, ["creator"])
+        venue: std.text.join(strings(item, ["publisher"]), ", ")
+        date: first_of([date(day), day])
+        kind: match text(item, ["mediatype"]) {
+            "texts" => "Text",
+            "movies" => "Video",
+            "etree" => "Concert",
+            kind => capitalized(kind),
+        }
+        topics: strings(item, ["subject"])
+        facts: [counted(.Some(scans), "scan"), text(item, ["runtime"])]
+    }
+    if !is_set(item, "access-restricted-item") && !is_set(data, "is_restricted") { add_files(mut paper, data, id) }
+    let title = std.text.join(strings(item, ["title"]), " ")
+    let summary = std.text.join(strings(item, ["description"]), "\n\n")
+    .Some(Record { title, text: summary, paper, media: [content.Media { image: "https://archive.org/services/img/$id" }] })
+}
+
+priv fn add_files(mut paper: content.Paper, data: std.json.Cursor, id: str) {
+    let files = json.items(data, ["files"], std.u64.MAX)
+    for (format, label) in [("Text PDF", "PDF"), ("EPUB", "EPUB"), ("DjVuTXT", "Plain text")] {
+        for file in files {
+            let name = text(file, ["name"])
+            if text(file, ["format"]) != format || is_set(file, "private") || name.contains("/") { continue }
+            let url = "https://archive.org/download/$id/"
+            std.enc.push_percent(mut url, name, .Component)
+            paper.link(label, url)
+        }
+    }
+}
+
+priv fn is_set(c: std.json.Cursor, key: str) -> bool {
+    let flag = json.at(c, ["$key"]) ?? return false
+    text(flag, []) is "true" | "1" || (flag.as_bool() ?? false)
+}
