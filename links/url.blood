@@ -8,9 +8,9 @@ pub struct Url {
     pub fragment: view str
 }
 
-pub fn Url.new(text: view str, path: view str, parts: [view str]) -> Url {
+pub fn Url.new(text: view str, parts: [view str]) -> Url {
     let rest = cut(text, '#').0
-    Url { path, parts, params: cut(rest, '?').1, fragment: text[rest.len()..] }
+    Url { path: path_of(text), parts, params: cut(rest, '?').1, fragment: text[rest.len()..] }
 }
 
 pub fn Url.len(url: Url) -> u64 { url.parts.len() }
@@ -54,12 +54,11 @@ priv fn without_slash(text: view str) -> view str {
     if text.starts_with("/") { text[1..] } else { text }
 }
 
-priv fn path_of(text: view str, slashes: u64) -> view str {
-    let path = cut(cut(text, '#').0, '?').0
-    let end = path.len()
-    while end > 0 && path.len() - end < slashes && path.byte(end - 1) == '/' { end -= 1 }
-    path[..end]
+priv fn without_www(host: view str) -> view str {
+    if host.starts_with("www.") { host[4..] } else { host }
 }
+
+priv fn path_of(text: view str) -> view str { words.without_end(cut(cut(text, '#').0, '?').0, "/") }
 
 priv fn cut(text: view str, separator: u8) -> (view str, view str) {
     let at = text.find_byte_in(0, text.len(), separator);
@@ -82,19 +81,6 @@ priv fn lower(text: view str) -> str {
     text.to_owned().ascii_lower_str()
 }
 
-priv fn trim(text: view str) -> view str {
-    let rest = text
-    while !rest.is_empty() && std.text.is_whitespace(rest.decode_char(0).c) {
-        rest = rest[rest.decode_char(0).len..]
-    }
-    while !rest.is_empty() {
-        let last = rest.char_start_before(rest.len())
-        if !std.text.is_whitespace(rest.decode_char(last).c) { break }
-        rest = rest[..last]
-    }
-    rest
-}
-
 priv fn handle(text: view str, max: u64, symbols: view str) -> bool {
     let bytes: [u8] = text
     let extra: [u8] = symbols
@@ -112,42 +98,22 @@ priv fn hex(text: view str) -> bool {
     bytes.all({ b => std.text.is_ascii_hexdigit(b) })
 }
 
-priv fn positive(text: view str, max: u64) -> bool {
-    text.len() <= max && !text.starts_with("0") && digits(text)
-}
-
 priv fn number(text: view str, max: u64) -> u64 fails { NotFound } {
-    let n = std.num.parse_u64(text) catch {
-        std.Malformed { .. } => fail NotFound {},
-        std.Overflow {} => fail NotFound {},
-    }
+    require(digits(text))?
+    let n = std.num.parse_u64(text) ?? fail NotFound {}
     require(n <= max)?
     n
 }
 
-priv fn index(text: view str, max: u64) -> u64 fails { NotFound } {
-    let n = number(text, max)?
-    require(n > 0)?
-    n
+priv fn ordinal(text: view str, max: u64) -> u64 fails { NotFound } {
+    require(!text.starts_with("0"))?
+    number(text, max)?
 }
 
-priv fn percent_decode(text: view str, plus: u8) -> std.bytes.Bytes {
-    let bytes: [u8] = text
-    let decoded = std.bytes.Bytes.with_capacity(bytes.len())
-    let i: u64 = 0
-    while i < bytes.len() {
-        let byte = bytes[i]
-        if byte == '%' && bytes.len() - i > 2
-            && std.enc.hex_nibble(bytes[i + 1]) is .Some(high)
-            && std.enc.hex_nibble(bytes[i + 2]) is .Some(low) {
-            byte = high << 4 | low
-            i += 2
-        } else if byte == '+' {
-            byte = plus
-        }
-        decoded.push_byte(byte)
-        i += 1
-    }
+priv fn percent_decode(text: view str) -> str fails { NotFound } {
+    let decoded = ""
+    std.enc.push_percent_decode_lossy(mut decoded, text)
+    require(!decoded.contains("\u{fffd}"))?
     decoded
 }
 
@@ -177,12 +143,13 @@ priv fn query(params: view str, key: view str) -> str fails { NotFound } {
 }
 
 priv fn form(text: view str) -> str {
-    if !text.contains("%") && !text.contains("+") { return text.to_owned() }
-    percent_decode(text, ' ').to_str() ?? text.to_owned()
+    let decoded = ""
+    std.enc.push_percent_decode_form_lossy(mut decoded, text)
+    decoded
 }
 
 priv fn repository_path(raw: view str) -> str fails { NotFound } {
-    let path = percent_decode(raw, '+').to_str() catch { std.Malformed { .. } => fail NotFound {} }
+    let path = percent_decode(raw)?
     for c in path.chars() { require(c >= 32 && c != '\\' && (c < 127 || c > 159))? }
     for part in split(path, '/') { require(!(part is "" | "." | ".."))? }
     let encoded = percent_encode(path)

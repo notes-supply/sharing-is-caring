@@ -38,6 +38,7 @@ test "line selections share a source but keep their own link" {
     assert Lines.parse("L4C12-L6C7")? == Lines { first: 4, last: 6 }
     for anchor in ["L0", "L1-L0", "L42-L4", "L12-", "L+4", "L5-8", "L4294967296", "L23-L10000000000"] {
         assert (try Lines.parse(anchor)).is_err()
+        assert Link.parse("github.com/o/r/blob/dev/a#$anchor")?.lines.is_none()
     }
 }
 
@@ -52,7 +53,6 @@ test "invalid GitHub routes are rejected" {
         "github.com/o/r/blob/dev//a"
         "github.com/o/r/blob/dev/%0D%0Aextra"
         "github.com/o/r/blob/main"
-        "github.com/o/r/blob/dev/a#L0"
         "github.com/o/r/b/dev/a"
         "github.com/o/r/issues/0"
         "github.com/o/r/pull/2/settings"

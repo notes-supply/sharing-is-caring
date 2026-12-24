@@ -50,6 +50,7 @@ priv fn fetch(post: links.Post) -> content.Preview needs { web.Upstream, x.Posts
         match post {
             .X(id) => x.fetch(id)?,
             .Instagram(code) => instagram.fetch(code)?,
+            .TikTok(id) => tiktok.fetch(id)?,
             .YouTube(id) => youtube.fetch(id)?,
             .SoundCloud(path) => soundcloud.fetch(path)?,
             .Bluesky { actor, key } => bluesky.fetch(actor, key)?,

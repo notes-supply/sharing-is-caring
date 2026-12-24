@@ -46,8 +46,9 @@ priv fn hub(url: Url) -> Link fails { NotFound } {
         "collections" => Hub.Collection,
         "blog" => Hub.Blog,
         "posts" => Hub.Post,
-        "api" | "oauth" | "login" | "logout" | "join" | "settings" | "new" | "notifications" | "organizations" | "orgs"
-            | "users" | "search" | "docs" | "models" | "pricing" | "chat" | "inference" | "assets" | "tasks" => fail NotFound {},
+        "api" | "oauth" | "login" | "logout" | "join" | "settings" | "new" | "notifications" => fail NotFound {},
+        "organizations" | "orgs" | "users" | "search" | "docs" | "models" | "pricing" => fail NotFound {},
+        "chat" | "inference" | "assets" | "tasks" => fail NotFound {},
         _ => if url.len() == 1 { Hub.Profile } else { Hub.Model },
     }
     let page = if kind is .Model | .Profile { url } else { url.skip(1) }
@@ -56,7 +57,7 @@ priv fn hub(url: Url) -> Link fails { NotFound } {
     let tail = page.skip(if single { 1 } else { 2 })
     require(match kind {
         .Paper => paper(first),
-        .Post => hub_name(first) && digits(second) && (try number(second, std.u64.MAX)).is_ok(),
+        .Post => hub_name(first) && (try number(second, std.u64.MAX)).is_ok(),
         _ => hub_name(first) && (single || hub_name(second)),
     })?
     require(kind.repository() || tail.path.is_empty())?
@@ -71,8 +72,8 @@ priv fn hub(url: Url) -> Link fails { NotFound } {
         "discussions" => {
             route.push("/discussions")
             if tail.len() > 1 {
-                require(tail.len() == 2 && digits(revision))?
-                index(revision, std.u32.MAX.to_u64())?
+                require(tail.len() == 2)?
+                ordinal(revision, SERIAL_LIMIT)?
                 route.push("/$revision")
                 key.push("/discussions/$revision")
             }

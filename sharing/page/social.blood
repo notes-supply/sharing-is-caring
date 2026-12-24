@@ -121,5 +121,6 @@ priv fn accent(post: links.Post) -> u32 {
         .Reddit(_) => 0xff4500,
         .SoundCloud(_) => 0xff5500,
         .Research(_, _) => 0x3f82de,
+        .TikTok(_) => 0xfe2c55,
     }
 }

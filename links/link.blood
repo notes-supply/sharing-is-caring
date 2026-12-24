@@ -1,6 +1,7 @@
 namespace links
 
 pub const LIMIT: u64 = 4096
+priv const SERIAL_LIMIT: u64 = 4_294_967_295
 
 @derive(Eq, Hash, Show)
 pub enum Post {
@@ -14,6 +15,7 @@ pub enum Post {
     SoundCloud(str)
     Reddit(str)
     Research(Research, str)
+    TikTok(str)
 }
 
 pub fn Post.can_translate(post: Post) -> bool {
@@ -36,6 +38,7 @@ pub fn Post.site(post: Post) -> str {
         .SoundCloud(_) => "SoundCloud",
         .Reddit(_) => "Reddit",
         .Research(research, _) => research.site(),
+        .TikTok(_) => "TikTok",
     }
 }
 
@@ -58,12 +61,15 @@ pub fn Link.parse(input: view str) -> Link from {} fails { NotFound } {
 }
 
 pub fn Link.into_destination(move link: Link, user_agent: view str) -> str from {} {
-    let phone = ["Android", "iPhone", "iPad", "iPod"].any { token => user_agent.contains(token) }
-    if link.post is .YouTube(_) && phone {
-        "https://m.${link.original["https://www.".len()..]}"
-    } else {
-        link.original
+    let phone = ["Android", "iPhone", "iPod"].any { token => user_agent.contains(token) }
+    let mobile = match link.post {
+        .YouTube(_) => phone || user_agent.contains("iPad"),
+        .SoundCloud(_) => phone,
+        _ => false,
     }
+    if !mobile { return link.original }
+    let address: view str = link.original["https://".len()..]
+    "https://m.${address.strip_prefix("www.") ?? address.to_owned()}"
 }
 
 pub fn Link.with_x_author(link: Link, handle: view str) -> Link from {} fails { NotFound } {
@@ -87,11 +93,11 @@ priv fn append(mut link: Link, target: view str, param: view str) {
 
 priv fn route(input: view str) -> Link fails { NotFound } {
     let address = without_slash(input)
-    let path = path_of(address, LIMIT)
-    let parts = split(path, '/')
-    let url = Url.new(address, path, parts)
+    let parts = split(path_of(address), '/')
+    let url = Url.new(address, parts)
     let (first, second, third, count) = (url.at(0), url.at(1), url.at(2), url.len())
-    if first.contains(".") || count > 2 && second.is_empty() && (lower(first) is "https:" | "http:") {
+    let is_address = count > 2 && second.is_empty() && lower(first) is "https:" | "http:"
+    if is_address || first.contains(".") && !first.starts_with("@") {
         let (host, path) = url.host()
         return platform(host, path)?
     }
@@ -99,13 +105,18 @@ priv fn route(input: view str) -> Link fails { NotFound } {
     match (count, first, second) {
         (n, "hf", next) if !(n == 3 && next is "status" | "statuses") => hub(url.skip(1))?,
         (n, "sc", artist) if n > 1 && !is_route(artist) => soundcloud(url.skip(1))?,
+        (2, "tt", id) => tiktok("", "video", id)?,
+        (3, "tt", user) if !is_route(user) => tiktok(user, "video", third)?,
+        (4, "tt", user) if third == "photo" && !is_route(user) => tiktok(user, third, url.at(3))?,
+        (3, user, "video" | "photo") if user.starts_with("@") => tiktok_path(url)?,
         (_, "gh", _) => github(url.skip(1), true)?,
         (_, "gist", _) => gist(url.skip(1))?,
         (2, "x", id) => x("i", id, "")?,
         (3, "x", user) if !is_route(user) => x(user, third, "")?,
         (4, "x", user) => {
             let media = url.at(3)
-            let kind = if media.starts_with("p") { "photo" } else if media.starts_with("v") { "video" } else { fail NotFound {} }
+            let kind = if media.starts_with("p") { "photo" } else { "video" }
+            require(media.starts_with("p") || media.starts_with("v"))?
             x(user, third, "$kind/${media[1..]}")?
         }
         (2, "a", id) if id.len() == 36 => shared(.PublishedArtifact, id)?,
@@ -138,44 +149,27 @@ priv fn platform(host: view str, url: Url) -> Link fails { NotFound } {
         require(url.path.is_empty())?
         return shared(.Site, host[..host.len() - 13])?
     }
-    let (count, first, second) = (url.len(), url.at(0), url.at(1))
-    match host {
-        "redd.it" => {
-            require(count == 1)?
-            return reddit(first, "")?
-        }
-        "reddit.com" | "www.reddit.com" | "old.reddit.com" | "np.reddit.com" | "m.reddit.com" => return reddit_path(url)?,
-        "soundcloud.com" | "www.soundcloud.com" | "m.soundcloud.com" => return soundcloud(url)?,
-        _ => (),
-    }
-    let name: view str = if host.starts_with("www.") { host[4..] } else { host }
-    match name {
-        "huggingface.co" | "hf.co" => hub(url)?,
-        "github.com" => github(url, false)?,
-        "raw.githubusercontent.com" => github_raw(url)?,
-        "gist.github.com" => gist(url)?,
-        "x.com" | "twitter.com" | "mobile.twitter.com" | "mobile.x.com" | "fixupx.com" | "fixvx.com" | "vxtwitter.com" | "fxtwitter.com" => x_path(url)?,
-        "instagram.com" | "ddinstagram.com" | "uuinstagram.com" => instagram_path(url)?,
-        "youtu.be" => {
-            require(count == 1)?
-            youtube(first, url)?
-        }
-        "youtube.com" | "m.youtube.com" | "music.youtube.com" | "youtube-nocookie.com" => youtube_path(url)?,
-        "bsky.app" | "fxbsky.app" => {
-            require(count == 4 && first == "profile" && url.at(2) == "post")?
-            bluesky(second, url.at(3))?
-        }
-        "claude.ai" => match (count, first, second) {
-            (2, "artifact", id) => shared(.Artifact, id)?,
-            (3, "public", "artifacts") => shared(.PublishedArtifact, url.at(2))?,
-            _ => fail NotFound {},
-        }
-        "chatgpt.com" => match (count, first, second) {
-            (2, "s", id) => shared(.Thread, id)?,
-            (2, "share", id) => shared(.Chat, id)?,
-            (3, "canvas", "shared") => shared(.Canvas, url.at(2))?,
-            _ => fail NotFound {},
-        }
+    let (name, second, third) = (without_www(host), url.at(1), url.at(2))
+    match (name, url.len(), url.at(0)) {
+        ("huggingface.co" | "hf.co", _, _) => hub(url)?,
+        ("github.com", _, _) => github(url, false)?,
+        ("raw.githubusercontent.com", _, _) => github_raw(url)?,
+        ("gist.github.com", _, _) => gist(url)?,
+        ("x.com" | "twitter.com" | "mobile.twitter.com" | "mobile.x.com", _, _) => x_path(url)?,
+        ("fixupx.com" | "fixvx.com" | "vxtwitter.com" | "fxtwitter.com", _, _) => x_path(url)?,
+        ("instagram.com" | "ddinstagram.com" | "uuinstagram.com", _, _) => instagram_path(url)?,
+        ("youtu.be", 1, id) => youtube(id, url)?,
+        ("youtube.com" | "m.youtube.com" | "music.youtube.com" | "youtube-nocookie.com", _, _) => youtube_path(url)?,
+        ("tiktok.com" | "m.tiktok.com", _, _) => tiktok_path(url)?,
+        ("soundcloud.com" | "m.soundcloud.com", _, _) => soundcloud(url)?,
+        ("redd.it", 1, id) => reddit(id, "")?,
+        _ if is_reddit(name) => reddit_path(url)?,
+        ("bsky.app" | "fxbsky.app", 4, "profile") if third == "post" => bluesky(second, url.at(3))?,
+        ("claude.ai", 2, "artifact") => shared(.Artifact, second)?,
+        ("claude.ai", 3, "public") if second == "artifacts" => shared(.PublishedArtifact, third)?,
+        ("chatgpt.com", 2, "s") => shared(.Thread, second)?,
+        ("chatgpt.com", 2, "share") => shared(.Chat, second)?,
+        ("chatgpt.com", 3, "canvas") if second == "shared" => shared(.Canvas, third)?,
         _ => research_host(name, url)?,
     }
 }

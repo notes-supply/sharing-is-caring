@@ -106,6 +106,15 @@ pub fn only(move replies: Vec<Result<Reply, Refused>>) -> Reply fails { Refused 
 
 pub fn text(move get: Get) -> str needs { Upstream } fails { Refused } { send(move get)?.into_text()? }
 
+pub fn text_with(move get: Get, move extra: Get) -> (str, str) needs { Upstream } fails { Refused } {
+    let replies = Upstream.send_all([get, extra])
+    let more = if move (replies.pop() ?? .Err(.Offline)) is .Ok(reply) { reply.into_text() ?? "" } else { "" }
+    match move (replies.pop() ?? .Err(.Offline)) {
+        .Ok(reply) => (reply.into_text()?, more),
+        .Err(why) => fail why,
+    }
+}
+
 pub fn location(url: str, ms: u64) -> str needs { Upstream } fails { Refused } {
     target(.Ok(send(Get { url: "$url", ms, read: .Headers })?))?
 }

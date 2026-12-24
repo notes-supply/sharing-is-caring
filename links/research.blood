@@ -61,7 +61,7 @@ priv fn research(alias: view str, url: Url) -> Link fails { NotFound } {
     }
     let page = url.fragment.strip_prefix("#page=") ?? query(url.params, "page") ?? ""
     let section = url.fragment.strip_prefix("#") ?? query(url.params, "section") ?? ""
-    if positive(page, 6) {
+    if (try ordinal(page, 999_999)).is_ok() {
         append(mut link, "#page=$page", "page=$page")
     } else if handle(section, 128, "-_.:") {
         append(mut link, "#$section", "section=$section")
@@ -70,13 +70,13 @@ priv fn research(alias: view str, url: Url) -> Link fails { NotFound } {
 }
 
 priv fn pubmed(id: view str) -> Link fails { NotFound } {
-    require(positive(id, 10))?
+    ordinal(id, 9_999_999_999)?
     Link { post: .Research(.PubMed, "$id"), original: "https://pubmed.ncbi.nlm.nih.gov/$id/", share_path: "/pubmed/$id" }
 }
 
 priv fn pmc(id: view str) -> Link fails { NotFound } {
     let serial = id.strip_prefix("PMC") ?? id.strip_prefix("pmc") ?? id.clone()
-    require(positive(serial, 10))?
+    ordinal(serial, 9_999_999_999)?
     Link {
         post: .Research(.Pmc, "PMC$serial")
         original: "https://pmc.ncbi.nlm.nih.gov/articles/PMC$serial/"
@@ -85,7 +85,7 @@ priv fn pmc(id: view str) -> Link fails { NotFound } {
 }
 
 priv fn doi(raw: view str) -> Link fails { NotFound } {
-    let id = percent_decode(raw, '+').to_str() catch { std.Malformed { .. } => fail NotFound {} }
+    let id = percent_decode(raw)?
     let path = doi_path(id)?
     Link { post: .Research(.Doi, id), original: "https://doi.org/$path", share_path: "/doi/$path" }
 }
@@ -97,24 +97,18 @@ pub fn doi_path(doi: view str) -> str from {} fails { NotFound } {
     percent_encode(doi)
 }
 
+priv const VIEWS: [str; 8] = [
+    ".full.pdf", ".full", ".full-text", ".abstract",
+    ".article-info", ".article-metrics", ".figures-only", ".supplementary-material",
+]
+
 priv fn preprint(alias: view str, url: Url) -> Link fails { NotFound } {
     let (prefix, item) = (url.at(0), url.at(1))
     require(url.len() == 2 && prefix is "10.1101" | "10.64898")?
     let name: view str = item
-    for suffix in [".full.pdf", ".full", ".abstract", ".article-info", ".figures-only", ".full-text", ".supplementary-material", ".article-metrics"] {
-        if item.ends_with(suffix) {
-            name = item[..item.len() - suffix.len()]
-            break
-        }
-    }
+    for view in VIEWS { if item.ends_with(view) { name = item[..item.len() - view.len()] } }
     let fields = split(unversioned(name)?, '.')
-    require(match fields.len() {
-        1 => true,
-        4 => fields[0].len() == 4 && digits(fields[0]) && date_part(fields[1], 12) && date_part(fields[2], 31),
-        _ => false,
-    })?
-    let serial = fields[fields.len() - 1]
-    require(digits(serial) && serial.len() is 6 | 8)?
+    require((fields.len() is 1 | 4) && fields.all({ field => digits(field) }) && fields[fields.len() - 1].len() is 6 | 8)?
     Link {
         post: .Research(if alias == "biorxiv" { .BioRxiv } else { .MedRxiv }, "$prefix/$name")
         original: "https://www.$alias.org/content/$prefix/$item"
@@ -158,25 +152,12 @@ priv fn openreview(url: Url) -> Link fails { NotFound } {
     link
 }
 
-priv fn date_part(text: view str, max: u64) -> bool {
-    text.len() == 2 && digits(text) && (try index(text, max)).is_ok()
-}
-
 priv fn unversioned(name: view str) -> view str fails { NotFound } {
     let parts = split(name, 'v')
     if parts.len() == 1 { return name }
     let version = parts[parts.len() - 1]
-    require(positive(version, 5))?
+    ordinal(version, 99_999)?
     name[..name.len() - version.len() - 1]
-}
-
-priv fn alpha_slug(id: view str) -> bool {
-    let (month, slug) = cut(id, '.')
-    let bytes: [u8] = slug
-    month.len() == 4 && digits(month) && date_part(month[2..], 12) && handle(slug, 160, "-")
-        && bytes.any({ b => std.text.is_ascii_alpha(b) })
-        && (std.text.is_ascii_alpha(bytes[0]) || slug.contains("-"))
-        && !split(slug, '-').any({ part => part.is_empty() })
 }
 
 priv fn arxiv(alias: view str, url: Url) -> Link fails { NotFound } {
@@ -185,13 +166,9 @@ priv fn arxiv(alias: view str, url: Url) -> Link fails { NotFound } {
     let translated = alpha && url.at(0) is "de" | "es" | "fr" | "hi" | "ja" | "ko" | "ru" | "zh"
     let page = if translated { url.skip(1) } else { url }
     let locale = if translated { "${url.at(0)}/" } else { "" }
-    let (format, article) = match page.at(0) {
-        "abs" => ("abs", page.skip(1)),
-        "html" => ("html", page.skip(1)),
-        "pdf" => ("pdf", page.skip(1)),
-        "overview" if alpha => ("overview", page.skip(1)),
-        _ => ("abs", page),
-    }
+    let named = page.at(0) is "abs" | "html" | "pdf" || alpha && page.at(0) == "overview"
+    let format: view str = if named { page.at(0) } else { "abs" }
+    let article = if named { page.skip(1) } else { page }
     let raw = article.at(if article.len() == 2 { 1 } else { 0 })
     let extension = match format {
         "pdf" if raw.ends_with(".pdf") => ".pdf",
@@ -200,10 +177,12 @@ priv fn arxiv(alias: view str, url: Url) -> Link fails { NotFound } {
         _ => "",
     }
     let name: view str = raw[..raw.len() - extension.len()]
-    let (kind, id): (Research, str) = if alpha && article.len() == 1 && alpha_slug(name) {
-        (Research.AlphaXivSlug, "$name")
+    let (month, slug) = cut(name, '.')
+    let (kind, id): (Research, str) = if (try arxiv_id(article, name)) is .Ok(id) {
+        (if alpha { Research.AlphaXiv } else { Research.Arxiv }, id.clone())
     } else {
-        (if alpha { Research.AlphaXiv } else { Research.Arxiv }, arxiv_id(article, name)?)
+        require(alpha && article.len() == 1 && month.len() == 4 && digits(month) && handle(slug, 160, "-"))?
+        (Research.AlphaXivSlug, "$name")
     }
     let kept = if format == "pdf" { "" } else { extension }
     let short = if format == "abs" { "" } else { "$format/" }
@@ -216,24 +195,10 @@ priv fn arxiv(alias: view str, url: Url) -> Link fails { NotFound } {
 
 priv fn arxiv_id(article: Url, name: view str) -> str fails { NotFound } {
     let base = unversioned(name)?
-    let (month, serial, id): (view str, view str, str) = match article.len() {
-        1 => {
-            let (month, serial) = cut(base, '.')
-            let issued = number(month, 9999)?
-            require(serial.len() == if issued >= 704 && issued <= 1412 { 4 } else { 5 })?;
-            (month, serial, "$name")
-        }
-        2 => {
-            let archive = article.at(0)
-            let (category, subject) = cut(archive, '.')
-            let bytes: [u8] = subject
-            require(handle(archive, 24, "-.") && std.text.is_ascii_alpha(archive.byte(0)) && base.len() == 7 && digits(base))?
-            require(!archive.contains(".") || subject.len() == 2 && bytes.all({ b => std.text.is_ascii_upper(b) }))?;
-            (base[..4], base[4..], "$category/$name")
-        }
+    let category = cut(article.at(0), '.').0
+    match article.len() {
+        1 if paper(base) => "$name",
+        2 if handle(category, 24, "-") && base.len() == 7 && digits(base) => "$category/$name",
         _ => fail NotFound {},
     }
-    let bytes: [u8] = serial
-    require(month.len() == 4 && digits(month) && date_part(month[2..], 12) && digits(serial) && bytes.any({ b => b != '0' }))?
-    id
 }

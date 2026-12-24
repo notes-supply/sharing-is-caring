@@ -7,7 +7,13 @@ pub fn at(c: std.json.Cursor, path: [str]) -> Option<std.json.Cursor> {
 
 pub fn text(c: std.json.Cursor, path: [str]) -> Option<str> { .Some(at(c, path)?.as_str() ?? return .None) }
 
-pub fn count(c: std.json.Cursor, path: [str]) -> Option<u64> { .Some(at(c, path)?.as_u64() ?? return .None) }
+pub fn count(c: std.json.Cursor, path: [str]) -> Option<u64> {
+    let value = at(c, path)?
+    if (try value.as_u64()) is .Ok(n) { return .Some(n) }
+    .Some(std.num.parse_u64(value.as_str() ?? return .None) ?? return .None)
+}
+
+pub fn flag(c: std.json.Cursor, path: [str]) -> Option<bool> { .Some(at(c, path)?.as_bool() ?? return .None) }
 
 pub fn time(c: std.json.Cursor, path: [str]) -> Option<i64> { .Some(at(c, path)?.as_i64() ?? return .None) }
 

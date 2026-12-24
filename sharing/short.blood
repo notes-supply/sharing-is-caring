@@ -1,3 +1,24 @@
 namespace sharing
 
-priv fn resolve(_short: links.Short, _origin: str) -> links.Link needs { web.Upstream, web.Cache } fails { web.Refused } { fail .Missing }
+priv const DESTINATIONS: str = "destinations"
+priv const DAY_S: u64 = 86_400
+
+priv fn resolve(short: links.Short, origin: str) -> links.Link needs { web.Upstream, web.Cache } fails { web.Refused } {
+    let key = "$origin/destinations/${short.url["https://".len()..]}"
+    let saved = web.Cache.get(DESTINATIONS, key)
+    let known = if saved is .Some(entry) { std.json.Cursor.new(entry.body).as_str() ?? "" } else { "" }
+    let link = links.Link.parse(known) ?? {
+        let found = destination(short)?
+        web.Cache.put(DESTINATIONS, key, std.json.encode(found.share_path), DAY_S)
+        found
+    }
+    short.apply(mut link)
+    link
+}
+
+priv fn destination(short: links.Short) -> links.Link needs { web.Upstream } fails { web.Refused } {
+    let target = std.url.resolve(short.url, web.location(short.url, 2_500)?) ?? fail .Missing
+    let link = links.Link.parse(target.href()) ?? fail .Missing
+    if target.scheme != "https" || link.post.site() != short.site { fail .Missing }
+    link
+}

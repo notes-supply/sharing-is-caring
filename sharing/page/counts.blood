@@ -4,6 +4,7 @@ pub fn counts_line(post: links.Post, counts: content.Counts, short: bool) -> str
     let (view, reply, repost) = match post {
         .SoundCloud(_) => ("play", "comment", "repost"),
         .YouTube(_) | .Instagram(_) => ("view", "comment", "repost"),
+        .TikTok(_) => ("view", "comment", "share"),
         _ => ("view", "reply", "repost"),
     }
     let views = phrase(counts.views, view, short)
