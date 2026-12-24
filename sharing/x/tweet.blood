@@ -13,7 +13,7 @@ priv fn is_protected(tweet: std.json.Cursor) -> bool {
     json.at(tweet, ["user", "protected"]) is .Some(flag) && (flag.as_bool() ?? false)
 }
 
-pub fn parse(raw: str, id: str, page: str) -> Option<content.Preview> {
+pub fn parse(raw: str, id: str, full: str = "", shortened: Shortened = Shortened {}) -> Option<content.Preview> {
     let tweet = std.json.Cursor.new(raw)
     if json.text(tweet, ["id_str"])? != id { return .None }
     let extra: content.Extra = .Nothing
@@ -21,13 +21,13 @@ pub fn parse(raw: str, id: str, page: str) -> Option<content.Preview> {
     if related(tweet, id) is .Some((post, found)) {
         let further: Option<Related> = .None
         if related(post, json.text(post, ["id_str"])?) is .Some((_, inner)) { further = .Some(inner) }
-        if show(post, further, "") is .Some(shown) {
+        if show(post, further, "", Shortened {}) is .Some(shown) {
             extra = .Quoted(content.Quote { url: found.link.original.clone(), story: shown, repost: found.repost })
             found.shown = true
         }
         outer = .Some(found)
     }
-    .Some(content.Preview { story: show(tweet, outer, page)?, extra })
+    .Some(content.Preview { story: show(tweet, outer, full, shortened)?, extra })
 }
 
 priv fn related(tweet: std.json.Cursor, id: str) -> Option<(std.json.Cursor, Related)> {
@@ -43,13 +43,13 @@ priv fn nested(tweet: std.json.Cursor, key: str, parent: str) -> Option<(std.jso
     if id == parent { .None } else { .Some((post, Related { link, repost: key != "quoted_tweet" })) }
 }
 
-priv fn show(tweet: std.json.Cursor, other: Option<Related>, page: str) -> Option<content.Story> {
+priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed: Shortened) -> Option<content.Story> {
     let handle = json.text(tweet, ["user", "screen_name"])?
     let own = post_at("$SITE$handle/status/${json.text(tweet, ["id_str"])?}")?
     if !is_by_author(own) || is_protected(tweet) { return .None }
+    let shortened = Shortened { known: [], attached: followed.attached.clone() }
     let media: Vec<content.Media> = []
     let attachments: Vec<u64> = []
-    let attached: Vec<str> = []
     let items = json.items(tweet, ["mediaDetails"], 4)
     for i in 0..items.len() {
         let item = items[i]
@@ -57,37 +57,46 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, page: str) -> Optio
         let video = best_mp4(json.items(item, ["video_info", "variants"], 20))
         media.push(content.Media { image, video, size: size_at(item, ["original_info"]), alt: json.text(item, ["ext_alt_text"]) ?? "" })
         attachments.push(i)
-        if json.text(item, ["url"]) is .Some(url) && url.starts_with(SHORT) { attached.push(url) }
+        if json.text(item, ["url"]) is .Some(url) { shortened.attached.push(url) }
     }
     if card_picture(tweet) is .Some(picture) && !media.any({ m => m.image == picture.image }) { media.push(picture) }
 
     let note = json.at(tweet, ["note_tweet"])
     let raw = json.text(tweet, ["text"]) ?? ""
     let urls = json.items(tweet, ["entities", "urls"], 100)
-    let truncated = note is .Some(n) && json.text(n, ["id"]).is_some()
-    if note is .Some(n) && json.text(n, ["text"]) is .Some(full) && full != "" {
-        raw = full
+    let truncated = full == "" && note is .Some(n) && json.text(n, ["id"]).is_some()
+    if note is .Some(n) && json.text(n, ["text"]) is .Some(whole) && whole != "" {
+        raw = whole
         urls = json.items(n, ["entity_set", "urls"], 100)
         truncated = false
-    } else if page != "" {
-        raw = continued(raw, page, own)?
-        truncated = false
+    } else if full != "" {
+        if !continues(full, raw) { return .None }
+        raw = "$full"
     }
-    let text = caption(raw, urls, attached, json.text(tweet, ["card", "url"]) ?? "", other)
-    let quoting = other is .Some(o) && o.shown
-    if !quoting && text == "" && media.is_empty() { return .None }
-    let language = json.text(tweet, ["lang"]) ?? ""
+    for item in urls {
+        let target = json.text(item, ["expanded_url"]) ?? ""
+        if is_web_url(target) { shortened.known.push((json.text(item, ["url"]) ?? "", target)) }
+    }
+    for (short, url) in followed.known {
+        if shortened.expand(short) == short { shortened.known.push((short.clone(), url.clone())) }
+    }
+    let card = json.text(tweet, ["card", "url"]) ?? ""
+    if is_web_url(card) { shortened.known.push((card.clone(), shortened.expand(card))) }
+
+    let text = caption(raw, shortened, other)
+    let is_quoting = other is .Some(o) && o.shown
+    if !is_quoting && text == "" && media.is_empty() { return .None }
     .Some(content.Story {
         avatar: avatar(json.text(tweet, ["user", "profile_image_url_https"]) ?? ""),
         published: words.seconds(json.text(tweet, ["created_at"]) ?? ""),
-        language: if language.len() == 2 { .Some(language) } else { .None },
+        language: two_letters(json.text(tweet, ["lang"]) ?? ""),
         text,
         truncated,
         media,
         attachments: .Some(attachments),
         counts: content.Counts {
             likes: json.count(tweet, ["favorite_count"]),
-            replies: json.count(tweet, if json.at(tweet, ["reply_count"]).is_some() { ["reply_count"] } else { ["conversation_count"] }),
+            replies: json.count(tweet, [if json.at(tweet, ["reply_count"]).is_some() { "reply_count" } else { "conversation_count" }]),
             reposts: json.count(tweet, ["retweet_count"]),
             quotes: json.count(tweet, ["quote_count"]),
         },
@@ -126,57 +135,44 @@ priv fn card_picture(tweet: std.json.Cursor) -> Option<content.Media> {
     .None
 }
 
-priv fn continued(raw: str, page: str, link: links.Link) -> Option<str> {
-    let full = full_text(page, link)?
-    let shown = markup.decode_entities(raw).trim()
-    while (try shown.rfind(SHORT)) is .Ok(from) && next_link(shown, from) is .Some((_, to)) && to == shown.len() {
-        shown = shown[..from].trim()
-    }
-    let opening = std.text.trim_matches(shown, "…").trim()
-    if opening == "" || full.len() <= opening.len() || !full.starts_with(opening) || full.ends_with("…") { return .None }
-    .Some(full)
+priv fn continues(full: str, raw: str) -> bool {
+    let opening = std.text.trim_matches(without_last_links(markup.decode_entities(raw)), "…").trim()
+    opening != "" && full.len() > opening.len() + "…".len() && markup.decode_entities(full).starts_with(opening)
 }
 
-priv struct Links { text: str = "", seen: Vec<str> = [] }
+priv struct Caption { text: str = "", urls: Vec<str> = [] }
 
-priv fn Links.add(mut l: Links, url: str, gap: str, other: Option<Related>) {
+priv fn Caption.add(mut c: Caption, url: str, gap: str, other: Option<Related>) {
     if other is .Some(o) && o.shown && points_at(url, o) { return }
-    l.text.push(gap)
-    l.text.push(url)
-    l.seen.push("$url")
+    c.text.push(gap)
+    c.text.push(url)
+    c.urls.push("$url")
 }
 
 priv fn points_at(url: str, other: Related) -> bool { post_at(url) is .Some(link) && link.post == other.link.post }
 
-priv fn caption(raw: str, urls: Vec<std.json.Cursor>, attached: Vec<str>, card: str, other: Option<Related>) -> str {
+priv fn caption(raw: str, shortened: Shortened, other: Option<Related>) -> str {
     if other is .Some(o) && o.shown && o.repost { return "" }
-    let known: Vec<(str, str)> = []
-    for item in urls {
-        let target = json.text(item, ["expanded_url"]) ?? ""
-        if is_web_url(target) { known.push((json.text(item, ["url"]) ?? "", target)) }
-    }
-    let shown = Links {}
     let source = markup.decode_entities(raw)
+    let shown = Caption {}
     let at: u64 = 0
-    while next_link(source, at) is .Some((from, to)) {
+    for (from, to) in web_links(source) {
         shown.text.push(source[at..from])
-        let found = "${source[from..to]}"
-        if !attached.contains(found) { shown.add(expand(found, known), "", other) }
+        let url = "${source[from..to]}"
+        if !shortened.attached.contains(url) { shown.add(shortened.expand(url), "", other) }
         at = to
     }
     shown.text.push(source[at..])
-    let extra = [k.1.clone() for k in known]
-    if is_web_url(card) { extra.push(expand(card, known)) }
-    for url in extra {
-        if !shown.seen.contains(url) { shown.add(url, "\n\n", other) }
+    for (_, url) in shortened.known {
+        if !shown.urls.contains(url) { shown.add(url, "\n\n", other) }
     }
-    if other is .Some(o) && !o.shown && !shown.seen.any({ url => points_at(url, o) }) {
+    if other is .Some(o) && !o.shown && !shown.urls.any({ url => points_at(url, o) }) {
         shown.add(o.link.original, "\n\n", other)
     }
     shown.text.trim()
 }
 
-priv fn expand(url: str, known: Vec<(str, str)>) -> str {
-    for (short, target) in known { if short == url { return target.clone() } }
+priv fn Shortened.expand(links: Shortened, url: str) -> str {
+    for (short, target) in links.known { if short == url { return target.clone() } }
     "$url"
 }

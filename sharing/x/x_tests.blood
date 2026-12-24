@@ -4,7 +4,7 @@ priv fn tweet(rest: str, text: str = "Hi", id: str = "20") -> str {
     "{\"id_str\":\"$id\",\"user\":{\"name\":\"Sam\",\"screen_name\":\"sam\"},\"text\":${std.json.encode(text)}$rest}"
 }
 
-priv fn shown(raw: str, page: str = "") -> content.Preview fails { std.NotFound } { parse(raw, "20", page) ?? fail std.NotFound {} }
+priv fn shown(raw: str) -> content.Preview fails { std.NotFound } { parse(raw, "20") ?? fail std.NotFound {} }
 
 priv fn story(rest: str, text: str = "Hi") -> content.Story fails { std.NotFound } { shown(tweet(rest, text))?.story }
 
@@ -35,7 +35,7 @@ test "a quoted post is shown instead of its link" {
 
 test "private and unrelated posts are never shown" {
     assert is_private("{\"__typename\":\"TweetTombstone\"}") && is_private("{\"user\":{\"protected\":true}}") && !is_private(tweet(""))
-    assert parse(tweet(""), "21", "") is .None && parse("{\"id_str\":\"20\"}", "20", "") is .None
+    assert parse(tweet(""), "21") is .None && parse("{\"id_str\":\"20\"}", "20") is .None
 }
 
 priv const HEAD: str = "<meta property=\"og:url\" content=\"https://x.com/sam/status/20\"/><meta property=\"og:title\" content=\"Sam (@sam) on X\"/><meta property=\"og:description\" content=\"A full…\"/><meta property=\"og:image\" content=\"https://jf.x.com/images/media-preview/20\"/>"
@@ -48,21 +48,51 @@ test "a public page gives the whole post, or what chat apps are shown" {
     let short = reading("$HEAD${POST.replace("available", "unavailable")}")?
     assert short.text == "A full…" && short.truncated
     assert read_page("$HEAD$POST", "21") is .None && read_page(POST, "20") is .None
-    let note = ",\"note_tweet\":{\"id\":\"n\"}"
-    assert story(note, "A full…")?.truncated
-    assert shown(tweet(note, "A full…"), "$HEAD$POST")?.story.text == "A full <post>"
-    assert parse(tweet(note, "Another…"), "20", "$HEAD$POST") is .None
 }
 
-priv fn embed(html: str) -> Embed fails { std.NotFound } {
+test "a long post is completed by a page that continues its excerpt" {
+    let note = tweet(",\"note_tweet\":{\"id\":\"n\"},\"entities\":{\"urls\":[{\"url\":\"https://t.co/a\",\"expanded_url\":\"https://a.test/\"}]}", "A &lt;b&gt;… https://t.co/pic")
+    let cut = shown(note)?.story
+    assert cut.truncated && cut.text == "A <b>… https://t.co/pic\n\nhttps://a.test/"
+    let followed = Shortened { known: [("https://t.co/c", "https://c.test/")] }
+    let whole = parse(note, "20", "A <b> https://t.co/a c https://t.co/c", followed) ?? fail std.NotFound {}
+    assert !whole.story.truncated && whole.story.text == "A <b> https://a.test/ c https://c.test/"
+    assert parse(note, "20", "Another <b> text") is .None && parse(note, "20", "A <b>…") is .None
+}
+
+priv fn embed(html: str) -> content.Story fails { std.NotFound } {
     let shown = std.json.encode("<blockquote><p lang=\"en\" dir=\"ltr\">$html</p>&mdash; Sam")
-    Embed.parse("{\"url\":\"https://x.com/sam/status/20\",\"author_name\":\"Sam\",\"html\":$shown}", "20") ?? fail std.NotFound {}
+    read_embed("{\"url\":\"https://x.com/sam/status/20\",\"author_name\":\"Sam\",\"html\":$shown}", "20") ?? fail std.NotFound {}
 }
 
-test "an embed keeps its language and tells media from links" {
-    let linked = embed("Hi<br>&lt;you&gt; <a href=\"https://t.co/a\">example.org/a</a>")?
-    assert linked.story.text == "Hi\n<you> https://t.co/a" && linked.link == "https://t.co/a" && linked.story.language == .Some("en")
-    let pictured = embed("Hi <a href=\"https://t.co/a\">pic.x.com/a</a>")?
-    assert pictured.story.text == "Hi" && pictured.link == "" && pictured.story.media.len() == 1
-    assert (try embed("")).is_err()
+test "an embed keeps its language and shows where its short links are" {
+    let linked = embed("Hi<br>&lt;you&gt; <a href=\"https://x.com/hashtag/a\">#a</a>.<a href=\"https://t.co/a\">pic.x.com/a</a>")?
+    assert linked.text == "Hi\n<you> #a.https://t.co/a" && linked.language == .Some("en") && !linked.truncated
+    assert embed("Hi… <a href=\"https://t.co/a\">a</a>")?.truncated && !embed("Hi… you")?.truncated
+    assert web_links("a.https://t.co/a本 (https://a.test/b).") == [(2, 16), (21, 37)]
+}
+
+priv layer web.Upstream.Pages: web.Upstream {
+    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> { [answer(get.url) for get in gets] }
+}
+
+priv fn answer(url: str) -> Result<web.Reply, web.Refused> {
+    let target = match url {
+        "https://t.co/quote" => "https://twitter.com/ana/status/21",
+        "https://t.co/pic" => "https://twitter.com/sam/status/20/photo/1",
+        "https://t.co/web" => "https://a.test/",
+        _ => "",
+    }
+    if target != "" { return .Ok(web.Reply { status: 301, headers: [("Location", target)] }) }
+    let post = if url.contains("/21") { ("ana", "21", "Web https://t.co/web") } else { ("sam", "20", "Hi https://t.co/pic https://t.co/quote") }
+    let page = "<meta property=\"og:url\" content=\"https://x.com/${post.0}/status/${post.1}\"/><meta property=\"og:description\" content=\"${post.2}\"/>"
+    if url.starts_with("https://x.com/") { .Ok(web.Reply { status: 200, body: std.bytes.of_str(page) }) } else { .Err(.Offline) }
+}
+
+test "short links on a public page become a picture, a quote or their address" {
+    provide { web.Upstream.Pages } {
+        let found = from_pages("20", false)?
+        assert found.story.text == "Hi" && found.story.media[0].image == "https://jf.x.com/images/media-preview/20"
+        assert found.extra is .Quoted(quote) && quote.url == "https://x.com/ana/status/21" && quote.story.text == "Web https://a.test/"
+    }
 }

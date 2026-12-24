@@ -41,7 +41,7 @@ priv layer x.Posts.Edge: x.Posts needs { Js } {
     fn find(id: str) -> content.Preview fails { web.Refused } {
         let reply = receive_one(Js.post(id, POST_MS), .All(web.BODY_LIMIT))?
         let entry = content.unpack(reply.body) ?? fail .Invalid
-        let preview = entry.found ?? fail .Missing
+        let preview = entry.found ?? fail .Status(404)
         if entry.until_s <= nanoseconds() / 1_000_000_000 { preview.keep_s = 0 }
         preview
     }
@@ -81,7 +81,7 @@ pub fn on_post(input: [u8]) needs { Js } {
     let asked = std.text.from_utf8_lossy(input).split_once("\n") ?? std.text.Pair { before: "", after: "" }
     provide { Clock.Edge, web.Upstream.Edge } {
         let found = try x.read(asked.before, asked.after)
-        let status: u32 = if found is .Err(why) && !why.is_final() { 502 } else { 200 }
+        let status: u32 = if found is .Err(why) && !why.is_gone() { 502 } else { 200 }
         let entry = sharing.entry(move found)
         Js.answer(status, "Until: ${entry.until_s}\nForget: ${entry.forget_s()}", content.pack(entry).view_of())
     }

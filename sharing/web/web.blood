@@ -36,13 +36,7 @@ pub enum Refused {
     Missing
 }
 
-pub fn Refused.is_final(why: Refused) -> bool {
-    match why {
-        .Missing => true,
-        .Status(code) => code == 404 || code == 410,
-        _ => false,
-    }
-}
+pub fn Refused.is_gone(why: Refused) -> bool { why is .Status(404) | .Status(410) }
 
 pub struct Saved {
     pub body: Vec<u8>
@@ -106,7 +100,11 @@ pub fn send(move get: Get) -> Reply needs { Upstream } fails { Refused } {
 pub fn text(move get: Get) -> str needs { Upstream } fails { Refused } { send(move get)?.into_text()? }
 
 pub fn location(url: str, ms: u64) -> str needs { Upstream } fails { Refused } {
-    let reply = send(Get { url: "$url", ms, read: .Headers })?
+    target(.Ok(send(Get { url: "$url", ms, read: .Headers })?))?
+}
+
+pub fn target(answer: Result<Reply, Refused>) -> str fails { Refused } {
+    let reply = answer?
     match reply.status {
         301 | 302 | 303 | 307 | 308 => "${reply.header("Location") ?? fail .Missing}",
         403 | 408 | 429 => fail .Status(reply.status),
