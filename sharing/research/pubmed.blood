@@ -42,9 +42,9 @@ priv fn from_europe_pmc(body: str, id: str) -> Option<Record> {
             counted(json.count(hit, ["citedByCount"]), "citation"),
         ]
     }
-    let pmc = text(hit, ["pmcid"])
-    if !identify(mut paper, id, text(hit, ["pmid"]), pmc, text(hit, ["doi"])) { return .None }
-    if pmc != "" && text(hit, ["hasPDF"]) == "Y" { paper.link("PDF", "${home(.Pmc, pmc)}pdf/") }
+    let ids = Ids { pubmed: text(hit, ["pmid"]), pmc: text(hit, ["pmcid"]), doi: text(hit, ["doi"]) }
+    if !identify(mut paper, ids, id) { return .None }
+    if ids.pmc != "" && text(hit, ["hasPDF"]) == "Y" { paper.link("PDF", "${home(.Pmc, ids.pmc)}pdf/") }
     .Some(Record {
         title: first(strings(hit, ["title"]))
         text: abstract_text(text(hit, ["abstractText"]))
@@ -68,7 +68,8 @@ priv fn from_medline(body: str, id: str) -> Option<Record> {
         facts: [place(first(entries(lines, "VI  ")), first(entries(lines, "IP  ")), first(entries(lines, "PG  ")))]
     }
     let doi = first([entry.strip_suffix(" [doi]") ?? "" for entry in entries(lines, "AID ")])
-    if !identify(mut paper, id, first(entries(lines, "PMID")), first(entries(lines, "PMC ")), doi) { return .None }
+    let ids = Ids { pubmed: first(entries(lines, "PMID")), pmc: first(entries(lines, "PMC ")), doi }
+    if !identify(mut paper, ids, id) { return .None }
     .Some(Record { title: first(entries(lines, "TI  ")), text: first(entries(lines, "AB  ")), paper })
 }
 
@@ -76,12 +77,14 @@ priv fn entries(lines: Vec<str>, tag: str) -> Vec<str> {
     [line[6..].clone() for line in lines if line.starts_with("$tag- ")]
 }
 
-priv fn identify(mut paper: content.Paper, id: str, pubmed: str, pmc: str, doi: str) -> bool {
+priv struct Ids { pubmed: str, pmc: str, doi: str }
+
+priv fn identify(mut paper: content.Paper, ids: Ids, id: str) -> bool {
     paper.topics.truncate(TOPICS)
-    if doi != "" { paper.doi = .Some("$doi") }
-    if pubmed != "" { paper.link("PubMed", home(.PubMed, pubmed)) }
-    if pmc != "" { paper.link("Full text", home(.Pmc, pmc)) }
-    pubmed == id || pmc == id || doi.eq_ignore_ascii_case(id)
+    if ids.doi != "" { paper.doi = .Some(ids.doi.clone()) }
+    if ids.pubmed != "" { paper.link("PubMed", home(.PubMed, ids.pubmed)) }
+    if ids.pmc != "" { paper.link("Full text", home(.Pmc, ids.pmc)) }
+    ids.pubmed == id || ids.pmc == id || ids.doi.eq_ignore_ascii_case(id)
 }
 
 priv fn best_kind(kinds: Vec<str>) -> str {

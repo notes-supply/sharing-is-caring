@@ -59,11 +59,13 @@ priv fn Paper.lines(p: Paper, limits: Limits) -> Lines {
 }
 
 priv fn Paper.component(p: Paper) -> Option<str> {
-    let label = if p.site is .Archive { "" } else { "**Abstract**\n" }
+    let (label, name) = if p.site is .Archive { ("", "description") } else { ("**Abstract**\n", "abstract") }
     let full = "$label${p.abstract.full()}"
-    let more = " [Full ${if p.site is .Archive { "description" } else { "abstract" }}](${target(p.home())})"
+    let more = " [Full $name](${target(p.home())})"
     for limits in [ROOMY, BRIEF] {
-        let room = page.MAX_BYTES.saturating_sub(p.card(limits, "").len())
+        let size = p.card(limits, "").len()
+        if size > page.MAX_BYTES { continue }
+        let room = page.MAX_BYTES - size
         if !p.abstract.truncated && words.json_len(full) <= room { return .Some(p.card(limits, full)) }
         let used = words.json_len(label) + words.json_len(more)
         if limits.names == BRIEF.names && room > used && p.abstract.fit(room - used, "") is .Some(text) {
