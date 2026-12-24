@@ -18,7 +18,9 @@ pub fn Document.answer(d: Document, r: Reading) -> str {
     if r.crawler is .Preview { return d.json() }
     let video: Option<str> = if d.media.is_empty() { .None } else { d.media[0].video.clone() }
     let pictures = d.media.slice(0, if video.is_some() { 1 } else { std.num.min(d.media.len(), MAX_PICTURES) })
-    if pictures.is_empty() && d.avatar is .Some((image, alt)) { pictures.push(content.Media { image: "$image", alt: "$alt" }) }
+    if pictures.is_empty() && d.avatar is .Some((url, name)) {
+        pictures.push(content.Media { image: "$url", alt: "$name" })
+    }
     let (kind, card) = if video.is_some() || d.player != "" { ("video.other", "player") }
         else if d.media.is_empty() { ("article", "summary") }
         else { ("article", "summary_large_image") }

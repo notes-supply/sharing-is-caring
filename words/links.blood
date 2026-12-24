@@ -12,7 +12,7 @@ pub fn links(text: str) -> Vec<Span> {
             at += next.len
             continue
         }
-        let end = name_end(text, at)
+        let end = skip(text, at, { c => std.text.is_alphanumeric(c) || "._-+%".contains(std.text.from_scalar(c)) })
         let span = link_at(text, at, end)
         at = end
         if span is .Some(link) {
@@ -38,16 +38,6 @@ priv fn link_at(text: str, from: u64, end: u64) -> Option<Span> {
     let is_part = from > 0 && (text.byte(from - 1) == '/' || text.byte(from - 1) == '@')
     if is_part || !is_domain(text[host..to]) { return .None }
     .Some(Span { from, to: if email { to } else { address_end(text, to) } })
-}
-
-priv fn name_end(text: str, from: u64) -> u64 {
-    let at = from
-    while at < text.len() {
-        let next = text.decode_char(at)
-        if !std.text.is_alphanumeric(next.c) && !"._-+%".contains(text[at..at + next.len]) { break }
-        at += next.len
-    }
-    at
 }
 
 priv fn host_end(text: str, from: u64) -> u64 {

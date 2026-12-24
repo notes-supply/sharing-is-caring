@@ -60,10 +60,12 @@ priv fn next_attribute(source: str, mut at: u64) -> Option<(view str, view str)>
     let equals = source.skip_bytes(at, is_space)
     if !source.matches_at(equals, "=") { return .Some((source[name..name_end], "")) }
     let from = source.skip_bytes(equals + 1, is_space)
-    let quote = if source.matches_at(from, "\"") { "\"" } else if source.matches_at(from, "'") { "'" } else { "" }
-    from += quote.len()
-    let to = if quote == "" { source.find_byte_from(from) { c => is_space(c) || c == '>' } } else { (try source.find_from(quote, from)).ok() } ?? source.len()
-    at = std.num.min(to + quote.len(), source.len())
+    let first = if from < source.len() { source.byte(from) } else { ' ' }
+    let is_quoted = first == '"' || first == '\''
+    if is_quoted { from += 1 }
+    let end = source.find_byte_from(from) { c => if is_quoted { c == first } else { is_space(c) || c == '>' } }
+    let to = end ?? source.len()
+    at = if is_quoted { std.num.min(to + 1, source.len()) } else { to }
     .Some((source[name..name_end], source[from..to]))
 }
 

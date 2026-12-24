@@ -1,10 +1,16 @@
 namespace words
 
-pub fn trimmed(raw: view str) -> view str {
-    let from: u64 = 0
-    while from < raw.len() && is_blank(raw, from) { from += raw.decode_char(from).len }
-    trimmed_end(raw[from..])
+pub fn skip(text: str, from: u64, fits: std.text.Char -> bool) -> u64 {
+    let at = from
+    while at < text.len() {
+        let next = text.decode_char(at)
+        if !fits(next.c) { break }
+        at += next.len
+    }
+    at
 }
+
+pub fn trimmed(raw: view str) -> view str { trimmed_end(raw[skip(raw, 0, std.text.is_whitespace)..]) }
 
 pub fn trimmed_end(raw: view str) -> view str {
     let to = raw.len()
@@ -20,17 +26,12 @@ pub fn without_end(raw: view str, mark: str) -> view str {
 
 pub fn split(text: str) -> Vec<str> {
     let found: Vec<str> = []
-    let from: u64 = 0
-    let at: u64 = 0
-    while at < text.len() {
-        let next = text.decode_char(at)
-        if std.text.is_whitespace(next.c) {
-            if at > from { found.push("${text[from..at]}") }
-            from = at + next.len
-        }
-        at += next.len
+    let from = skip(text, 0, std.text.is_whitespace)
+    while from < text.len() {
+        let to = skip(text, from, { c => !std.text.is_whitespace(c) })
+        found.push("${text[from..to]}")
+        from = skip(text, to, std.text.is_whitespace)
     }
-    if from < text.len() { found.push("${text[from..]}") }
     found
 }
 

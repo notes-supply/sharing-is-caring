@@ -55,10 +55,10 @@ priv fn Caption.new(label: str, text: str) -> Caption {
     let at: u64 = 0
     for span in words.links(raw) {
         let found = "${raw[span.from..span.to]}"
-        let bare = found.starts_with("www.") || !found.contains(":") && found.contains("/")
-        let whole = found.starts_with("https://") || found.starts_with("http://")
-        if !whole && !bare { continue }
-        let url = if whole { found } else { "https://$found" }
+        let is_whole = found.starts_with("https://") || found.starts_with("http://")
+        let is_bare = found.starts_with("www.") || !found.contains(":") && found.contains("/")
+        if !is_whole && !is_bare { continue }
+        let url = if is_whole { found } else { "https://$found" }
         c.full.push(words.markdown(raw[at..span.from]))
         c.prose.push(raw[at..span.from])
         c.full.push("<$url>")
@@ -96,7 +96,9 @@ priv fn Caption.fit(c: Caption, budget: u64, truncated: bool, style: Style, orig
     .Some("$head${words.without_end(prose, "…")}$tail")
 }
 
-priv fn Style.size(style: Style, text: str) -> u64 { if style is .Markdown { words.json_len(text) } else { text.len() } }
+priv fn Style.size(style: Style, text: str) -> u64 {
+    if style is .Markdown { words.json_len(text) } else { text.len() }
+}
 
 pub fn portion(room: u64, others: u64) -> u64 { room - std.num.min(others, room / 2) }
 

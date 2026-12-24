@@ -21,12 +21,13 @@ pub fn picture(url: str, alt: str = "") -> str {
 }
 
 pub fn beside(parts: Vec<str>, avatar: str) -> str {
-    "{\"accessory\":{\"media\":{\"url\":${std.json.encode(avatar)}},\"type\":11},\"components\":[${std.text.join(parts, ",")}],\"type\":9}"
+    let picture = "{\"media\":{\"url\":${std.json.encode(avatar)}},\"type\":11}"
+    "{\"accessory\":$picture,\"components\":[${std.text.join(parts, ",")}],\"type\":9}"
 }
 
 pub fn is_label(text: str) -> bool {
-    for c in text.chars() { if !is_letter(c) && !" ._@/-'’#·+&?".contains(std.text.from_scalar(c)) { return false } }
-    text != ""
+    let end = words.skip(text, 0, { c => is_letter(c) || " ._@/-'’#·+&?".contains(std.text.from_scalar(c)) })
+    text != "" && end == text.len()
 }
 
 pub fn is_letter(c: std.text.Char) -> bool { c < 0x10000 && std.text.is_alphanumeric(c) }

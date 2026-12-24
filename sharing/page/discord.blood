@@ -32,7 +32,8 @@ pub fn component(post: page.social.Post, origin: str) -> Option<str> {
     let quote_size = if quoted.truncated { page.MAX_BYTES } else { words.json_len(quoted.full()) }
     let size = if post.caption.truncated { page.MAX_BYTES } else { quote_size + words.json_len(post.caption.full()) }
     let avatar = post.story.avatar.clone() ?? ""
-    let plan = Plan { alt: LONG_ALT, items: page.social.MAX_MEDIA, short_urls: post.media.len() > 1, avatar: avatar != "" }
+    let has_many = post.media.len() > 1
+    let plan = Plan { alt: LONG_ALT, items: page.social.MAX_MEDIA, short_urls: has_many, avatar: avatar != "" }
     let bare = Plan { alt: 0, short_urls: true, avatar: false, ..plan }
     let wanted = size
     if spent(post, origin, bare) + size > page.MAX_BYTES {
@@ -54,7 +55,8 @@ priv fn draw(post: page.social.Post, origin: str, plan: Plan, text: str, inner: 
     let link = post.link
     let parts: Vec<str> = [page.display(header(post))]
     if post.extra is .Music(music) {
-        page.show(mut parts, words.joined([words.markdown(music.facts), page.small(words.markdown(music.credits))], "\n"))
+        let credits = page.small(words.markdown(music.credits))
+        page.show(mut parts, words.joined([words.markdown(music.facts), credits], "\n"))
     }
     page.show(mut parts, text)
     if plan.avatar && story.avatar is .Some(url) {
@@ -185,6 +187,7 @@ pub fn track_message(post: page.social.Post) -> Option<str> {
 
 priv fn unlinked(text: str) -> str {
     let plain = text.replace("@", "＠").replace("<", "").replace(">", "")
-    let kept = [part.clone() for part in plain.split(" · ") if !part.contains("www.") && !(part.contains("/") && words.has_link(part))]
-    words.markdown(std.text.join(kept, " · "))
+    words.markdown(std.text.join([part.clone() for part in plain.split(" · ") if !has_address(part)], " · "))
 }
+
+priv fn has_address(text: str) -> bool { text.contains("www.") || text.contains("/") && words.has_link(text) }
