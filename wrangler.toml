@@ -13,6 +13,7 @@ globs = ["*.js"]
 [[rules]]
 type = "CompiledWasm"
 globs = ["*.wasm"]
+fallthrough = false
 
 [assets]
 directory = "./assets"
