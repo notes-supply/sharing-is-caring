@@ -10,8 +10,9 @@ priv const KINDS: [str; 18] = [
 priv const TOPICS: u64 = 8
 
 priv fn europe_pmc(query: str) -> Source {
-    let search = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
-    Source { url: "$search?query=$query&resultType=core&format=json&pageSize=1", read: from_europe_pmc, ms: EXTRA_MS }
+    let url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?resultType=core&format=json&pageSize=1&"
+    std.url.push_query(mut url, "query", query)
+    Source { url, read: from_europe_pmc }
 }
 
 priv fn medline(database: str, id: str) -> Source {

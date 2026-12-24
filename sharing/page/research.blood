@@ -138,18 +138,18 @@ priv fn Paper.record(p: Paper) -> str {
     let details = p.details
     let resources: Vec<Vec<str>> = [["${link.label}", "${link.url}"] for link in details.links]
     let fields = [
-        ("title", std.json.encode(p.story.title)),
         ("abstract", std.json.encode(p.story.text)),
+        ("authors", std.json.encode(details.authors)),
         ("citation", std.json.encode(p.citation())),
-        ("source", std.json.encode(p.url)),
+        ("date", std.json.encode(details.date)),
+        ("facts", std.json.encode(details.facts)),
         ("kind", std.json.encode(p.site.site())),
         ("publication_type", std.json.encode(details.kind)),
-        ("venue", std.json.encode(details.venue)),
-        ("date", std.json.encode(details.date)),
-        ("authors", std.json.encode(details.authors)),
-        ("topics", std.json.encode(details.topics)),
-        ("facts", std.json.encode(details.facts)),
         ("resources", std.json.encode(resources)),
+        ("source", std.json.encode(p.url)),
+        ("title", std.json.encode(p.story.title)),
+        ("topics", std.json.encode(details.topics)),
+        ("venue", std.json.encode(details.venue)),
     ]
     "{${std.text.join(["\"$key\":$value" for (key, value) in fields], ",")}}"
 }

@@ -8,28 +8,22 @@ priv struct Record {
     media: Option<content.Media> = .None
 }
 
-priv const EXTRA_MS: u64 = 2_000
-
-priv struct Source { url: str, read: fn(str, str) -> Option<Record>, ms: u64 = 3_000 }
+priv struct Source { url: str, read: fn(str, str) -> Option<Record>, ms: u64 = 2_500 }
 
 priv fn sources(site: links.Research, id: str) -> Vec<Source> {
     match site {
         .Arxiv | .AlphaXiv => [
             Source { url: home(.Arxiv, id), read: from_arxiv },
-            Source { url: home(.AlphaXiv, id), read: from_alphaxiv, ms: EXTRA_MS },
+            Source { url: home(.AlphaXiv, id), read: from_alphaxiv },
         ],
         .AlphaXivSlug => [Source { url: home(site, id), read: from_alphaxiv_slug }],
-        .PubMed => [europe_pmc("EXT_ID%3A$id+AND+SRC%3AMED"), medline("pubmed", id)],
-        .Pmc => [europe_pmc("PMCID%3A$id"), medline("pmc", id[3..])],
-        .Doi => {
-            let quoted = ""
-            std.enc.push_percent(mut quoted, id, .Component)
-            [
-                Source { url: "https://api.crossref.org/works/${doi_path(id)}", read: from_crossref },
-                Source { url: "https://api.datacite.org/dois/${doi_path(id)}", read: from_datacite },
-                europe_pmc("DOI%3A%22$quoted%22"),
-            ]
-        }
+        .PubMed => [europe_pmc("EXT_ID:$id AND SRC:MED"), medline("pubmed", id)],
+        .Pmc => [europe_pmc("PMCID:$id"), medline("pmc", id[3..])],
+        .Doi => [
+            Source { url: "https://api.crossref.org/works/${doi_path(id)}", read: from_crossref },
+            Source { url: "https://api.datacite.org/dois/${doi_path(id)}", read: from_datacite },
+            europe_pmc("DOI:\"$id\""),
+        ],
         .BioRxiv | .MedRxiv => {
             let server = site.site().ascii_lower_str()
             [Source { url: "https://api.biorxiv.org/details/$server/${versioned(id).0}", read: from_biorxiv }]
