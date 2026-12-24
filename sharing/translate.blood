@@ -1,6 +1,30 @@
 namespace translate
 
-pub fn fetch(_link: links.Link, _preview: content.Preview, _origin: str) -> Vec<Option<str>> needs { web.Upstream, web.Cache } { [] }
+priv const SHELF: str = "translations-1"
+priv const URL: str = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t"
+
+pub fn fetch(link: links.Link, preview: content.Preview, origin: str) -> Vec<Option<str>> needs { web.Upstream, web.Cache } {
+    let story = preview.story
+    let codes = [language.code.clone() for language in link.languages if !is_original(story, language)]
+    let has_only_title = link.post is .YouTube(_) || preview.extra is .Music(_) && words.trimmed(story.text) == ""
+    let source = page.translation_source(if has_only_title { story.title } else { story.text })
+    let masked = Masked.new(source)
+    if codes.is_empty() || !has_letters(masked.text) { return [] }
+    let key = "$origin/${std.text.join(codes, ",")}/${std.text.fmt_hex_u64(std.hash.xxh64(source, 0), 16)}"
+    if web.Cache.get(SHELF, key) is .Some(saved) && unpack(saved.body) is .Some(found) { return found }
+    let replies = web.Upstream.send_all([masked.request(code) for code in codes])
+    let found: Vec<Option<str>> = []
+    for i in 0..codes.len() { found.push(if replies[i] is .Ok(reply) { masked.read(reply.body, codes[i]) } else { .None }) }
+    let packed = std.buf.new<u8>()
+    found.pack(mut packed)
+    web.Cache.put(SHELF, key, packed.view_of(), if found.all({ text => text.is_some() }) { 3_600 } else { 60 })
+    found
+}
+
+priv fn unpack(bytes: [u8]) -> Option<Vec<Option<str>>> {
+    let r = bind.reader(bytes) ?? return .None
+    .Some(bind.Pack.unpack<Vec<Option<str>>>(bytes, mut r) ?? return .None)
+}
 
 pub fn versions(link: links.Link, story: content.Story, translations: Vec<Option<str>>) -> Vec<(links.Language, str)> {
     let shown: Vec<(links.Language, str)> = []
@@ -18,3 +42,73 @@ pub fn versions(link: links.Link, story: content.Story, translations: Vec<Option
 }
 
 pub fn is_original(story: content.Story, language: links.Language) -> bool { story.language == .Some(language.code.clone()) }
+
+priv fn has_letters(text: str) -> bool {
+    for c in text.chars() { if std.text.is_alphabetic(c) { return true } }
+    false
+}
+
+priv struct Masked { text: str = "", kept: Vec<str> = [] }
+
+priv fn Masked.new(raw: str) -> Masked {
+    let m = Masked {}
+    let at: u64 = 0
+    for span in words.links(raw) {
+        m.mask(raw[at..span.from])
+        m.keep(raw[span.from..span.to])
+        at = span.to
+    }
+    m.mask(raw[at..])
+    m
+}
+
+priv fn Masked.keep(mut m: Masked, text: str) {
+    m.text.push("[${m.kept.len()}]")
+    m.kept.push("$text")
+}
+
+priv fn Masked.mask(mut m: Masked, text: str) {
+    let at: u64 = 0
+    while at < text.len() {
+        let next = text.decode_char(at)
+        let end = at + next.len
+        let is_name = next.c == '@' || next.c == '#'
+        while is_name && end < text.len() && in_name(text.decode_char(end).c) { end += text.decode_char(end).len }
+        if is_name || next.c == '[' { m.keep(text[at..end]) } else { m.text.push(text[at..end]) }
+        at = end
+    }
+}
+
+priv fn in_name(c: std.text.Char) -> bool { std.text.is_alphanumeric(c) || c == '_' || c == '-' || c == '.' }
+
+priv fn Masked.restore(m: Masked, text: str) -> Option<str> {
+    let pieces = text.split("[")
+    let out = pieces[0].clone()
+    let used: Vec<u64> = []
+    for piece in pieces.view_of()[1..] {
+        let parts = piece.split_once("]") ?? return .None
+        let i = std.num.parse_u64(parts.before) ?? return .None
+        if i >= m.kept.len() || used.contains(i) { return .None }
+        used.push(i)
+        out.push(m.kept[i])
+        out.push(parts.after)
+    }
+    if used.len() == m.kept.len() { .Some(out) } else { .None }
+}
+
+priv fn Masked.request(m: Masked, code: str) -> web.Get {
+    let url = "$URL&tl=$code&q="
+    std.enc.push_percent(mut url, m.text, .Component)
+    web.Get { url, ms: 2_500 }
+}
+
+priv fn Masked.read(m: Masked, body: [u8], code: str) -> Option<str> {
+    let answer = json.items(std.json.Cursor.new(body), [], 3)
+    if answer.len() == 3 && json.text(answer[2], []) == .Some("$code") { return m.restore(m.text) }
+    let text = ""
+    for segment in json.items(answer.get_view(0)?, [], std.u64.MAX) {
+        text.push(json.text(json.items(segment, [], 1).get_view(0)?, [])?)
+    }
+    let shown = "${words.trimmed(text)}"
+    if shown == "" { .None } else { m.restore(shown) }
+}

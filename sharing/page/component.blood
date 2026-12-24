@@ -17,5 +17,6 @@ pub fn picture(url: str, alt: str = "") -> str {
 }
 
 pub fn beside(parts: Vec<str>, avatar: str) -> str {
-    "{\"accessory\":{\"media\":{\"url\":${std.json.encode(avatar)}},\"type\":11},\"components\":[${std.text.join(parts, ",")}],\"type\":9}"
+    let picture = "{\"media\":{\"url\":${std.json.encode(avatar)}},\"type\":11}"
+    "{\"accessory\":$picture,\"components\":[${std.text.join(parts, ",")}],\"type\":9}"
 }

@@ -1,25 +1,31 @@
 namespace page
 
 pub fn counts_line(post: links.Post, counts: content.Counts, short: bool) -> str {
-    let comments = post is .Instagram(_) | .YouTube(_) | .SoundCloud(_)
-    let likes = (counts.likes, "like", "likes")
-    let replies = (counts.replies, if comments { "comment" } else { "reply" }, if comments { "comments" } else { "replies" })
-    let reposts = (counts.reposts, "repost", "reposts")
-    let quotes = (counts.quotes, "quote", "quotes")
-    let bookmarks = (counts.bookmarks, "bookmark", "bookmarks")
-    let views = (counts.views, "view", "views")
-    let order = match post {
-        .SoundCloud(_) => [(counts.views, "play", "plays"), likes, reposts, replies, quotes, bookmarks],
-        .YouTube(_) => [views, likes, replies, reposts, quotes, bookmarks],
-        _ => [likes, replies, reposts, quotes, bookmarks, views],
-    }
+    let is_player = post is .YouTube(_) | .SoundCloud(_)
+    let view = if post is .SoundCloud(_) { "play" } else { "view" }
+    let reply = if is_player || post is .Instagram(_) { "comment" } else { "reply" }
     let shown: Vec<str> = []
-    for (value, one, many) in order {
-        if value is .Some(n) { shown.push("${if short { words.compact(n) } else { words.exact(n) }} ${if n == 1 { one } else { many }}") }
+    let order: Vec<(Option<u64>, str)> = [
+        (if is_player { counts.views } else { .None }, view.clone()),
+        (counts.likes, "like"),
+        (counts.replies, reply),
+        (counts.reposts, "repost"),
+        (counts.quotes, "quote"),
+        (counts.bookmarks, "bookmark"),
+        (if is_player { .None } else { counts.views }, view),
+    ]
+    for (count, word) in order {
+        if count is .Some(n) { shown.push(counted(n, word, short)) }
     }
     std.text.join(shown, " · ")
 }
 
+pub fn counted(n: u64, word: str, short: bool) -> str {
+    let number = if short { words.compact(n) } else { words.exact(n) }
+    if n == 1 { "$number $word" } else if word == "reply" { "$number replies" } else { "$number ${word}s" }
+}
+
 pub fn byline(music: content.Music, link: links.Link) -> str {
-    if link.start_seconds is .Some(seconds) { "${music.summary} · From ${links.playback_time(seconds)}" } else { music.summary.clone() }
+    let start = if link.start_seconds is .Some(seconds) { "From ${links.playback_time(seconds)}" } else { "" }
+    words.joined([music.summary.clone(), start], " · ")
 }
