@@ -13,7 +13,7 @@ pub fn data(path: str) -> web.Get { site(path, .Some(("Accept", "application/jso
 
 pub fn fragment(path: str) -> web.Get { site(path, .Some(("X-Requested-With", "XMLHttpRequest"))) }
 
-pub fn code(url: str) -> web.Get { web.Get { url: "$url", read: .First(CODE_LIMIT) } }
+pub fn code(url: str) -> web.Get { web.Get { url: "$url", ms: 2_000, read: .First(CODE_LIMIT) } }
 
 pub fn avatar(id: u64) -> web.Get {
     web.Get { url: "https://avatars.githubusercontent.com/u/$id?s=84&v=4", ms: 750, read: .All(32 * 1024) }

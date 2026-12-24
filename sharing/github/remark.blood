@@ -24,8 +24,9 @@ pub fn Remark.of(tags: Vec<markup.Tag>) -> Remark {
 
 priv fn named(tag: markup.Tag) -> Author {
     if tag.has_class("author") {
-        let login = (tag.attr("href") ?? "").strip_prefix("/") ?? return Author {}
-        return Author { avatar: "https://avatars.githubusercontent.com/$login?s=96", login }
+        let path = (tag.attr("href") ?? "").strip_prefix("/") ?? return Author {}
+        let login = cards.after_last(path, "/")
+        return Author { avatar: if login == path { "https://avatars.githubusercontent.com/$login?s=96" } else { "" }, login }
     }
     let login = (tag.attr("alt") ?? "").strip_prefix("@") ?? return Author {}
     if tag.is("img") { Author { login, avatar: tag.attr("src") ?? "" } } else { Author {} }
@@ -41,6 +42,7 @@ priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.U
     let shown = load(fragment(timeline))?
     let tags = markup.div(shown, anchor, 64 * 1024) ?? fail .Missing
     let found = Remark.of(tags)
+    if found.published is .None { fail .Missing }
     let title = "Comment"
     let details = content.GitHub { repo: "$repo", context: "${if is_pull { "Pull request" } else { "Issue" }} #$id" }
     if anchor.starts_with("pullrequestreview-") { title = verdict(tags) }

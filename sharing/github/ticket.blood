@@ -38,9 +38,9 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
             head: words.excerpt(json.text(found, ["headBranch"]) ?? "", 100, 1)
         })
     }
-    let date = json.text(found, ["closedTime"]) ?? json.text(found, ["createdTime"]) ?? ""
+    let opened = words.seconds(json.text(found, ["createdTime"]) ?? "")
     let body = json.text(std.json.Cursor.new(parts[1]), ["bodyHtml"]) ?? ""
-    preview(details, json.text(found, ["title"]) ?? fail .Invalid, visible(body), author(found), words.seconds(date))
+    preview(details, json.text(found, ["title"]) ?? fail .Invalid, visible(body), author(found), opened)
 }
 
 priv fn author(ticket: std.json.Cursor) -> Author {
