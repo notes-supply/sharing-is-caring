@@ -16,7 +16,7 @@ pub fn Remark.of(tags: Vec<markup.Tag>) -> Remark {
         if found.author.name == "" { found.author = named(tag) }
         if found.published is .None { found.published = words.seconds(tag.attr("datetime") ?? "") }
         if tag.has_class("markdown-body") {
-            found.body = prose(std.text.join(markup.text(tags, i), ""))
+            found.body = written(tags, i)
             break
         }
     }

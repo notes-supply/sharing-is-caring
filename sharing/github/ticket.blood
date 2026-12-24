@@ -64,10 +64,20 @@ pub fn changes(found: std.json.Cursor, added: [str], removed: [str]) -> Option<c
 
 pub fn visible(html: str) -> str {
     let tags = markup.div("<div id=\"body\">$html</div>", "body", 32 * 1024) ?? return ""
-    prose(std.text.join(markup.text(tags, 0), ""))
+    written(tags, 0)
 }
 
-pub fn prose(raw: str) -> str {
+pub fn written(tags: [markup.Tag], start: u64) -> str {
+    let texts = markup.text(tags, start)
+    for i in 0..texts.len() {
+        let tag = tags[start + i]
+        if tag.is("/td") || tag.is("/th") { texts[i] = " " }
+        if tag.is("tr") { texts[i] = "" }
+    }
+    prose(std.text.join(texts, ""))
+}
+
+priv fn prose(raw: str) -> str {
     let kept: Vec<str> = []
     for part in raw.lines() {
         let line = "${words.trimmed(part)}"

@@ -34,15 +34,17 @@ pub struct Answers { pub texts: Vec<str>, pub keep_s: u64 }
 
 pub fn load_all(gets: [web.Get]) -> Answers needs { web.Upstream } fails { web.Refused } {
     let found = Answers { texts: [], keep_s: 300 }
+    let refused: Vec<web.Refused> = []
     for reply in web.Upstream.send_all(gets) {
         match reply {
             .Ok(answer) => found.texts.push(std.text.from_utf8_lossy(answer.body)),
             .Err(why) => {
-                if found.texts.is_empty() { fail why }
+                refused.push(why)
                 found.texts.push("")
                 found.keep_s = PARTIAL_S
             }
         }
     }
+    if refused.len() == gets.len() { fail refused[0] }
     found
 }

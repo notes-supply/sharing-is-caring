@@ -102,6 +102,13 @@ test('a comment that is gone shows its issue', async t => {
   assert.ok((await preview(t, 'https://github.com/BurntSushi/ripgrep/issues/1000#issuecomment-1')).alt.includes('Issue #1000 · Completed'))
 })
 
+test('a comparison needs only one of its two pages', async t => {
+  const range = '/compare/axum-v0.7.4...axum-v0.7.5'
+  const only = part => ({ web: (url, request) => url.pathname.endsWith(part) ? web(url, request) : new Response('', { status: 503 }) })
+  assert.ok((await preview(t, axum + range, only('.diff'))).alt.includes('axum-v0.7.4 → axum-v0.7.5\n'))
+  assert.ok((await preview(t, axum + range, only('v0.7.5'))).alt.endsWith('24 commits · 85 files'))
+})
+
 test('a pull request in a merge queue is open', async t => {
   const queued = async (url, request) => new Response((await web(url, request).text()).replace('"MERGED"', '"QUEUED"'))
   assert.ok((await preview(t, axum + '/pull/2435', { web: queued })).alt.includes('Pull request #2435 · Open · @takkuumi'))
