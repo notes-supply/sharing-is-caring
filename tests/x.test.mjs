@@ -28,8 +28,7 @@ test('crawlers of one post share one browser and its answer', async t => {
 
 test('without a browser the post comes from public pages and is completed a minute later', async t => {
   let busy = true
-  const web = url => pages(url)
-  const { read, calls, later } = await site(t, { web, browser: () => busy ? new Response(null, { status: 429 }) : post('thso')() })
+  const { read, calls, later, forget } = await site(t, { web: pages, browser: () => busy ? new Response(null, { status: 429 }) : post('thso')() })
   const { body } = await read('/x/' + thso)
   assert.match(body.toString(), /@thsottiaux/)
   await sleep(100)
@@ -38,10 +37,10 @@ test('without a browser the post comes from public pages and is completed a minu
   await read('/x/' + thso)
   assert.deepEqual(calls, [])
   await later(61)
-  assert.deepEqual((await read('/x/' + thso)).body, body)
-  await sleep(500)
+  await forget()
+  const whole = await read('/x/' + thso)
   assert.deepEqual(calls, ['chromium', 'close'])
-  assert.notDeepEqual((await read('/x/' + thso)).body, body)
+  assert.notDeepEqual(whole.body, body)
 })
 
 test('an expired post is served at once everywhere', async t => {

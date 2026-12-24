@@ -24,6 +24,9 @@ subrequests = 50
 [browser]
 binding = "BROWSER"
 
+[version_metadata]
+binding = "VERSION"
+
 [[ratelimits]]
 name = "LAUNCHES"
 namespace_id = "2134009075"

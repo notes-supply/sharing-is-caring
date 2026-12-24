@@ -15,7 +15,6 @@ pub shareable extern service Js {
 }
 
 priv const POST_MS: u32 = 5_000
-priv const STALE_POST_S: u64 = 5
 
 priv fn nanoseconds() -> u64 needs { Js } { (Js.now() * 1_000_000.0).to_u64() }
 
@@ -42,8 +41,9 @@ priv layer x.Posts.Edge: x.Posts needs { Js } {
     fn find(id: str) -> content.Preview fails { web.Refused } {
         let reply = receive_one(Js.post(id, POST_MS), .All(web.BODY_LIMIT))?
         let entry = content.unpack(reply.body) ?? fail .Invalid
-        let left_s = entry.until_s.saturating_sub(nanoseconds() / 1_000_000_000)
-        content.Preview { keep_s: std.num.max(left_s, STALE_POST_S), ..(entry.found ?? fail .Missing) }
+        let preview = entry.found ?? fail .Missing
+        if entry.until_s <= nanoseconds() / 1_000_000_000 { preview.keep_s = 0 }
+        preview
     }
 }
 

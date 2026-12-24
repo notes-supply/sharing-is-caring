@@ -31,8 +31,11 @@ pub fn refresh(post: links.Post) needs { Outside } {
     if web.Cache.get("refreshing", key).is_some() { return }
     web.Cache.put("refreshing", key, "1", REFRESH_S)
     let found = try fetch(post)
-    if found is .Err(why) && !why.is_final() { return }
-    keep(key, entry(found))
+    let is_better = match found {
+        .Ok(preview) => !preview.is_partial(),
+        .Err(why) => why.is_final(),
+    }
+    if is_better { keep(key, entry(move found)) }
 }
 
 priv fn keep(key: str, entry: content.Entry) needs { web.Cache, std.sys.Clock } {

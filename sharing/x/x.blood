@@ -1,6 +1,5 @@
 namespace x
 
-priv const INCOMPLETE_S: u64 = 60
 priv const READ_MS: u64 = 4_000
 priv const EMBED: str = "https://publish.x.com/oembed?omit_script=1&url="
 
@@ -29,18 +28,22 @@ priv fn from_tweet(id: str, tweet: str) -> content.Preview needs { web.Upstream 
     if !short.story.truncated { return short }
     let user = json.text(std.json.Cursor.new(tweet), ["user", "screen_name"]) ?? ""
     let page = web.text(web.Get { url: "$SITE$user/status/$id", ms: 1_500 }) ?? ""
-    parse(tweet, id, page) ?? content.Preview { keep_s: INCOMPLETE_S, ..short }
+    parse(tweet, id, page) ?? content.Preview { keep_s: content.PARTIAL_S, ..short }
 }
 
 priv fn from_pages(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let (story, link) = public(id)?
     let extra: content.Extra = .Nothing
     if link != "" {
-        story.text = story.text.replace(link, "").trim()
         let target = web.location(link, 3_000) ?? link.clone()
-        if quoted(target, id) is .Some(quote) { extra = .Quoted(quote) } else { story.text.push("\n\n$target") }
+        if quoted(target, id) is .Some(quote) {
+            extra = .Quoted(quote)
+            target = ""
+        }
+        story.text = story.text.replace(link, target).trim()
+        if !story.text.contains(target) { story.text.push("\n\n$target") }
     }
-    content.Preview { story, extra, keep_s: INCOMPLETE_S }
+    content.Preview { story, extra, keep_s: content.PARTIAL_S }
 }
 
 priv fn quoted(url: str, id: str) -> Option<content.Quote> needs { web.Upstream } {
