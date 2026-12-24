@@ -8,6 +8,7 @@ pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstr
         why => {
             let is_elsewhere = why is .Invalid | .Status(301 | 302 | 404 | 406)
             if is_elsewhere && moved(page) is .Some((place, target)) { return fetch(place, "$target#$anchor")? }
+            if kind is .Files { return show(.Pull, page, "")? }
             if anchor == "" { fail why }
             show(kind, page, "")?
         }
@@ -37,7 +38,7 @@ priv fn show(
         .Directory => directory(repo, arg)?,
         .Issue => issue(repo, id)?,
         .Pull => pull(repo, id)?,
-        .Files => files(repo, id, change) ?? pull(repo, id)?,
+        .Files => files(repo, id, change)?,
         .Commit => commit(repo, cards.after_last(arg, "/"), change)?,
         .Compare => compare(repo, arg, change)?,
         .Release => release(repo, arg)?,

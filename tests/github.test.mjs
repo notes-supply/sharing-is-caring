@@ -8,6 +8,7 @@ const moves = {
   '/tokio-rs/axum/issues/2435': '/tokio-rs/axum/pull/2435',
   '/BurntSushi/ripgrep/pull/1000': '/BurntSushi/ripgrep/issues/1000',
   '/old/name/issues/1000': '/BurntSushi/ripgrep/issues/1000',
+  '/old/axum/pull/2435/files': '/tokio-rs/axum/pull/2435/files',
   '/swiftlang/swift/blob/release/5.10/docs': '/swiftlang/swift/tree/release/5.10/docs'
 }
 
@@ -96,6 +97,7 @@ test('a link that GitHub redirects shows the page where it ends', async t => {
   assert.ok((await preview(t, 'https://github.com/BurntSushi/ripgrep/pull/1000')).alt.includes('Issue #1000 · Completed'))
   assert.ok((await preview(t, 'https://github.com/old/name/issues/1000')).alt.includes('BurntSushi/ripgrep · Issue #1000 · Completed'))
   assert.ok((await preview(t, 'https://github.com/swiftlang/swift/blob/release/5.10/docs')).alt.includes('docs/\nABI/'))
+  assert.ok((await preview(t, 'https://github.com/old/axum/pull/2435/files')).alt.includes('Pull request #2435 · Files · axum/CHANGELOG.md'))
 })
 
 test('a review without words shows its pull request', async t => {
