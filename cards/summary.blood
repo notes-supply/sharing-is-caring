@@ -113,7 +113,7 @@ priv fn draw_summary(
     let (icon, label) = heading(kind, details.state, anchor, story.title)
     let width = layout.right(0.0) - PAD
     let beside = width - ART - 36.0
-    let title = fitted(story.title, WHITE, beside, [(64.0, 2), (56.0, 3)])
+    let title = fitted(story.title, WHITE, beside, [(64.0, 2), (56.0, 3), (50.0, 3)])
     let drawing = if title.whole { artwork(kind, icon) } else { "" }
     if !title.whole { title = fitted(story.title, WHITE, width, [(56.0, 3)]) }
     let about = if kind == .Profile { story.text.clone() } else { "" }
