@@ -48,8 +48,7 @@ pub fn fetch(repo: str) -> content.Preview needs { web.Upstream } fails { web.Re
     let author = github.Author { avatar: "https://avatars.githubusercontent.com/u/$id?s=192&v=4" }
     let found = github.preview(details, title, json.text(about, ["description"]) ?? "", author, .None)
     if artwork(shown) is .Some(picture) { found.story.media.push(picture) }
-    found.keep_s = answers.keep_s
-    found
+    answers.told(found)
 }
 
 priv fn portraits(people: std.json.Cursor) -> Vec<u64> {

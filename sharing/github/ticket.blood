@@ -44,7 +44,7 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
     let title = json.text(found, ["title"]) ?? fail .Invalid
     let opened = words.seconds(json.text(found, ["createdTime"]) ?? "")
     let author = Author.of(json.at(found, ["author"]))
-    content.Preview { keep_s: answers.keep_s, ..preview(details, title, visible(body), author, opened) }
+    answers.told(preview(details, title, visible(body), author, opened))
 }
 
 priv fn state(ticket: std.json.Cursor) -> Option<content.State> {

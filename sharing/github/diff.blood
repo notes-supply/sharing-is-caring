@@ -38,7 +38,7 @@ priv fn commit(repo: str, hash: str, selected: str) -> content.Preview needs { w
     let message = visible(json.text(found, ["bodyMessageHtml"]) ?? "")
     let writer = Author.of(json.items(found, ["authors"], 1).get_cloned(0))
     let written = words.seconds(json.text(found, ["authoredDate"]) ?? "")
-    content.Preview { keep_s: answers.keep_s, ..preview(details, title, message, writer, written) }
+    answers.told(preview(details, title, message, writer, written))
 }
 
 priv fn compare(repo: str, range: str, selected: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
@@ -53,7 +53,7 @@ priv fn compare(repo: str, range: str, selected: str) -> content.Preview needs {
     }
     let (base, head) = cut(range, "...")
     let title = "${decoded(base)} → ${decoded(head)}"
-    content.Preview { keep_s: answers.keep_s, ..preview(details, title, "", Author {}, .None) }
+    answers.told(preview(details, title, "", Author {}, .None))
 }
 
 priv fn total(shown: str, tab: str, place: u64) -> Option<u64> {

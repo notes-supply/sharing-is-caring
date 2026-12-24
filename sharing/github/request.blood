@@ -30,21 +30,24 @@ pub fn load(move get: web.Get) -> str needs { web.Upstream } fails { web.Refused
     std.text.from_utf8_lossy(web.send(move get)?.body)
 }
 
-pub struct Answers { pub texts: Vec<str>, pub keep_s: u64 }
+pub struct Answers { pub texts: Vec<str>, priv is_whole: bool }
+
+pub fn Answers.told(answers: Answers, move found: content.Preview) -> content.Preview {
+    if answers.is_whole { found } else { content.Preview { keep_s: PARTIAL_S, ..found } }
+}
 
 pub fn load_all(gets: [web.Get]) -> Answers needs { web.Upstream } fails { web.Refused } {
-    let found = Answers { texts: [], keep_s: 300 }
+    let texts: Vec<str> = []
     let refused: Vec<web.Refused> = []
     for reply in web.Upstream.send_all(gets) {
         match reply {
-            .Ok(answer) => found.texts.push(std.text.from_utf8_lossy(answer.body)),
+            .Ok(answer) => texts.push(std.text.from_utf8_lossy(answer.body)),
             .Err(why) => {
                 refused.push(why)
-                found.texts.push("")
-                found.keep_s = PARTIAL_S
+                texts.push("")
             }
         }
     }
     if refused.len() == gets.len() { fail refused[0] }
-    found
+    Answers { texts, is_whole: refused.is_empty() }
 }
