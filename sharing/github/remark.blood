@@ -48,8 +48,7 @@ priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.U
     let node = if is_pull { "011:PullRequest$number" } else { "05:Issue$number" }
     let timeline = "$repo/timeline_focused_item?anchor=$anchor&id=${std.enc.base64_str(node, .Standard)}"
     let shown = load(fragment(timeline))?
-    let kind = if is_pull { "pull request" } else { "issue" }
-    let details = content.GitHub { repo: "$repo", context: "Comment on $kind #$id" }
+    let details = content.GitHub { repo: "$repo", context: "Comment on #$id" }
     let title = visible(between(card, "<bdi>", "</bdi>"))
     if title == "" { title = "Comment" }
     if anchor.starts_with("discussion_r") {
