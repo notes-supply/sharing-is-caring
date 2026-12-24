@@ -47,9 +47,7 @@ export async function shareLink(raw, origin, languages) {
   let input = inputPath(raw, origin)
   if (input.startsWith('//')) return
   let selected = ''
-  if (languages !== undefined) {
-    if (!Array.isArray(languages) || languages.length > 2 ||
-        languages.some(code => typeof code !== 'string' || !/^[a-z]{2}$/.test(code))) return
+  if (languages) {
     input = input.replace(prefix, '/')
     if (languages.length) {
       selected = '/' + languages.join(',') + '/'
