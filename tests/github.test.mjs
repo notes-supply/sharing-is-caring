@@ -81,7 +81,7 @@ test('a pull request asks four small fragments and links its parts', async t => 
 test('a repository links its chapters and tabs', async t => {
   const rust = 'https://github.com/rust-lang/rust'
   const { texts } = await preview(t, rust)
-  assert.equal(texts[0], `[rust-lang/rust](${rust}) · [Quick Start](${rust}#quick-start) · [Installing from Source](${rust}#installing-from-source) · [Why Rust?](${rust}#why-rust)`)
+  assert.equal(texts[0], `[rust-lang/rust](${rust}) · [README](${rust}#readme) · [Quick Start](${rust}#quick-start) · [Installing from Source](${rust}#installing-from-source) · [Why Rust?](${rust}#why-rust)`)
   assert.equal(texts[1], `[160 releases](${rust}/releases) · [352.9K commits](${rust}/commits) · [5K+ issues](${rust}/issues) · [1.6K PRs](${rust}/pulls)`)
 })
 
