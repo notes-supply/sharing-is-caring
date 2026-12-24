@@ -80,10 +80,11 @@ priv fn change(diff: str, selected: str) -> Option<Change> {
         let (text, start) = hunk(hunks, line)?
         let side = if line.starts_with("L") { "Original line" } else { "Line" }
         let is_whole = i + 1 < files.len() || diff.len() < CODE_LIMIT
+        let size = content.Changes { added: marked(hunks, "+"), removed: marked(hunks, "-") }
         return .Some(Change {
             name
             place: if line == "" { "" } else { "$side ${line[1..]}" }
-            size: if is_whole { .Some(content.Changes { added: marked(hunks, "+"), removed: marked(hunks, "-") }) } else { .None }
+            size: if is_whole { .Some(size) } else { .None }
             text
             start
         })

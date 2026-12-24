@@ -5,9 +5,9 @@ priv const OPENINGS: [str; 6] = [
 ]
 
 priv fn issue(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let body = load(data("$repo/issues/$id"))?
+    let answer = load(data("$repo/issues/$id"))?
     let route = ["payload", "issueViewerRoute", "data", "repository", "issue"]
-    let found = json.at(std.json.Cursor.new(body), route) ?? fail .Invalid
+    let found = json.at(std.json.Cursor.new(answer), route) ?? fail .Invalid
     let facts = [
         words.excerpt(json.text(label, ["node", "name"]) ?? "", 36, 1)
         for label in json.items(found, ["labels", "edges"], 2)
@@ -16,7 +16,8 @@ priv fn issue(repo: str, id: str) -> content.Preview needs { web.Upstream } fail
     let details = content.GitHub { repo: "$repo", context: "Issue #$id", state: state(found), facts }
     let title = json.text(found, ["title"]) ?? fail .Invalid
     let opened = words.seconds(json.text(found, ["createdAt"]) ?? "")
-    preview(details, title, visible(json.text(found, ["bodyHTML"]) ?? ""), Author.of(json.at(found, ["author"])), opened)
+    let body = visible(json.text(found, ["bodyHTML"]) ?? "")
+    preview(details, title, body, Author.of(json.at(found, ["author"])), opened)
 }
 
 priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
@@ -42,7 +43,8 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
     }
     let title = json.text(found, ["title"]) ?? fail .Invalid
     let opened = words.seconds(json.text(found, ["createdTime"]) ?? "")
-    content.Preview { keep_s: answers.keep_s, ..preview(details, title, visible(body), Author.of(json.at(found, ["author"])), opened) }
+    let author = Author.of(json.at(found, ["author"]))
+    content.Preview { keep_s: answers.keep_s, ..preview(details, title, visible(body), author, opened) }
 }
 
 priv fn state(ticket: std.json.Cursor) -> Option<content.State> {

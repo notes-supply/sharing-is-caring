@@ -80,7 +80,8 @@ priv fn thread(before: str) -> Option<(str, str)> {
         if inside { lines[lines.len() - 1].push(shown) }
         if tag.has_class("blob-code-inner") {
             let class = tag.attr("class") ?? ""
-            lines.push("${if class.contains("addition") { "+" } else if class.contains("deletion") { "-" } else { " " }}$shown")
+            let mark = if class.contains("addition") { "+" } else if class.contains("deletion") { "-" } else { " " }
+            lines.push("$mark$shown")
             inside = true
         }
     }
