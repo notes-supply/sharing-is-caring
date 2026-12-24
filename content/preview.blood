@@ -75,8 +75,8 @@ pub struct OtherLayout {}
 pub fn Preview.is_partial(preview: Preview) -> bool { preview.keep_s == PARTIAL_S }
 
 pub fn Entry.forget_s(entry: Entry) -> u64 {
-    let is_whole = entry.found is .Some(preview) && !preview.is_partial()
-    entry.until_s + (if is_whole { STALE_S } else { 0 })
+    let .Some(preview) = entry.found else { return entry.until_s }
+    entry.until_s + (if preview.is_partial() { PARTIAL_S } else { STALE_S })
 }
 
 pub fn pack(entry: Entry) -> buf<u8> {

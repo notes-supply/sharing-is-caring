@@ -12,7 +12,8 @@ const post = (name, wait = 0) => async () => {
 function pages(url) {
   const name = decodeURIComponent(url).includes(thso) ? 'thso' : 'openai'
   if (url.host === 'publish.x.com') return new Response(fixture('x/' + name + '.oembed.json'))
-  if (url.host === 't.co') return new Response(null, { status: 301, headers: { Location: 'https://twitter.com/OpenAI/status/' + openai } })
+  const target = url.pathname === '/yxeFEKZcGW' ? 'https://openai.com/' : 'https://twitter.com/OpenAI/status/' + openai
+  if (url.host === 't.co') return new Response(null, { status: 301, headers: { Location: target } })
   return new Response(fixture('x/' + name + '.html'))
 }
 
@@ -23,24 +24,26 @@ test('crawlers of one post share one browser and its answer', async t => {
   assert.deepEqual(first.body, second.body)
   assert.match(first.body.toString(), /og:video" content="https:\/\/video\.twimg\.com/)
   await read('/x/' + openai)
-  assert.deepEqual(calls, ['chromium', 'close', 'x.com/OpenAI/status/' + openai])
+  assert.deepEqual(calls, ['chromium', 'close', 'x.com/OpenAI/status/' + openai, 't.co/yxeFEKZcGW'])
 })
 
-test('without a browser the post comes from public pages and is completed a minute later', async t => {
-  let busy = true
-  const { read, calls, later, forget } = await site(t, { web: pages, browser: () => busy ? new Response(null, { status: 429 }) : post('thso')() })
+test('without a browser the post comes from public pages and is completed right after', async t => {
+  let asked = 0
+  const { read, calls } = await site(t, { web: pages, browser: () => ++asked <= 2 ? new Response(null, { status: 429 }) : post('thso')() })
   const { body } = await read('/x/' + thso)
   assert.match(body.toString(), /@thsottiaux/)
-  await sleep(100)
-  busy = false
+  assert.doesNotMatch(body.toString(), / likes/)
+  await sleep(900)
   calls.length = 0
-  await read('/x/' + thso)
-  assert.deepEqual(calls, [])
-  await later(61)
-  await forget()
   const whole = await read('/x/' + thso)
-  assert.deepEqual(calls, ['chromium', 'close'])
-  assert.notDeepEqual(whole.body, body)
+  assert.match(whole.body.toString(), / likes/)
+  assert.deepEqual(calls, [])
+})
+
+test('an update of the X object does not lose the post', async t => {
+  const once = source => source.replace('async fetch(request) {', "$& if (!globalThis.updated) { globalThis.updated = true; throw Error('updated') }")
+  const { read } = await site(t, { browser: post('thso'), patch: { 'post.js': once } })
+  assert.equal((await read('/x/' + thso)).status, 200)
 })
 
 test('an expired post is served at once everywhere', async t => {

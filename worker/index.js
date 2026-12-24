@@ -11,7 +11,10 @@ export default {
       request,
       version: env.VERSION?.id,
       waitUntil: task => ctx.waitUntil(task),
-      post: (id, signal) => env.POSTS.getByName(id).fetch('https://post/' + id, { signal })
+      post: (id, signal) => {
+        const ask = () => env.POSTS.getByName(id).fetch('https://post/' + id, { signal })
+        return ask().catch(ask)
+      }
     }
     const link = () => open(input, job).call('edge_fallback')
     try {

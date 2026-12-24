@@ -9,7 +9,7 @@ pub fn now_s() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000_
 
 pub fn entry(move found: Result<content.Preview, web.Refused>) -> content.Entry needs { std.sys.Clock } {
     let keep_s = match found {
-        .Ok(preview) => preview.keep_s,
+        .Ok(preview) => if preview.is_partial() { 0 } else { preview.keep_s },
         .Err(why) => if why.is_gone() { GONE_S } else { FAILED_S },
     }
     content.Entry { until_s: now_s() + keep_s, found: found.ok() }
@@ -17,13 +17,13 @@ pub fn entry(move found: Result<content.Preview, web.Refused>) -> content.Entry 
 
 priv fn lookup(post: links.Post, mut stale: Option<links.Post>) -> Option<content.Preview> needs { Outside } {
     let key = "$post"
-    if web.Cache.get(SHELF, key) is .Some(saved) && (try content.unpack(saved.body)) is .Ok(kept) {
-        if kept.until_s <= now_s() { stale = .Some(post.clone()) }
-        return kept.found
+    let entry = saved(key) ?? {
+        let fresh = entry(move try fetch(post))
+        keep(key, fresh)
+        fresh
     }
-    let fresh = entry(move try fetch(post))
-    keep(key, fresh)
-    fresh.found
+    if entry.until_s <= now_s() { stale = .Some(post.clone()) }
+    entry.found
 }
 
 pub fn refresh(post: links.Post) needs { Outside } {
@@ -31,11 +31,13 @@ pub fn refresh(post: links.Post) needs { Outside } {
     if web.Cache.get("refreshing", key).is_some() { return }
     web.Cache.put("refreshing", key, "1", REFRESH_S)
     let found = try fetch(post)
-    let is_better = match found {
-        .Ok(preview) => !preview.is_partial(),
-        .Err(why) => why.is_gone(),
-    }
-    if is_better { keep(key, entry(move found)) }
+    if found is .Err(why) && !why.is_gone() { return }
+    let fresh = entry(move found)
+    if fresh.until_s > now_s() { keep(key, fresh) }
+}
+
+priv fn saved(key: str) -> Option<content.Entry> needs { web.Cache } {
+    .Some(content.unpack(web.Cache.get(SHELF, key)?.body) ?? return .None)
 }
 
 priv fn keep(key: str, entry: content.Entry) needs { web.Cache, std.sys.Clock } {

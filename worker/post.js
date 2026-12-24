@@ -21,7 +21,8 @@ export class PublicPost {
       this.pending ??= this.refresh(new URL(request.url).pathname.slice(1)).finally(() => { this.pending = undefined })
       this.ctx.waitUntil(this.pending.catch(() => {}))
     }
-    return new Response((saved ?? await this.pending).entry)
+    const found = saved ?? await this.pending.catch(() => {})
+    return new Response(found?.entry, { status: found ? 200 : 502 })
   }
 
   async refresh(id) {
