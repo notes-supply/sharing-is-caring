@@ -31,7 +31,7 @@ test "damaged numbers are left out" {
     assert number("8,545") == .Some(8545)
     assert number("Not available") is .None
     assert number("") is .None
-    let facts = counts([(number("5,000+"), "commit"), (number("0"), "file")], MOST_COUNTED)
+    let facts = counts([(number("5,000+"), "commit"), (number("0"), "file")], CAPPED)
     assert facts == [content.Fact { text: "5K+ commits", unit: "commit" }]
     assert counted(5_001, "star") == "5K stars"
 }

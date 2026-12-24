@@ -51,7 +51,7 @@ priv fn compare(repo: str, range: str, selected: str) -> content.Preview needs {
         facts: counts([
             (total(shown, "Commits\n", 1), "commit"),
             (total(shown, "Files changed\n", 2), "file"),
-        ], MOST_COUNTED)
+        ], CAPPED)
         code: patch(answers.texts[1], selected)
     }
     let (base, head) = words.cut(range, "...")

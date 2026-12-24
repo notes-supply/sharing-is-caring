@@ -59,7 +59,7 @@ priv fn slug(name: str) -> str { std.text.lower(name).replace(".", "-").replace(
 
 pub fn filename(name: str, most: u64 = 100) -> str {
     if name.len() <= most { return "$name" }
-    words.whole_folders(name[name.floor_char_boundary(name.len() - most + "…".len())..])
+    words.whole_folders(name[name.floor_char_boundary(name.len() + 7 - most)..])
 }
 
 priv fn source(bytes: [u8]) -> Option<content.Code> {

@@ -103,12 +103,12 @@ priv fn Sheet.work(s: Sheet) -> Vec<(str, str)> {
         (repo.commits, "commit", "commits")
     ])
     let open = [(repo.issues, "open issue", "issues"), (repo.pulls, "open PR", "pulls")]
-    work.append_move(tabs(s.home(), open, github.MOST_COUNTED))
+    work.append_move(tabs(s.home(), open, github.CAPPED))
     work
 }
 
-priv fn tabs(home: str, counts: [(Option<u64>, str, str)], most: u64 = std.u64.MAX) -> Vec<(str, str)> {
-    [(github.counted(n ?? 0, unit, most), "$home/$path") for (n, unit, path) in counts if (n ?? 0) > 0]
+priv fn tabs(home: str, counts: [(Option<u64>, str, str)], capped: u64 = std.u64.MAX) -> Vec<(str, str)> {
+    [(github.counted(n ?? 0, unit, capped), "$home/$path") for (n, unit, path) in counts if (n ?? 0) > 0]
 }
 
 priv fn labels(tabs: [(str, str)]) -> str { words.dotted([label.clone() for (label, _) in tabs]) }
