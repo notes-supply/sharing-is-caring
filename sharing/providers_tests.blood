@@ -117,7 +117,8 @@ test "shared pages show their own title and picture and never the site's" {
         assert story.title == "Solar system" && story.text == "Planets"
         assert [item.image.clone() for item in story.media] == (if shown == "" { [] } else { [shown.clone()] })
     }
-    for page in ["$html<meta property='og:title' content='Claude'>", "<title>Check out this chat</title>", html.replace("Planets", "Sign in to Claude to continue.")] {
+    let signed_out = html.replace("Planets", "Sign in to Claude to continue.")
+    for page in [html.replace("content=' '", "content='Claude'"), "<title>Check out this chat</title>", signed_out] {
         assert assistants.page(page, url).is_none()
     }
 }

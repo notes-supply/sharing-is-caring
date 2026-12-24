@@ -33,7 +33,7 @@ test "a capture ends at the first closing tag after its start, however the page 
 
 test "a capture may run to the end of the page" {
     assert between(b"prefixplayer = value", 3) == "200 value"
-    assert between(b"prefixpla", 3) == "Refused.Missing"
+    assert between(b"prefixpla", 3) == "Refused.Invalid"
 }
 
 test "both the part before a capture and the capture are bounded" {
