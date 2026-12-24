@@ -75,7 +75,7 @@ test('a second browser helps when the first is slow or fails', async t => {
   const broken = await site(t, { browser: ({ engine }) => engine === 'kitesurf' ? post('openai')() : Response.json({ result: { body: '{}' } }) })
   const found = await broken.read('/x/' + openai)
   assert.equal(found.status, 200)
-  assert.ok(found.ms < 1200, found.ms + ' ms')
+  assert.ok(found.ms < ms, found.ms + ' ms is not faster than ' + ms)
 })
 
 test('public pages answer when no browser does', async t => {
