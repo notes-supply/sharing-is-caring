@@ -66,7 +66,7 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
         return Answer { status: 303, headers: [("Location", builder), ("Cache-Control", "$FORGET")] }
     }
     if v.path.starts_with("/card/") { return card(v, mut stale) }
-    if (try v.path.strip_prefix("/media/instagram/")) is .Ok(file) {
+    if (try route.strip_prefix("/media/instagram/")) is .Ok(file) {
         return attachment(file, mut stale) ?? plain(404, "Media unavailable.")
     }
     if v.body.len() > links.LIMIT { return plain(413, "Invalid request body.") }

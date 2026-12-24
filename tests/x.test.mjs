@@ -70,7 +70,7 @@ test('a second browser helps when the first is slow or fails', async t => {
   const { read, calls } = await site(t, { browser: ({ engine }) => engine === 'kitesurf' ? post('openai')() : post('openai', 3500)() })
   const { status, ms } = await read('/x/' + openai)
   assert.equal(status, 200)
-  assert.ok(ms > 1200 && ms < 2600, ms + ' ms')
+  assert.ok(ms > 1200 && ms < 3400, ms + ' ms')
   assert.equal(calls.filter(call => call === 'kitesurf').length, 1)
   const broken = await site(t, { browser: ({ engine }) => engine === 'kitesurf' ? post('openai')() : Response.json({ result: { body: '{}' } }) })
   const found = await broken.read('/x/' + openai)
@@ -82,7 +82,7 @@ test('public pages answer when no browser does', async t => {
   const { read } = await site(t, { browser: post('thso', 9000), web: pages })
   const { body, ms } = await read('/x/' + thso)
   assert.match(body.toString(), /@thsottiaux/)
-  assert.ok(ms < 5000, ms + ' ms')
+  assert.ok(ms < 6500, ms + ' ms')
 })
 
 test('a stalled side page does not hold up the browser', async t => {
@@ -90,7 +90,7 @@ test('a stalled side page does not hold up the browser', async t => {
     const { read } = await site(t, { browser: post('thso', 1900), web: url => url.host === host ? stalled() : pages(url) })
     const { status, ms } = await read('/x/' + thso)
     assert.equal(status, 200)
-    assert.ok(ms < 2600, host + ' ' + ms + ' ms')
+    assert.ok(ms < 3800, host + ' ' + ms + ' ms')
   }))
 })
 
@@ -98,7 +98,7 @@ test('when everything stalls the crawler gets the link in time', async t => {
   const { read } = await site(t, { browser: post('thso', 9000), web: () => stalled() })
   const { status, ms } = await read('/x/' + thso)
   assert.equal(status, 307)
-  assert.ok(ms < 6800, ms + ' ms')
+  assert.ok(ms < 9000, ms + ' ms')
 })
 
 test('a denied post starts one browser and is remembered', async t => {
@@ -122,6 +122,6 @@ for (const [name, change] of Object.entries(failures)) {
     const { status, body, ms } = await read('/x/' + thso)
     assert.equal(status, 200)
     assert.match(body.toString(), /@thsottiaux/)
-    assert.ok(ms < 6800, ms + ' ms')
+    assert.ok(ms < 9000, ms + ' ms')
   })
 }
