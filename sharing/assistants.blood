@@ -23,7 +23,7 @@ pub fn thread(raw: str) -> Option<content.Story> {
 
 pub fn page(html: str, url: str) -> Option<content.Story> {
     let head = markup.head(html, 32 * 1024)
-    let name = (head.property("og:title") ?? head.title.clone()?).trim()
+    let name = (head.property("og:title").filter { text => text.trim() != "" } ?? head.title.clone()?).trim()
     let title = name.strip_prefix("ChatGPT - ") ?? name
     let text = head.property("og:description") ?? head.property("description") ?? ""
     let is_empty = title is "" | "ChatGPT" | "Claude" | "Claude Artifact" | "Shared chat" | "Check out this chat"
