@@ -95,10 +95,12 @@ priv fn pieces(text: str, style: Style, width: f64) -> Vec<str> {
 }
 
 pub fn fitted(text: str, ink: u32, width: f64, sizes: [(f64, u64)]) -> Block {
-    let best = Block { style: sans(1.0, ink), lines: [], whole: false }
+    let smallest = sans(sizes[sizes.len() - 1].0, ink)
+    let best = Block { style: smallest, lines: [], whole: false }
     for (px, rows) in sizes {
         let style = sans(px, ink)
-        best = wrap(pieces(text, style, width), style, width, rows)
+        let breaking = if text.contains(" ") { smallest } else { style }
+        best = wrap(pieces(text, breaking, width), style, width, rows)
         if best.whole { break }
     }
     best
