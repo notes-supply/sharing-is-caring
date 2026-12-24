@@ -32,7 +32,8 @@ test('the service worker keeps shared text on the device and leaves other reques
   await open(site.url)
   await run('navigator.serviceWorker.ready.then(() => {})')
   const link = 'https://soundcloud.com/excision/robokitty?x=1&y=a+b#t=1:23'
-  for (const fields of [{ url: link }, { title: 'Robo Kitty', text: 'Robo Kitty\n' + link }, { title: link }, { text: 'Just text' }]) {
+  for (const fields of [{ url: link }, { title: 'Robo Kitty', text: 'Robo Kitty\n' + link }, { title: link },
+    { text: 'Just text' }]) {
     await open(site.url)
     site.asked.length = 0
     await run(`{

@@ -15,7 +15,8 @@ export async function host(t, assets) {
     site.asked.push(pathname)
     const name = pathname === '/' ? 'index.html' : pathname.slice(1)
     const body = site.changed[name] ?? await readFile(join(site.assets, name)).catch(() => undefined)
-    response.writeHead(body ? 200 : 404, { 'Content-Type': types[extname(name)] ?? 'text/plain', 'Cache-Control': 'no-cache' })
+    response.writeHead(body ? 200 : 404,
+      { 'Content-Type': types[extname(name)] ?? 'text/plain', 'Cache-Control': 'no-cache' })
     response.end(body)
   }).listen(0, 'localhost')
   await once(server, 'listening')
@@ -61,7 +62,8 @@ export async function browser(t) {
   await send('Network.enable')
   return {
     async run(code) {
-      const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true })
+      const { result, exceptionDetails } = await send('Runtime.evaluate',
+        { expression: code, awaitPromise: true, returnByValue: true })
       if (exceptionDetails) throw Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
       return result.value
     },
