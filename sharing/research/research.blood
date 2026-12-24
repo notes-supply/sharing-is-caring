@@ -8,7 +8,7 @@ priv struct Record {
     media: Option<content.Media> = .None
 }
 
-priv struct Source { url: str, read: fn(str, str) -> Option<Record>, ms: u64 = 2_500 }
+priv struct Source { url: str, read: fn(str, str) -> Option<Record>, ms: u64 = 2_400 }
 
 priv fn sources(site: links.Research, id: str) -> Vec<Source> {
     match site {
