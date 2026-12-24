@@ -1,6 +1,6 @@
 namespace content
 
-priv const PARTIAL_S: u64 = 60
+pub const PARTIAL_S: u64 = 60
 priv const STALE_S: u64 = 3_600
 
 @derive(bind.Pack, std.Json)

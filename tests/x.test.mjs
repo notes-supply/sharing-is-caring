@@ -101,14 +101,16 @@ test('when everything stalls the crawler gets the link in time', async t => {
   assert.ok(ms < 9000, ms + ' ms')
 })
 
-test('a denied post starts one browser and is remembered', async t => {
-  const { read, calls } = await site(t, { browser: () => Response.json({ result: { status: 404 } }), web: pages })
-  assert.equal((await read('/x/' + openai)).status, 307)
-  await sleep(100)
-  const { status, ms } = await read('/x/' + openai)
-  assert.equal(status, 307)
-  assert.ok(ms < 200, ms + ' ms')
-  assert.deepEqual(calls, ['chromium'])
+test('a post that X denies is shown as far as its public page goes, and remembered', async t => {
+  for (const [web, expected] of [[pages, 200], [() => new Response(null, { status: 404 }), 307]]) {
+    const { read, calls } = await site(t, { browser: () => Response.json({ result: { status: 404 } }), web })
+    assert.equal((await read('/x/' + openai)).status, expected)
+    await sleep(100)
+    const asked = calls.splice(0)
+    assert.equal(asked.filter(call => call === 'chromium').length, 1)
+    assert.equal((await read('/x/' + openai)).status, expected)
+    assert.deepEqual(calls, [])
+  }
 })
 
 const failures = {

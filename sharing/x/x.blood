@@ -22,12 +22,17 @@ pub fn fetch(id: str) -> content.Preview needs { web.Upstream, Posts } fails { w
 
 pub fn read(id: str, tweet: str) -> content.Preview needs { web.Upstream, std.sys.Clock } fails { web.Refused } {
     provide { web.Upstream.Within(READ_MS) } {
-        if tweet == "" { content.Preview.partial(from_pages(id, false)?) } else { from_tweet(id, tweet)? }
+        if tweet == "" {
+            content.Preview.partial(from_pages(id, false)?)
+        } else if is_private(tweet) {
+            from_pages(id, false)?
+        } else {
+            from_tweet(id, tweet)?
+        }
     }
 }
 
 priv fn from_tweet(id: str, tweet: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    if is_private(tweet) { fail .Status(404) }
     let short = parse(tweet, id) ?? fail .Invalid
     if !short.story.truncated { return short }
     let user = json.text(std.json.Cursor.new(tweet), ["user", "screen_name"]) ?? ""

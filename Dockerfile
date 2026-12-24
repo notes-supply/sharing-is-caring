@@ -17,6 +17,6 @@ COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /app/assets /assets
 COPY --from=build /app/build/server /usr/local/bin/sharing-is-caring
 USER 65532:65532
-ENV ASSETS=/assets BIND=0.0.0.0:8080
+ENV ASSETS=/assets BIND=0.0.0.0:8080 RES_OPTIONS="timeout:1 attempts:2"
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/sharing-is-caring"]

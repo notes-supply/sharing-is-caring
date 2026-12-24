@@ -41,6 +41,7 @@ Your proxy must preserve the path, query string and `User-Agent`. Disable shared
 | `PORT` | `8080` | Docker Compose publishes this port on the host's loopback interface. |
 | `BIND` | `127.0.0.1:8080` | The server listens here. The container uses `0.0.0.0:8080` internally. |
 | `ASSETS` | `assets` | The folder with the website. |
+| `RES_OPTIONS` | `timeout:1 attempts:2` in the container | Limits [how long the system looks for a site's address](https://man7.org/linux/man-pages/man5/resolv.conf.5.html). Without it, crawlers can wait ten seconds while your name server is down. |
 
 The standalone server reads public X pages, which have the text, one picture and quoted posts, but no video. The [Cloudflare deployment](cloudflare.md) runs X’s embed widget in a browser to get playable media. A normal click skips these lookups on both servers.
 
