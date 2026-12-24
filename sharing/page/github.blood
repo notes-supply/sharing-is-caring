@@ -95,8 +95,10 @@ priv fn Sheet.fame(s: Sheet) -> Vec<(str, str)> {
 
 priv fn Sheet.work(s: Sheet) -> Vec<(str, str)> {
     let .Some(repo) = s.details.repository else { return [] }
+    let tags = repo.tags.filter { _ => (repo.releases ?? 0) == 0 }
     tabs(s.home(), [
         (repo.releases, "release", "releases")
+        (tags, "tag", "tags")
         (repo.commits, "commit", "commits")
         (repo.issues, "issue", "issues")
         (repo.pulls, "PR", "pulls")
