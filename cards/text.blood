@@ -68,7 +68,7 @@ pub fn wrap(pieces: Vec<str>, style: Style, width: f64, most: u64) -> Block {
     let whole = lines.len() <= most && lines.all({ line => style.width(line.trim_end_view()) <= width })
     if lines.len() > most {
         lines.truncate(most)
-        lines[most - 1].push("…")
+        lines[most - 1] = "${lines[most - 1].trim_end_view()}…"
     }
     for step in 1..10 {
         let narrower = flow(pieces, style, width * (1.0 - step.to_f64() / 20.0))
