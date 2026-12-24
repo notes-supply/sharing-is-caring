@@ -32,12 +32,10 @@ priv fn release(repo: str, arg: str) -> content.Preview needs { web.Upstream } f
     let title = without_last(head.property("og:title") ?? fail .Missing, " · ").strip_prefix("Release ") ?? fail .Missing
     let tag = decoded(cut(head.property("og:url") ?? "", "/releases/tag/").1)
     let tags = markup.div(shown, "repo-content-pjax-container", 64 * 1024) ?? []
-    let found = Remark.of(tags)
-    let kind = if shown.contains(">Pre-release</span>") { "Pre-release" } else { "Release" }
-    if tags.is_empty() {
-        kind = "Tag"
-        found.body = head.property("og:description") ?? ""
-    }
+    let found = described(head, tags)
+    let kind = if tags.is_empty() { "Tag" }
+        else if shown.contains(">Pre-release</span>") { "Pre-release" }
+        else { "Release" }
     let details = content.GitHub {
         repo: "$repo"
         context: if title == tag { kind } else { "$kind $tag" }
@@ -48,8 +46,9 @@ priv fn release(repo: str, arg: str) -> content.Preview needs { web.Upstream } f
 
 priv fn discussion(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let shown = load(html("$repo/discussions/$id"))?
-    let title = markup.head(shown, shown.len()).property("og:title") ?? fail .Invalid
-    let tags = markup.div(shown, "discussion_bucket", 64 * 1024) ?? fail .Invalid
+    let head = markup.head(shown, shown.len())
+    let title = (head.property("og:title") ?? "").strip_suffix(" · Discussion #$id") ?? fail .Invalid
+    let tags = markup.div(shown, "discussion_bucket", 64 * 1024) ?? []
     let details = content.GitHub { repo: "$repo", context: "Discussion #$id" }
     if tags.any({ tag => tag.attr("title") == .Some("Answered") }) { details.facts.push("Answered") }
     for tag in tags {
@@ -59,8 +58,14 @@ priv fn discussion(repo: str, id: str) -> content.Preview needs { web.Upstream }
             break
         }
     }
+    let found = described(head, tags)
+    preview(details, without_last(title, " · "), found.body, found.author, found.published)
+}
+
+priv fn described(head: markup.Head, tags: Vec<markup.Tag>) -> Remark {
     let found = Remark.of(tags)
-    preview(details, without_last(without_last(title, " · "), " · "), found.body, found.author, found.published)
+    if tags.is_empty() { found.body = head.property("og:description") ?? "" }
+    found
 }
 
 pub fn counter(shown: str, label: str) -> Option<u64> {
