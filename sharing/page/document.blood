@@ -11,10 +11,11 @@ pub struct Document {
     pub media: Vec<content.Media> = []
     pub avatar: Option<content.Media> = .None
     pub component: Option<str> = .None
+    pub extra: Option<(str, str)> = .None
 }
 
 pub fn Document.answer(d: Document, r: Reading) -> str {
-    if r.crawler is .Preview { return d.component.clone() ?? d.summary() }
+    if r.crawler is .Preview { return d.json() }
     let video: Option<str> = if d.media.len() > 0 { d.media[0].video.clone() } else { .None }
     let (kind, card) = if video.is_some() || d.player != "" { ("video.other", "player") }
         else if d.media.is_empty() { ("article", "summary") }
@@ -58,6 +59,12 @@ pub fn Document.answer(d: Document, r: Reading) -> str {
     }
     out.push("</head><body><a href=\"$original\">$title</a></body></html>")
     out
+}
+
+priv fn Document.json(d: Document) -> str {
+    let shown = d.component.clone() ?? d.summary()
+    let .Some((key, value)) = d.extra else { return shown }
+    "${shown[..shown.len() - 1]},\"$key\":$value}"
 }
 
 priv fn Document.summary(d: Document) -> str {

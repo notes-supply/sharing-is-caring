@@ -96,7 +96,6 @@ priv fn Caption.fit(c: Caption, budget: u64, truncated: bool, style: Style, orig
         room -= style.size(line)
         tail.push(line)
     }
-    room += "…".len()
     let prose = if style is .Markdown { clipped(c.prose, room) } else { words.excerpt(c.prose, room) }
     .Some("$head${words.without_end(prose, "…")}$tail")
 }
@@ -109,9 +108,10 @@ pub fn clipped(raw: str, budget: u64) -> str {
     if budget < 3 { return "" }
     let bytes = budget
     loop {
-        let shown = words.markdown(words.excerpt(raw, bytes))
+        let kept = words.excerpt(raw, bytes)
+        let shown = words.markdown(kept)
         let size = words.json_len(shown)
         if size <= budget { return shown }
-        bytes = bytes * budget / size
+        bytes = kept.len() * budget / size
     }
 }

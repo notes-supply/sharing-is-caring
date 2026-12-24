@@ -48,12 +48,9 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
         media
         avatar: if is_slack { portrait(story) } else { .None }
         component: if is_player || !r.crawler.is_discord() { .None } else { page.discord.component(post, r.origin) }
+        extra: page.discord.track_message(post).map { move message => ("discord_message", std.json.encode(message)) }
     }
-    let shown = document.answer(page.Reading { link: post.link.clone(), ..r.clone() })
-    if r.crawler is .Preview && page.discord.track_message(post) is .Some(message) {
-        return "${shown[..shown.len() - 1]},\"discord_message\":${std.json.encode(message)}}"
-    }
-    shown
+    document.answer(page.Reading { link: post.link.clone(), ..r.clone() })
 }
 
 pub fn author(story: content.Story) -> str { story.handle.clone() ?? story.title.clone() }
