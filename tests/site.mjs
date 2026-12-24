@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { Miniflare } from 'miniflare'
 
-const built = name => readFileSync(new URL('../build/' + name, import.meta.url))
+const build = new URL(process.env.BUILD ? 'file://' + process.env.BUILD + '/' : '../build/', import.meta.url)
+const built = name => readFileSync(new URL(name, build))
 export const fixture = path => readFileSync(new URL('fixtures/' + path, import.meta.url))
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 export const stalled = (status = 200) => new Response(new ReadableStream({

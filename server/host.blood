@@ -38,8 +38,7 @@ priv fn fetch(get: web.Get) -> web.Reply needs { http.Client, std.sys.Clock } fa
     if ms == 0 { fail .Timeout }
     let limits = http.ClientTimeout { connect_ms: 2_000, headers_ms: ms, total_ms: ms, idle_ms: ms }
     let request = http.ClientRequest.get(get.url).with_timeout(limits)
-    request.headers.set("User-Agent", get.agent()) ?? fail .Offline
-    if get.header is .Some(pair) { request.headers.set(pair.0, pair.1) ?? fail .Offline }
+    for (name, value) in get.headers() { request.headers.set(name, value) ?? fail .Offline }
     let opened = http.Client.open(request) catch {
         http.ClientError.Request { kind: .Timeout { .. }, .. } => fail .Timeout,
         _ => fail .Offline,

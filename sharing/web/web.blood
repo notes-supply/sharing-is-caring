@@ -79,7 +79,13 @@ priv fn next(get: Get, status: u16, location: str) -> Option<Get> from {} {
 
 pub fn Get.ms_left(get: Get, now: u64) -> u64 { std.num.min(get.ms, get.until.saturating_sub(now) / MILLISECOND) }
 
-pub fn Get.agent(get: Get) -> str {
+pub fn Get.headers(get: Get) -> Vec<(str, str)> {
+    let headers: Vec<(str, str)> = [("User-Agent", get.agent()), ("Accept", "*/*")]
+    if get.header is .Some(pair) { headers.push(pair.clone()) }
+    headers
+}
+
+priv fn Get.agent(get: Get) -> str {
     if get.url.starts_with("https://claude.ai/") {
         "SharingIsCaring/0.1 (+https://sharing.sh; link preview compatible with Twitterbot/1.0)"
     } else if get.url.starts_with("https://x.com/") {
