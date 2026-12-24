@@ -8,7 +8,7 @@ priv fn chapters(entries: [(str, u64)]) -> str {
 
 test "useful chapters come first and fit one line" {
     assert chapters([("Tool", 1), ("Features", 2), ("Quick start", 3), ("Try it", 2), ("TRY IT", 2), ("Install", 2)]) == "README, Try it, Install, Features"
-    assert chapters([("License", 2), ("TOOL", 2), ("a)", 2), ("Deep", 4), ("Usage", 3)]) == "README, Usage"
+    assert chapters([("License", 2), ("TOOL", 2), ("a)", 2), ("Deep", 4), ("Usage", 3), ("安装", 2)]) == "README, 安装, Usage"
     assert chapters([("A chapter that no line has room for at all, sorry", 2), ("Press / 新聞 ✨", 2), ("Short", 2)]) == "README, Short"
 }
 

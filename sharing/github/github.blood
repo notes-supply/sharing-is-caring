@@ -99,6 +99,12 @@ pub fn decoded(raw: str) -> str {
     text
 }
 
+pub fn encoded(raw: str) -> str {
+    let url = ""
+    std.enc.push_percent(mut url, raw, .Component)
+    url
+}
+
 pub fn reference(name: str) -> str {
     if is_full_hash(name) { name[..7].clone() } else { name.clone() }
 }

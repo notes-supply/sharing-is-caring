@@ -103,36 +103,30 @@ priv fn license(files: std.json.Cursor) -> Option<str> {
     if known == "" { .None } else { .Some(known) }
 }
 
-priv fn is_anchor(text: str) -> bool {
-    text != "" && text.skip_bytes(0, { b => std.text.is_ascii_alnum(b) || b == '-' || b == '_' }) == text.len()
-}
-
-priv struct Section { rank: u64, name: str, anchor: str }
-
 priv fn sections(files: std.json.Cursor, repo: str) -> Vec<content.Stat> {
-    let found: Vec<Section> = []
+    let found: Vec<(u64, content.Stat)> = []
+    let shown: Vec<content.Stat> = []
     for file in of_kind(files, "readme") {
+        if shown.is_empty() { shown.push(content.Stat { label: "README", value: "readme" }) }
         for entry in json.items(file, ["headerInfo", "toc"], 100) {
-            let name = (json.text(entry, ["text"]) ?? "").trim()
-            let anchor = json.text(entry, ["anchor"]) ?? ""
+            let label = (json.text(entry, ["text"]) ?? "").trim()
+            let value = github.encoded(json.text(entry, ["anchor"]) ?? "")
             let level = json.count(entry, ["level"]) ?? 0
-            let lower = std.text.lower(name)
+            let lower = std.text.lower(label)
             let is_dull = lower == std.text.lower(repo) || DULL.any({ dull => lower == dull })
-            let is_known = found.any({ other => other.name.eq_ignore_ascii_case(name) })
-            if is_dull || is_known || !page.github.is_safe(name) || !is_anchor(anchor) || !(level is 2 | 3) { continue }
+            let is_known = found.any({ other => other.1.label.eq_ignore_ascii_case(label) })
+            if is_dull || is_known || value == "" || !page.github.is_safe(label) || !(level is 2 | 3) { continue }
             let is_useful = USEFUL.any({ useful => lower.starts_with(useful) })
-            found.push(Section { rank: level * 2 + (if is_useful { 0 } else { 1 }), name, anchor })
+            found.push((level * 2 + (if is_useful { 0 } else { 1 }), content.Stat { label, value }))
         }
     }
-    found.sort_by { a, b => a.rank.cmp(b.rank) }
-    let shown: Vec<content.Stat> = []
-    if of_kind(files, "readme").len() > 0 { shown.push(content.Stat { label: "README", value: "readme" }) }
+    found.sort_by { a, b => a.0.cmp(b.0) }
     let room = SECTIONS_WIDTH
-    for section in found {
-        let width = section.name.char_count()
+    for (_, section) in found {
+        let width = section.label.char_count()
         if width > room || shown.len() > SECTIONS { continue }
         room -= width
-        shown.push(content.Stat { label: section.name.clone(), value: section.anchor.clone() })
+        shown.push(section.clone())
     }
     shown
 }

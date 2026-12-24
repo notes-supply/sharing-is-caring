@@ -48,7 +48,7 @@ priv fn gist(route: str, anchor: str) -> content.Preview needs { web.Upstream } 
     let index = names.find_index({ name => anchor == "" || "file-${slug(name)}" == anchor }) ?? fail .Missing
     let url = "https://gist.githubusercontent.com/${parts[0]}/${parts[1]}/raw/"
     if parts.len() > 2 { url.push("${parts[2]}/") }
-    std.enc.push_percent(mut url, names[index], .Component)
+    url.push(encoded(names[index]))
     let details = content.GitHub { repo: owner, context: "Gist", code: source(web.send(code(url))?.body) }
     let about = words.excerpt(json.text(found, ["description"]) ?? "", 160, 1)
     preview(details, filename(names[index]), about, Author {}, words.seconds(json.text(found, ["created_at"]) ?? ""))
