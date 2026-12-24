@@ -73,9 +73,11 @@ pub fn Get.prefix(url: str, bytes: u64) -> Get {
     Get { url: "$url", header: .Some(("Range", "bytes=0-${bytes - 1}")), read: .First(bytes) }
 }
 
+pub fn Get.site(get: Get) -> str { get.url[..get.url.find_from("/", "https://".len()) ?? get.url.len()] }
+
 priv fn next(get: Get, status: u16, location: str) -> Option<Get> from {} {
     if get.moved || get.read is .Headers || !(status is 301 | 302 | 303 | 307 | 308) { return .None }
-    let site = get.url[..get.url.find_from("/", "https://".len()) ?? get.url.len()]
+    let site = get.site()
     let url = if location.starts_with("/") { "$site$location" } else { location.clone() }
     if !url.starts_with("$site/") { return .None }
     .Some(Get { url, moved: true, ..get.clone() })

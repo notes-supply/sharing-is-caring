@@ -44,7 +44,7 @@ priv fn origin_end(url: str) -> u64 {
 }
 
 pub fn redirect(v: Visit) -> Option<Answer> {
-    if v.method == "POST" || Crawler.from_agent(v.agent).is_some() { return .None }
+    if (v.method != "GET" && v.method != "HEAD") || Crawler.from_agent(v.agent).is_some() { return .None }
     let link = links.Link.parse(v.url[origin_end(v.url)..]) ?? return .None
     .Some(go(link.into_destination(v.agent), REMEMBER))
 }

@@ -62,10 +62,11 @@ export class PublicPost {
     const session = response.headers.get('cf-browser-session-id')
     if (session) ctx.waitUntil(env.BROWSER.closeSession(session))
     if (!response.ok) throw Error('Browser unavailable')
-    const { result } = await response.json()
-    const gone = result?.status === 404 || result?.status === 410
-    if (!gone && !result?.body) throw Error('Post unavailable')
-    const body = result.base64Encoded ? new TextDecoder().decode(Uint8Array.from(atob(result.body), c => c.charCodeAt(0))) : result.body
-    return { ...await this.read(id, gone ? denied : body), lasting: true }
+    const { status, body, base64Encoded } = (await response.json()).result ?? {}
+    const gone = status === 404 || status === 410
+    if (!gone && status >= 400 && status < 500) return this.read(id)
+    if (!gone && !body) throw Error('Post unavailable')
+    const tweet = base64Encoded ? new TextDecoder().decode(Uint8Array.from(atob(body), c => c.charCodeAt(0))) : body
+    return { ...await this.read(id, gone ? denied : tweet), lasting: true }
   }
 }

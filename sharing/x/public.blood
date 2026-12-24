@@ -91,6 +91,7 @@ pub fn Embed.parse(raw: str, id: str) -> Option<Embed> {
         link = "${piece["a href=\"".len()..piece.find("\">") ?? continue]}"
         text.push(link)
     }
+    if text == "" && media.is_empty() { return .None }
     let story = content.Story {
         language: if lang.len() > 2 && lang.byte(2) == '"' { .Some("${lang[..2]}") } else { .None },
         text: markup.decode_entities(text).trim(),
