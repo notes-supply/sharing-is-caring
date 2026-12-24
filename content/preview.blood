@@ -1,6 +1,6 @@
 namespace content
 
-pub const PARTIAL_S: u64 = 60
+priv const PARTIAL_S: u64 = 60
 priv const STALE_S: u64 = 3_600
 
 @derive(bind.Pack, std.Json)
@@ -71,6 +71,8 @@ pub struct Entry {
 
 @derive(Copy)
 pub struct OtherLayout {}
+
+pub fn Preview.partial(move preview: Preview) -> Preview { Preview { keep_s: PARTIAL_S, ..preview } }
 
 pub fn Preview.is_partial(preview: Preview) -> bool { preview.keep_s == PARTIAL_S }
 

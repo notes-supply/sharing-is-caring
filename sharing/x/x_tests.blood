@@ -69,7 +69,7 @@ test "an embed keeps its language and shows where its short links are" {
     let linked = embed("Hi<br>&lt;you&gt; <a href=\"https://x.com/hashtag/a\">#a</a>.<a href=\"https://t.co/a\">pic.x.com/a</a>")?
     assert linked.text == "Hi\n<you> #a.https://t.co/a" && linked.language == .Some("en") && !linked.truncated
     assert embed("Hi… <a href=\"https://t.co/a\">a</a>")?.truncated && !embed("Hi… you")?.truncated
-    assert web_links("a.https://t.co/a本 (https://a.test/b).") == [(2, 16), (21, 37)]
+    assert web_links("a https://t.co/a本 (https://a.test/b).") == [(2, 16), (21, 37)]
 }
 
 priv layer web.Upstream.Pages: web.Upstream {

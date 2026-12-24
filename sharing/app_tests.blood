@@ -19,7 +19,7 @@ test "a shared form opens the builder with its first link" {
     assert receive(Vec.filled(FORM_LIMIT + 1, 'x')).headers[0].1 == "/#share="
 }
 
-priv layer x.Posts.Never: x.Posts { fn find(_id: str) -> content.Preview fails { web.Refused } { fail .Timeout } }
+priv layer x.Posts.Never: x.Posts { fn find(_id: str) -> Option<content.Preview> fails { web.Refused } { fail .Timeout } }
 
 priv layer web.Upstream.Never: web.Upstream {
     fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> { [Result<web.Reply, web.Refused>.Err(.Offline) for _ in gets] }

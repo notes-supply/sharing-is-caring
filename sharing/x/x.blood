@@ -5,20 +5,25 @@ priv const MOST_LINKS: u64 = 8
 priv const EMBED: str = "https://publish.x.com/oembed?omit_script=1&url="
 
 pub shareable service Posts {
-    fn find(id: str) -> content.Preview fails { web.Refused };
+    fn find(id: str) -> Option<content.Preview> fails { web.Refused };
 }
 
 pub layer Posts.Unavailable: Posts {
-    fn find(_id: str) -> content.Preview fails { web.Refused } { fail .Offline }
+    fn find(_id: str) -> Option<content.Preview> fails { web.Refused } { .None }
 }
 
 pub fn fetch(id: str) -> content.Preview needs { web.Upstream, Posts } fails { web.Refused } {
-    let found = try Posts.find(id)
-    if found is .Err(why) && !why.is_gone() { from_pages(id, false)? } else { found? }
+    match move (try Posts.find(id)) {
+        .Ok(.Some(preview)) => preview,
+        .Ok(.None) => from_pages(id, false)?,
+        .Err(why) => if why.is_gone() { fail why } else { content.Preview.partial(from_pages(id, false)?) },
+    }
 }
 
 pub fn read(id: str, tweet: str) -> content.Preview needs { web.Upstream, std.sys.Clock } fails { web.Refused } {
-    provide { web.Upstream.Within(READ_MS) } { if tweet == "" { from_pages(id, false)? } else { from_tweet(id, tweet)? } }
+    provide { web.Upstream.Within(READ_MS) } {
+        if tweet == "" { content.Preview.partial(from_pages(id, false)?) } else { from_tweet(id, tweet)? }
+    }
 }
 
 priv fn from_tweet(id: str, tweet: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
@@ -27,10 +32,10 @@ priv fn from_tweet(id: str, tweet: str) -> content.Preview needs { web.Upstream 
     if !short.story.truncated { return short }
     let user = json.text(std.json.Cursor.new(tweet), ["user", "screen_name"]) ?? ""
     let page = web.text(web.Get { url: "$SITE$user/status/$id", ms: 1_500 }) ?? ""
-    let partial = content.Preview { keep_s: content.PARTIAL_S, ..short }
-    let .Some(story) = read_page(page, id) else { return partial }
-    if story.truncated { return partial }
-    parse(tweet, id, story.text, follow(story.text, id)) ?? partial
+    if read_page(page, id) is .Some(story) && !story.truncated {
+        if parse(tweet, id, story.text, follow(story.text, id)) is .Some(whole) { return whole }
+    }
+    content.Preview.partial(move short)
 }
 
 priv fn from_pages(id: str, is_quoted: bool) -> content.Preview needs { web.Upstream } fails { web.Refused } {
@@ -56,7 +61,7 @@ priv fn from_pages(id: str, is_quoted: bool) -> content.Preview needs { web.Upst
     }
     story.text = caption(story.text, shortened, other)
     story.language = embed.language
-    content.Preview { story, extra, keep_s: content.PARTIAL_S }
+    content.Preview { story, extra }
 }
 
 priv fn last_post(shortened: Shortened) -> Option<links.Link> {
