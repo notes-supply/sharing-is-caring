@@ -175,6 +175,22 @@ test "an OpenReview paper is read from dblp" {
     assert (try shown(.OpenReview, "a_B", [("dblp", "{\"results\":{\"bindings\":[]}}")])) is .Err(.Missing)
 }
 
+test "most damaged answers can still be read and none stops the preview" {
+    for (site, id, part, body) in [
+        (links.Research.Arxiv, "1706.03762", "//arxiv.org", ARXIV.clone()),
+        (links.Research.Arxiv, "1706.03762", "alphaxiv.org", ALPHAXIV.clone()),
+        (links.Research.PubMed, "42", "europepmc", EUROPE.clone()),
+        (links.Research.Pmc, "PMC49", "eutils", MEDLINE.clone()),
+    ] {
+        let read: u64 = 0
+        for i in 0..body.len() {
+            let damaged = "${body[..i]}é${body[i + 1..]}"
+            if (try shown(site, id, [("$part", damaged)])).is_ok() { read += 1 }
+        }
+        assert read > body.len() / 2
+    }
+}
+
 test "a version is the number after the last v" {
     assert versioned("1706.03762v7") == ("1706.03762", "7") && versioned("solv-int/9901001v3") == ("solv-int/9901001", "3")
     for id in ["1706.03762", "solv-int/9901001", "10.1101/123456", "v", ""] { assert versioned(id) == ("$id", "") }
