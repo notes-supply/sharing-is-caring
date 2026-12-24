@@ -50,7 +50,7 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
 priv fn state(ticket: std.json.Cursor) -> Option<content.State> {
     let is_completed = json.text(ticket, ["stateReason"]) == .Some("COMPLETED")
     match json.text(ticket, ["state"])? {
-        "OPEN" => .Some(.Open),
+        "OPEN" | "QUEUED" => .Some(.Open),
         "DRAFT" => .Some(.Draft),
         "MERGED" => .Some(.Merged),
         "CLOSED" => .Some(if is_completed { .Completed } else { .Closed }),

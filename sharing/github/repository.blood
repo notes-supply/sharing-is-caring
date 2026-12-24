@@ -98,9 +98,12 @@ priv fn of_kind(files: std.json.Cursor, kind: str) -> Vec<std.json.Cursor> {
 }
 
 priv fn license(files: std.json.Cursor) -> Option<str> {
-    let names = [json.text(file, ["tabName"]) ?? "" for file in of_kind(files, "license")]
-    let known = std.text.join([name.clone() for name in names if name != "" && name != "License"], " · ")
-    if known == "" { .None } else { .Some(known) }
+    let known: Vec<str> = []
+    for file in of_kind(files, "license") {
+        let name = json.text(file, ["tabName"]) ?? ""
+        if !(name is "" | "License") && !known.contains(name) { known.push(name) }
+    }
+    if known.is_empty() { .None } else { .Some(std.text.join(known, " · ")) }
 }
 
 priv fn sections(files: std.json.Cursor, repo: str) -> Vec<content.Stat> {
