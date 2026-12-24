@@ -1,157 +1,100 @@
 namespace cards
 
-priv const TEXT_WIDTH: i32 = 790
+priv const TEXT_WIDTH: f64 = 790.0
 
 pub struct Cover {
     priv owner: str
-    priv name: str
-    priv title: Style
-    priv body: Style
-    priv lines: Vec<str>
+    priv name: Block
+    priv text: Block
 }
 
 pub fn cover(story: content.Story, details: content.GitHub) -> Option<Cover> {
     let path = story.title.split_once("/") ?? return .None
-    if details.context != "GitHub"
-        || !sans(40, LIGHT).supports(story.title)
-        || sans(36, LIGHT).width(path.before) > 700
-        || story.text.len() > 420
-        || !sans(40, LIGHT).supports(story.text)
-        || words.has_link(story.text)
-    {
-        return .None
+    let name = fitted(path.after, WHITE, TEXT_WIDTH, [(84.0, 1), (72.0, 1), (60.0, 1), (50.0, 1)])
+    let text = fitted(story.text, LIGHT, TEXT_WIDTH, [(40.0, 4), (36.0, 5)])
+    let shown = Face.Sans.supports(story.title) && Face.Sans.supports(story.text) && !words.has_link(story.text)
+    if details.context != "GitHub" || !shown || !name.whole || !text.whole { return .None }
+    .Some(Cover { owner: path.before.clone(), name, text })
+}
+
+priv fn bright(color: u32) -> u32 {
+    let luminance = ((color >> 16 & 255) * 3 + (color >> 8 & 255) * 6 + (color & 255)) / 10
+    mix(color, 0xffffff, 155u32.saturating_sub(luminance).to_f64() / (256 - luminance).to_f64())
+}
+
+priv fn stat(metric: content.Metric, n: u64) -> Stat {
+    let icon: Icon = match metric {
+        .Stars => .Star,
+        .Forks => .Fork,
+        .Watchers => .Person,
+        .Tags => .Tag,
+        _ => .People,
     }
-    for px in [84i32, 72, 60, 50] {
-        let title = sans(px, WHITE)
-        if title.width(path.after) > TEXT_WIDTH { continue }
-        let plain = std.text.join(story.text.split_whitespace(), " ")
-        for (size, rows) in [(40i32, 4u64), (36, 5)] {
-            let body = sans(size, LIGHT)
-            let lines = wrap(story.text, body, TEXT_WIDTH, rows)
-            if std.text.join(lines, " ") == plain {
-                return .Some(Cover { owner: path.before.clone(), name: path.after.clone(), title, body, lines })
-            }
-        }
-        return .None
-    }
-    .None
+    let value = if n < 10_000 { words.exact(n) } else { words.compact(n) }
+    Stat { icon: .Some(icon), value, label: metric.label(n) }
 }
 
-priv fn highlight_color(color: u32) -> u32 {
-    let red = color >> 16 & 255
-    let green = color >> 8 & 255
-    let blue = color & 255
-    let luminance = (red * 3 + green * 6 + blue) / 10
-    let tint = 155u32.saturating_sub(luminance)
-    let room = std.num.max(255 - luminance, 1)
-    let lift = [c + (255 - c) * tint / room for c in [red, green, blue]]
-    lift[0] << 16 | lift[1] << 8 | lift[2]
-}
-
-priv fn Canvas.aside(mut c: Canvas, x: i32, end: i32, icon: Option<Icon>, value: str) -> i32 {
-    let style = sans(31, GREY)
-    let padding: i32 = if icon.is_some() { 108 } else { 62 }
-    if value.is_empty() || !style.supports(value) || x + padding + style.width(value) >= end { return x }
-    c.rect(x + 30, 55, 2, 36, RULE)
-    if icon is .Some(i) { c.icon(x + 62, 73, 34, ACCENT, i) }
-    c.text(x + padding, 73, style, value)
-}
-
-priv fn Canvas.cover(mut c: Canvas, cover: Cover, repo: content.Repository, bottom: i32) {
-    c.glow(1080, bottom)
-    let badge = c.badge("Repository", .Some(.Repo))
-    c.illustration(badge, bottom, REPO)
-    let x = c.text(PAD + 104, 73, sans(36, LIGHT), cover.owner)
-    if repo.branch is .Some(name) { x = c.aside(x, badge.left - 20, .Some(.Branch), name) }
-    if repo.license is .Some(name) { x = c.aside(x, badge.left - 20, .None, name) }
-    let rows = cover.lines.len()
-    let y: i32 = if rows == 0 { 216 } else if rows == 1 { 190 } else { 174 }
-    let _ = c.text(PAD - 2, y, cover.title, cover.name)
-    for i in 0..rows {
-        let line = if rows == 1 { 284 } else { 260 + (cover.body.px + 12) * i.to_i32() }
-        let _ = c.text(PAD, line, cover.body, cover.lines[i])
-    }
-    c.rect(PAD, bottom, c.right - PAD, 2, RULE)
-}
-
-priv fn Canvas.metrics(mut c: Canvas, repo: content.Repository, photos: bool, top: i32) {
-    let width = c.right - PAD - (if photos { 210 } else { 0 })
-    let metrics = repo.highlights()
-    let column = width / metrics.len().to_i32()
-    for i in 0..metrics.len() {
-        let (metric, n) = metrics[i]
-        let icon: Icon = match metric {
-            .Stars => .Star,
-            .Forks => .Fork,
-            .Contributors => .People,
-            .Watchers => .Person,
-            _ => .Tag,
-        }
-        let x = PAD + i.to_i32() * width / metrics.len().to_i32()
-        let _ = c.text(x, top + 59, sans(58, WHITE), if n < 10_000 { words.exact(n) } else { words.compact(n) })
-        c.icon(x, top + 118, 36, ACCENT, icon)
-        let label = metric.label(n)
-        let px: i32 = if sans(36, LIGHT).width(label) + 60 > column { 32 } else { 36 }
-        let _ = c.text(x + 48, top + 118, sans(px, LIGHT), label)
-    }
-}
-
-priv fn Canvas.legend(mut c: Canvas, languages: Vec<content.Language>, y: i32) {
-    let name = sans(35, LIGHT)
-    let number = sans(34, GREY)
+priv fn Canvas.languages(mut c: Canvas, languages: Vec<content.Language>, y: f64) {
+    let name = sans(35.0, LIGHT)
+    let number = sans(34.0, GREY)
     let x = PAD
-    for i in 0..std.num.min(languages.len(), 7) {
-        let lang = languages[i]
-        let percent = lang.percentage()
-        let hidden = languages.len() - i
-        let room = c.right - x - 50 - number.width(percent) - (if hidden > 1 { 100 } else { 0 })
-        if room < name.width(lang.name) && i > 0 || !name.supports(lang.name) {
-            let _ = c.text(x, y, number, "+$hidden")
-            return
+    for i in 0..languages.len() {
+        let language = languages[i]
+        let percent = language.percentage()
+        let more = languages.len() - i
+        let room = c.right - x - 50.0 - number.width(percent) - (if more > 1 { 100.0 } else { 0.0 })
+        if i > 0 && room < name.width(language.name) {
+            let _ = c.text(x, y, number, "+$more")
+            break
         }
-        c.dot(x + 12, y, 11, c.swatch(i, lang.color))
-        let end = c.text(x + 38, y, name, name.fit(lang.name, room, false))
-        x = c.text(end + 12, y, number, percent) + 44
+        c.dot(x + 12.0, y, 11.0, language.color)
+        let end = c.text(x + 38.0, y, name, name.fit(language.name, room, false))
+        x = c.text(end + 12.0, y, number, percent) + 44.0
     }
 }
 
-priv fn Canvas.distribution(mut c: Canvas, languages: Vec<content.Language>, y: i32) {
-    let width = c.right - PAD
-    let total: i32 = 0
-    for lang in languages { total += lang.tenths.to_i32() }
-    if total == 0 { return }
-    let used: i32 = 0
+priv fn Canvas.shares(mut c: Canvas, languages: Vec<content.Language>, top: f64) {
+    let total: u64 = 0
+    for language in languages { total += language.tenths.to_u64() }
+    let scale = (c.right - PAD) / std.num.max(total, 1).to_f64()
     let x = PAD
-    for i in 0..std.num.min(languages.len(), 7) {
-        used += languages[i].tenths.to_i32()
-        let end = PAD + (width * used + total / 2) / total
-        let gap = if used < total { std.num.min(4, (end - x) / 5) } else { 0 }
-        c.rect(x, y - 10, end - x - gap, 20, c.swatch(i, languages[i].color))
+    for language in languages {
+        let end = x + language.tenths.to_f64() * scale
+        let gap = if end < c.right { ((end - x) / 5.0).min(4.0) } else { 0.0 }
+        c.rect(x, top, end - x - gap, 20.0, language.color)
         x = end
     }
-    for dy in 0..10i32 {
-        let depth = dy.to_f32() + 0.5
-        let inset = 10 - (100.0 - depth * depth).sqrt().round().to_i32()
-        for row in [y + dy, y - 1 - dy] {
-            c.rect(PAD, row, inset, 1, BG)
-            c.rect(PAD + width - inset, row, inset, 1, BG)
-        }
-    }
+    c.path("M0 0H10A10 10 0 0 0 10 20H0Z", PAD, top, 1.0, PAPER)
+    c.path("M20 0H10A10 10 0 0 1 10 20H20Z", c.right - 20.0, top, 1.0, PAPER)
 }
 
 priv fn draw_repository(layout: Layout, cover: Option<Cover>, repo: content.Repository, avatars: Avatars) -> Canvas {
-    let top: i32 = 0
-    if cover is .Some(h) { top = std.num.max(264 + (h.body.px + 12) * h.lines.len().to_i32(), 355) }
-    let bottom = top + (if repo.languages.is_empty() { 138 } else { 248 })
-    let margin = if layout == .Gallery { 132 } else { PAD }
-    let c = Canvas.new(layout, bottom + margin, highlight_color(repo.color() ?? MINT))
-    if cover is .Some(h) { c.cover(h, repo, top) }
-    let owned = c.portraits(avatars, cover.is_some(), top + 88)
-    if !owned && cover.is_some() { c.icon(PAD + 10, 73, 64, WHITE, .Github) }
-    c.metrics(repo, !avatars.contributors.is_empty(), top)
+    let top = if cover is .Some(h) { (264.0 + h.text.height()).max(355.0) } else { 0.0 }
+    let bottom = top + (if repo.languages.is_empty() { 138.0 } else { 248.0 })
+    let c = Canvas.new(layout, bottom + (if layout == .Gallery { 132.0 } else { PAD }), bright(repo.color() ?? MINT))
+    if cover is .Some(h) {
+        c.glow(1080.0, top)
+        let center = c.badge("Repository", .Some(.Repo))
+        c.illustrate(REPO, center, top)
+        if !c.portrait(PAD, TOP, avatars.owner, 18.0, RULE) { c.icon(PAD + 10.0, TOP, 64.0, WHITE, .Github) }
+        let facts: Vec<Item> = []
+        if repo.branch is .Some(name) { facts.push(Item { icon: .Some(.Branch), text: name.clone(), ink: c.accent }) }
+        if repo.license is .Some(name) { facts.push(Item { text: name.clone() }) }
+        let _ = c.header(PAD + 104.0, TOP, h.owner, facts, center - 160.0)
+        let rows = h.text.lines.len()
+        c.block(PAD - 2.0, if rows == 0 { 216.0 } else if rows == 1 { 190.0 } else { 174.0 }, h.name)
+        c.block(PAD, if rows == 1 { 284.0 } else { 260.0 }, h.text)
+    }
+    let people = std.num.min(avatars.contributors.len(), 3)
+    c.columns(top, c.right - PAD - (if people > 0 { 210.0 } else { 0.0 }), [stat(m.0, m.1) for m in repo.highlights()])
+    let x = c.right - PORTRAIT
+    for i in 0..people {
+        let photo = avatars.contributors[people - 1 - i]
+        if c.portrait(x, top + 88.0, photo, PORTRAIT / 2.0, PAPER) { x -= 60.0 }
+    }
     if !repo.languages.is_empty() {
-        c.legend(repo.languages, top + 188)
-        c.distribution(repo.languages, bottom - 10)
+        c.languages(repo.languages, top + 188.0)
+        c.shares(repo.languages, bottom - 20.0)
     }
     c
 }

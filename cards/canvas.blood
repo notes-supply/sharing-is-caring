@@ -1,280 +1,167 @@
 namespace cards
 
-pub const WIDTH: i32 = 1280
-pub const PAD: i32 = 52
+pub const WIDTH: f64 = 1280.0
+pub const PAD: f64 = 52.0
 
-pub const BG: u8 = 0
-pub const RULE: u8 = 2
-pub const WHITE: u8 = 15
-pub const LIGHT: u8 = 31
-pub const GREY: u8 = 47
-pub const RED: u8 = 63
-pub const GOLD: u8 = 79
-pub const GREEN: u8 = 95
-pub const CYAN: u8 = 111
-pub const BLUE: u8 = 127
-pub const PURPLE: u8 = 143
-pub const PINK: u8 = 159
-pub const ACCENT: u8 = 175
-pub const DIM: u8 = 191
-priv const SWATCH: u8 = 176
-priv const GLOW: u8 = 192
-priv const TINT: u8 = 219
-
-pub const ART_WIDTH: i32 = 240
-priv const ART_HEIGHT: i32 = 208
-pub const MARK: i32 = 42
+pub const PAPER: u32 = 0x10121b
+pub const RULE: u32 = 0x2f3139
+pub const DIM: u32 = 0x6a728d
+pub const GREY: u32 = 0x929dbb
+pub const LIGHT: u32 = 0xc3cae0
+pub const WHITE: u32 = 0xf6f7ff
+pub const RED: u32 = 0xff8292
+pub const GOLD: u32 = 0xffc781
+pub const GREEN: u32 = 0x70e2ae
+pub const CYAN: u32 = 0x72dde4
+pub const BLUE: u32 = 0x87baff
+pub const PURPLE: u32 = 0xc1a2ff
+pub const PINK: u32 = 0xf69cd7
 
 @derive(Copy, Eq, bind.Pack, std.Json)
 pub enum Layout { Full, Gallery }
 
-@derive(Copy, Eq, std.EnumTag)
-pub enum Icon {
-    Github
-    Branch
-    CodeFile
-    Merge
-    Pull
-    Issue
-    Completed
-    Commit
-    Compare
-    Comment
-    Star
-    Fork
-    Repo
-    Tag
-    Person
-    Folder
-    File
-    Diff
-    Discussion
-    Code
-    People
-    ArrowLeft
-    Approved
-    Closed
-    Draft
-}
-
-@derive(Copy)
-pub struct Badge { pub left: i32, pub center: i32 }
-
 pub struct Canvas {
-    pub height: i32
-    pub right: i32
-    priv rows: Vec<u8>
-    priv palette: Vec<u8>
-    priv glyphs: Map<(Face, i32, u32), Mask>
+    pub height: f64
+    pub right: f64
+    pub accent: u32
+    priv paper: svg.Canvas
+    priv tools: svg.Context
 }
 
-pub fn Layout.right(layout: Layout, height: i32) -> i32 {
-    let visible = match layout {
-        .Full => WIDTH,
-        .Gallery => std.num.clamp(566 * height / 350, WIDTH * 566 / 600, WIDTH),
-    }
+pub fn Layout.right(layout: Layout, height: f64) -> f64 {
+    let visible = if layout == .Full { WIDTH } else { (height * 566.0 / 350.0).round().clamp(1207.0, WIDTH) }
     visible - PAD
 }
 
-priv fn push_mix(mut palette: Vec<u8>, color: u32, n: u32, max: u32) {
+pub fn mix(from: u32, to: u32, share: f64) -> u32 {
+    let out: u32 = 0
     for shift in [16u32, 8, 0] {
-        let from = (0x10121bu32 >> shift) & 255
-        let to = (color >> shift) & 255
-        palette.push(((from * (max - n) + to * n + max / 2) / max).to_u8())
-    }
-}
-
-priv fn palette(accent: u32) -> Vec<u8> {
-    let out = Vec.with_capacity<u8>(768)
-    for color in [
-        0xf6f7ffu32, 0xc3cae0, 0x929dbb, 0xff8292, 0xffc781, 0x70e2ae,
-        0x72dde4, 0x87baff, 0xc1a2ff, 0xf69cd7, accent, 0x6a728d,
-    ] {
-        for level in 0..16u32 { push_mix(mut out, color, level, 15) }
-    }
-    for level in 0..32u32 { push_mix(mut out, accent, level, 128) }
-    for level in 8..32u32 { push_mix(mut out, accent, level, 32) }
-    for level in 0..8u32 {
-        for shift in [16u32, 8, 0] {
-            let from = (accent >> shift) & 255
-            out.push((from + (255 - from) * level / 10).to_u8())
-        }
+        let a = (from >> shift & 255).to_f64()
+        let b = (to >> shift & 255).to_f64()
+        out |= (a + (b - a) * share).round().to_u32() << shift
     }
     out
 }
 
-priv fn shade(under: u8, ink: u8, alpha: u8) -> u8 {
-    if alpha == 15 { return ink }
-    if ink >= SWATCH && ink < SWATCH + 7 {
-        return if alpha < 4 { under } else if alpha < 12 { ink + 7 } else { ink }
-    }
-    if ink >= GLOW && under >= GLOW {
-        let a = alpha.to_u32()
-        return ((ink.to_u32() * a + under.to_u32() * (15 - a) + 7) / 15).to_u8()
-    }
-    let base = ink & 0xf0
-    let level = if under & 0xf0 == base {
-        under - base
-    } else if under >= GLOW {
-        (under - GLOW + 4) / 8
-    } else {
-        0
-    }
-    base + ((ink - base) * alpha + level * (15 - alpha) + 7) / 15
-}
+pub fn faint(ink: u32) -> u32 { mix(PAPER, ink, 0.13) }
 
-priv fn at(x: i32, y: i32) -> u64 { (y * (WIDTH + 1) + 1 + x).to_u64() }
+priv fn packed(ink: u32) -> u32 { 0xff000000 | (ink & 255) << 16 | ink & 0xff00 | ink >> 16 }
 
-pub fn Canvas.new(layout: Layout, height: i32, accent: u32) -> Canvas {
+pub fn Canvas.new(layout: Layout, height: f64, accent: u32) -> Canvas {
+    let (width, rows) = (WIDTH.to_u64(), height.to_u64())
+    let paper = svg.Canvas { width, height: rows, pixels: Vec.filled(width * 4 * rows, 0) }
+    svg.canvas_clear(mut paper, packed(PAPER))
     Canvas {
         height,
         right: layout.right(height),
-        rows: Vec.filled(((WIDTH + 1) * height).to_u64(), BG),
-        palette: palette(accent),
-        glyphs: Map.new(),
+        accent,
+        paper,
+        tools: svg.svg_context_new(),
     }
 }
 
-pub fn Canvas.rect(mut c: Canvas, x: i32, y: i32, w: i32, h: i32, ink: u8) {
-    let left = std.num.max(x, 0)
-    let right = std.num.min(x + w, WIDTH)
-    if left >= right { return }
-    for row in std.num.max(y, 0)..std.num.min(y + h, c.height) {
-        let span = c.rows.slice_mut(at(left, row), at(right, row))
-        span.fill(ink)
-    }
+priv fn Canvas.fill(mut c: Canvas, at: svg.Transform, ink: u32) {
+    svg.raster_fill_solid(mut c.paper, c.tools.path, at, .NonZero, packed(ink), mut c.tools.raster_sc)
 }
 
-priv fn Canvas.blend(mut c: Canvas, x: i32, y: i32, ink: u8, alpha: u8) {
-    if x < 0 || x >= WIDTH || y < 0 || y >= c.height { return }
-    let i = at(x, y)
-    c.rows[i] = shade(c.rows[i], ink, alpha)
+pub fn Canvas.path(mut c: Canvas, path: str, x: f64, y: f64, scale: f64, ink: u32) {
+    svg.parse_path_d(path, svg.Span { start: 0, end: path.len() }, mut c.tools.path)
+    c.fill(svg.Transform { a: scale, b: 0.0, c: 0.0, d: scale, e: x, f: y }, ink)
 }
 
-pub fn Canvas.round(mut c: Canvas, x: i32, y: i32, w: i32, h: i32, radius: i32, ink: u8) {
-    let r = std.num.min(radius, std.num.min(w / 2, h / 2))
-    c.rect(x, y + r, w, h - 2 * r, ink)
-    c.rect(x + r, y, w - 2 * r, r, ink)
-    c.rect(x + r, y + h - r, w - 2 * r, r, ink)
-    for i in 0..r {
-        let dy = (r - i).to_f32() - 0.5
-        for j in 0..r {
-            let dx = (r - j).to_f32() - 0.5
-            let cover = (r.to_f32() + 0.5 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0)
-            let alpha = (cover * 15.0).round().to_u8()
-            if alpha == 0 { continue }
-            for row in [y + i, y + h - 1 - i] {
-                c.blend(x + j, row, ink, alpha)
-                c.blend(x + w - 1 - j, row, ink, alpha)
-            }
-        }
-    }
+pub fn Canvas.round(mut c: Canvas, x: f64, y: f64, w: f64, h: f64, radius: f64, ink: u32) {
+    svg.build_rect_path(mut c.tools.path, x, y, w, h, radius, radius)
+    c.fill(svg.tf_identity(), ink)
 }
 
-pub fn Canvas.dot(mut c: Canvas, x: i32, y: i32, r: i32, ink: u8) {
-    c.round(x - r, y - r, 2 * r, 2 * r, r, ink)
+pub fn Canvas.rect(mut c: Canvas, x: f64, y: f64, w: f64, h: f64, ink: u32) {
+    let left = x.round()
+    let top = y.round()
+    c.round(left, top, (x + w).round() - left, (y + h).round() - top, 0.0, ink)
 }
 
-pub fn Canvas.glow(mut c: Canvas, width: i32, height: i32) {
-    for y in 0..height {
-        let levels = std.num.max(31 * (height - y) * (height - y) / height / height, 1)
-        let from: i32 = 0
-        for level in 0..levels {
-            let to = ((level + 1) * width + levels - 1) / levels
-            c.rect(WIDTH - width + from, y, to - from, 1, GLOW + level.to_u8())
-            from = to
-        }
-    }
+pub fn Canvas.dot(mut c: Canvas, x: f64, y: f64, r: f64, ink: u32) { c.round(x - r, y - r, 2.0 * r, 2.0 * r, r, ink) }
+
+pub fn Canvas.icon(mut c: Canvas, x: f64, y: f64, px: f64, ink: u32, icon: Icon) {
+    c.path(ICONS[icon.tag()], x, y - px / 2.0, px / 16.0, ink)
 }
 
-pub fn Canvas.glyph(mut c: Canvas, x: i32, y: i32, style: Style, ch: u32) {
-    let slot = c.glyphs.index_of_opt((style.face, style.px, ch))
-        ?? c.glyphs.put((style.face, style.px, ch), Mask.new(style, ch))
-    let mask = c.glyphs.values_view()[slot]
-    let left = x + mask.left
-    if mask.width == 0 || left < 0 || left + mask.width.to_i32() > WIDTH { return }
-    for i in 0..mask.alpha.len() / mask.width {
-        let row = y + mask.top + i.to_i32()
-        if row < 0 || row >= c.height { continue }
-        let line = mask.alpha[i * mask.width..(i + 1) * mask.width]
-        let under = c.rows.slice_mut(at(left, row), at(left, row) + mask.width)
-        for j in 0..mask.width {
-            if line[j] > 0 { under[j] = shade(under[j], style.ink, line[j]) }
-        }
-    }
-}
-
-pub fn Style.baseline(style: Style, center: i32) -> i32 { center + (style.px * 36 + 50) / 100 }
-
-pub fn Canvas.text(mut c: Canvas, x: i32, center: i32, style: Style, s: str) -> i32 {
-    let pen = x.to_f32()
-    let y = style.baseline(center)
+pub fn Canvas.text(mut c: Canvas, x: f64, center: f64, style: Style, s: str) -> f64 {
+    let y = (center + style.px * 0.36).round()
+    let pen = x
     for ch in s.chars() {
-        c.glyph(pen.round().to_i32(), y, style, ch)
-        pen += style.advance(ch)
+        let i = style.face.glyph(ch) ?? continue
+        c.path(GLYPHS[i].path, pen, y, style.px / 1000.0, style.ink)
+        pen += GLYPHS[i].advance.to_f64() * style.px / 1000.0
     }
-    pen.round().to_i32()
+    pen
 }
 
-pub fn Canvas.icon(mut c: Canvas, x: i32, y: i32, px: i32, ink: u8, icon: Icon) {
-    c.glyph(x, y, Style { face: .Icon, px, ink }, 0xe000 + icon.tag().to_u32())
-}
-
-pub fn Canvas.badge(mut c: Canvas, label: str, icon: Option<Icon>) -> Badge {
-    let style = sans(32, ACCENT)
-    let gap: i32 = if icon.is_some() { 50 } else { 0 }
-    let content = style.width(label) + gap
-    let width = std.num.max(content + 60, 184)
-    let left = c.right - width
-    let center = left + width / 2
-    c.round(left, 39, width, 68, 34, TINT)
-    let x = center - content / 2
-    if icon is .Some(i) { c.icon(x, 73, 34, ACCENT, i) }
-    let _ = c.text(x + gap, 73, style, label)
-    Badge { left, center }
-}
-
-pub fn Canvas.illustration(mut c: Canvas, badge: Badge, bottom: i32, art: [u8]) {
-    let left = badge.center - ART_WIDTH / 2
-    let top = (bottom + 107 - ART_HEIGHT) / 2
-    let ink = std.compress.deflate.inflate_raw(art, (ART_WIDTH * ART_HEIGHT).to_u64()) ?? []
-    let width = ART_WIDTH.to_u64()
-    for i in 0..ink.len() / width {
-        let line = ink[i * width..(i + 1) * width]
-        let start = at(left, top + i.to_i32())
-        let under = c.rows.slice_mut(start, start + std.num.min(ART_WIDTH, WIDTH - left).to_u64())
-        for j in 0..under.len() { under[j] = std.num.max(under[j], line[j]) }
+pub fn Canvas.image(mut c: Canvas, x: f64, y: f64, drawn: image.Image) {
+    let width = drawn.w.to_u64()
+    for i in 0..drawn.pixels.len() / 4 {
+        let at = ((y.to_u64() + i / width) * c.paper.width + x.to_u64() + i % width) * 4
+        let alpha = drawn.pixels[i * 4 + 3].to_u32()
+        for j in 0..3u64 {
+            let under = c.paper.pixels[at + j].to_u32() * (255 - alpha)
+            c.paper.pixels[at + j] = ((drawn.pixels[i * 4 + j].to_u32() * alpha + under + 127) / 255).to_u8()
+        }
     }
 }
 
-pub fn Canvas.mark(mut c: Canvas, x: i32, y: i32, side: i32, first: u64, colors: [u8], data: [u8]) {
-    c.palette.copy_from_slice(first * 3, colors, 0, colors.len())
-    let ink = std.compress.deflate.inflate_raw(data, (side * side).to_u64()) ?? []
-    for i in 0..ink.len() {
-        if ink[i] != BG { c.rows[at(x + i.to_i32() % side, y - side / 2 + i.to_i32() / side)] = ink[i] }
+pub fn Canvas.svg(mut c: Canvas, drawing: str, x: f64, y: f64, w: f64, h: f64) {
+    let view = svg.probe_svg_viewport(drawing, w.to_u64(), h.to_u64()) ?? return
+    view.root_tf = svg.tf_mul(svg.tf_translate(x, y), view.root_tf)
+    svg.render_svg_into(drawing, view, 0, false, mut c.paper, mut c.tools)
+}
+
+pub fn Canvas.art(mut c: Canvas, drawing: str, x: f64, y: f64, w: f64, h: f64) {
+    let tinted = ""
+    for part in drawing.split("#") {
+        if !tinted.is_empty() { tinted.push("#") }
+        if part.skip_bytes(0, std.text.is_ascii_hexdigit) != 6 {
+            tinted.push(part)
+            continue
+        }
+        let level = (std.num.parse_u64_radix(part[..2], 16) ?? 0).to_f64() / 224.0
+        let color = if level < 1.0 { mix(PAPER, c.accent, level) } else { mix(c.accent, 0xffffff, (level - 1.0) * 5.0) }
+        tinted.push("${std.text.fmt_hex_u64(color.to_u64(), 6)}${part[6..]}")
     }
+    c.svg(tinted, x, y, w, h)
 }
 
-pub fn Canvas.language(mut c: Canvas, x: i32, y: i32, name: str) -> bool {
-    for i in 0..LANGUAGES.len() {
-        if LANGUAGES[i] != name { continue }
-        let data = LANGUAGE_MARKS[LANGUAGE_STARTS[i].to_u64()..LANGUAGE_STARTS[i + 1].to_u64()]
-        c.mark(x, y, MARK, 224, LANGUAGE_COLORS, data)
-        return true
+pub fn Canvas.glow(mut c: Canvas, width: f64, height: f64) { c.art(GLOW, WIDTH - width, 0.0, width, height) }
+
+pub fn Canvas.mark(mut c: Canvas, x: f64, y: f64, side: f64, name: str) -> bool {
+    let i = MARKS[..].find_index({ mark => mark.0 == name }) ?? return false
+    c.svg(MARKS[i].1, x, y - side / 2.0, side, side)
+    true
+}
+
+priv fn chunk(mut out: Vec<u8>, name: [u8; 4], data: [u8]) {
+    out.push_u32_be(data.len().to_u32())
+    let start = out.len()
+    out.push_bytes(name)
+    out.push_bytes(data)
+    let crc = std.hash.crc32(out[start..])
+    out.push_u32_be(crc)
+}
+
+// https://www.w3.org/TR/png-3/#11IHDR
+pub fn Canvas.png(move c: Canvas) -> Vec<u8> {
+    let (width, height) = (c.paper.width, c.paper.height)
+    let header: Vec<u8> = []
+    header.push_u32_be(width.to_u32())
+    header.push_u32_be(height.to_u32())
+    header.push_bytes(b"\x08\x06\x00\x00\x00")
+    let rows = Vec.with_capacity_u8((width * 4 + 1) * height)
+    for y in 0..height {
+        rows.push(0)
+        rows.push_bytes(c.paper.pixels[y * width * 4..(y + 1) * width * 4])
     }
-    false
-}
-
-pub fn Canvas.swatch(mut c: Canvas, i: u64, color: u32) -> u8 {
-    let ink = SWATCH.to_u64() + i
-    let pair: Vec<u8> = []
-    push_mix(mut pair, color, 1, 1)
-    push_mix(mut pair, color, 1, 2)
-    c.palette.copy_from_slice(ink * 3, pair, 0, 3)
-    c.palette.copy_from_slice((ink + 7) * 3, pair, 3, 3)
-    ink.to_u8()
-}
-
-pub fn Canvas.png(c: Canvas) -> Vec<u8> {
-    encode_png(WIDTH.to_u32(), c.height.to_u32(), c.palette, c.rows)
+    let out: Vec<u8> = b"\x89PNG\r\n\x1a\n"
+    chunk(mut out, b"IHDR", header)
+    chunk(mut out, b"IDAT", std.compress.deflate.deflate_zlib_level(rows, 1))
+    chunk(mut out, b"IEND", [])
+    out
 }

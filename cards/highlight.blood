@@ -1,9 +1,23 @@
 namespace cards
 
 @derive(Copy)
-pub struct Cell { pub ch: u32, pub ink: u8 }
+pub struct Cell { pub ch: u32, pub ink: u32 }
 
-priv fn word_ink(word: str, next: u8) -> u8 {
+pub struct Run { pub at: f64, pub text: str, pub ink: u32 }
+
+pub fn runs(cells: Vec<Cell>) -> Vec<Run> {
+    let out: Vec<Run> = []
+    for i in 0..cells.len() {
+        let cell = cells[i]
+        if cell.ch == ' ' { continue }
+        let joined = i > 0 && cells[i - 1].ch != ' ' && cells[i - 1].ink == cell.ink
+        if !joined { out.push(Run { at: i.to_f64(), text: "", ink: cell.ink }) }
+        out[out.len() - 1].text.push_scalar(cell.ch)
+    }
+    out
+}
+
+priv fn word_ink(word: str, next: u8) -> u32 {
     match word {
         "fn" | "priv" | "pub" | "mod" | "needs" | "namespace" | "use" | "impl" | "trait" | "where"
         | "as" | "if" | "then" | "else" | "while" | "for" | "of" | "in" | "is" | "try" | "throw"
@@ -33,15 +47,17 @@ priv fn word_ink(word: str, next: u8) -> u8 {
 
 priv fn is_word(c: u8) -> bool { std.text.is_ascii_alnum(c) || c == '_' || c == '$' }
 
-priv fn token(s: str, at: u64, syntax: str) -> (u64, u8) {
-    let hash = syntax is "py" | "ruby" | "bash" | "yaml" | "toml" | "elixir" | "php" | "dockerfile"
-    let dash = syntax is "sql" | "lua"
+priv fn token(s: str, at: u64, syntax: str) -> (u64, u32) {
     let c = s.byte(at)
-    if hash && c == '#' || !hash && s.matches_at(at, "//") || dash && s.matches_at(at, "--") || s.matches_at(at, "<!--") {
-        return (s.len(), GREY)
+    let comment = match syntax {
+        "py" | "ruby" | "bash" | "yaml" | "toml" | "elixir" | "dockerfile" | "cmake" | "nix" | "r"
+        | "perl" | "powershell" | "julia" | "coffeescript" | "graphql" => "#",
+        "sql" | "lua" | "haskell" => "--",
+        _ => "//",
     }
+    if s.matches_at(at, comment) || syntax == "php" && c == '#' { return (s.len(), GREY) }
     if s.matches_at(at, "/*") {
-        return (if (try s.find_from("*/", at)) is .Ok(i) { i + 2 } else { s.len() }, GREY)
+        return (if (try s.find_from("*/", at + 2)) is .Ok(i) { i + 2 } else { s.len() }, GREY)
     }
     if c == '"' || c == '\'' || c == '`' {
         let escaped = false

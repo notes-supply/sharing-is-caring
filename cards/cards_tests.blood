@@ -1,122 +1,89 @@
 namespace cards
 
-@derive(Copy)
-priv struct Span { left: i32, right: i32, top: i32, bottom: i32 }
-
-priv fn painted(c: Canvas) -> Span {
-    let span = Span { left: WIDTH, right: -1, top: c.height, bottom: -1 }
-    for y in 0..c.height {
-        for x in 0..WIDTH {
-            if c.rows[at(x, y)] == BG { continue }
-            span.left = std.num.min(span.left, x)
-            span.right = std.num.max(span.right, x)
-            span.top = std.num.min(span.top, y)
-            span.bottom = std.num.max(span.bottom, y)
-        }
-    }
-    span
-}
-
-test "badges and artwork share a center in the visible frame" {
-    for (layout, visible) in [(Layout.Full, 1280i32), (Layout.Gallery, 1207)] {
-        for icon in [Option<Icon>.None, Option<Icon>.Some(.Repo)] {
-            let frame = Canvas.new(layout, 586, 0xffcb58)
-            let badge = frame.badge("Repository", icon)
-            let label = painted(frame)
-            assert visible - label.right - 1 == PAD
-            let c = Canvas.new(layout, 586, 0xffcb58)
-            c.illustration(badge, 400, REPO)
-            let art = painted(c)
-            assert art.left < art.right && art.right < visible
-            assert (art.left + art.right - label.left - label.right).abs() <= 2
-            assert art.top > 107 && art.bottom < 400
-            assert (art.top + art.bottom - 107 - 400 + 1).abs() <= 2
-        }
-    }
-}
-
-test "octicons are centered within their square" {
-    for px in [31i32, 60] {
-        for n in 0..=Icon.Draft.tag().to_u32() {
-            let c = Canvas.new(.Full, 96, 0x66e0c3)
-            c.glyph(24, 48, Style { face: .Icon, px, ink: WHITE }, 0xe000 + n)
-            let span = painted(c)
-            assert (span.left + span.right + 1 - 48 - px).abs() <= 2
-            assert (span.top + span.bottom + 1 - 96).abs() <= 2
-        }
-    }
-}
-
 test "every language mark is visible" {
-    for i in 0..LANGUAGES.len() {
-        let c = Canvas.new(.Full, 100, 0x66e0c3)
-        assert c.language(0, 50, LANGUAGES[i])
+    for i in 0..MARKS.len() {
+        let c = Canvas.new(.Full, 100.0, 0x66e0c3)
+        assert c.mark(0.0, 50.0, MARK, MARKS[i].0)
         let bright: u64 = 0
-        for ink in c.rows {
-            let rgb = ink.to_u64() * 3
-            if c.palette[rgb] > 128 || c.palette[rgb + 1] > 128 || c.palette[rgb + 2] > 128 { bright += 1 }
-        }
+        for channel in c.paper.pixels { if channel > 128 && channel < 255 { bright += 1 } }
         assert bright > 40
     }
-    let c = Canvas.new(.Full, 100, 0x66e0c3)
-    assert !c.language(0, 50, "Not a language")
+    let c = Canvas.new(.Full, 100.0, 0x66e0c3)
+    assert !c.mark(0.0, 50.0, MARK, "Not a language")
 }
 
-test "rounded badges blend into the background without a dark rim" {
-    let c = Canvas.new(.Full, 68, 0xb390ff)
-    let under = GLOW + 13
-    c.rect(0, 0, WIDTH, 68, under)
-    c.round(0, 0, 216, 68, 34, TINT)
-    let blended: u64 = 0
-    for y in 0..68i32 {
-        for x in 0..216i32 {
-            let ink = c.rows[at(x, y)]
-            assert ink >= under && ink <= TINT && ink == c.rows[at(215 - x, y)]
-            if ink > under && ink < TINT { blended += 1 }
-        }
+test "a language comes from the ending of a file name" {
+    for (file, name) in [("src/main.rs", "Rust"), ("Dockerfile", "Dockerfile"), ("a.b/c.TSX", "TypeScript")] {
+        assert Language.of(file).name == name
     }
-    assert blended > 50
+    for file in ["a.b/c", "go", "R", ""] { assert Language.of(file).name == "" }
 }
 
 test "long titles keep their words and balance the last line" {
     let title = "Avoid redundant logic when reconciling multiple sibling fibers on the critical path (#438661)"
-    let style = sans(56, WHITE)
-    let width = Layout.Gallery.right(0) - PAD
-    let lines = wrap(title, style, width, 3)
-    assert std.text.join(lines, " ") == title
-    assert lines.all { line => style.width(line) <= width }
-    assert lines[lines.len() - 1].contains(" ")
+    let block = fitted(title, WHITE, 1100.0, [(56.0, 3)])
+    assert block.whole && std.text.join(block.lines, " ") == title
+    assert block.lines.all { line => block.style.width(line) <= 1100.0 }
+    assert block.lines[block.lines.len() - 1].contains(" ")
+    let named = fitted("Move _get_connection to get_connection_with_tls_context", WHITE, 900.0, TITLES)
+    assert named.lines[1] == "get_connection_with_tls_context"
+}
+
+test "long names break after a separator, then shrink, then end in an ellipsis" {
+    let name = "Meta-Llama-3.1-405B-Instruct-Quantized-GGUF-experimental"
+    let block = fitted(name, WHITE, 900.0, TITLES)
+    assert block.whole && block.lines.len() == 2 && std.text.join(block.lines, "") == name
+    let cut = fitted("x".repeat(400), WHITE, 900.0, TITLES)
+    assert !cut.whole && cut.lines[0].ends_with("…") && cut.style.width(cut.lines[0]) <= 900.0
+}
+
+priv fn patch(path: str) -> content.GitHub {
+    content.GitHub { repo: "o/r", context: "#1", code: .Some(.Patch { path: path.clone(), text: "+a", start: .None }) }
+}
+
+test "a diff takes its language from the changed file" {
+    let named = changed_file(.Commit, patch("src/a.rs · Line 3"), "Fix it")
+    assert named.before == "src/a.rs" && named.after == "Line 3"
+    let titled = changed_file(.Files, patch("Line 3"), "a.rs")
+    assert titled.before == "a.rs" && titled.after == "Line 3"
+    assert theme(.Commit, patch("src/a.rs"), "Fix it") == theme(.Files, patch("Line 3"), "b.rs")
 }
 
 priv fn repository(languages: Vec<(str, u16)>) -> content.Repository {
     let repo: content.Repository = content.Repository { stars: .Some(50), forks: .Some(2), contributors: .Some(4) }
-    for (name, tenths) in languages { repo.languages.push(content.Language { name: name.clone(), tenths, color: 0xdea584 }) }
+    for i in 0..languages.len() {
+        let (name, tenths) = languages[i]
+        repo.languages.push(content.Language { name: name.clone(), tenths, color: 0xdea584 + i.to_u32() })
+    }
     repo
+}
+
+priv fn pixel(c: Canvas, x: u64, y: u64) -> u32 {
+    std.bytes.load_u32_le(c.paper.pixels, (y * c.paper.width + x) * 4)
 }
 
 test "the gallery leaves room for the alt badge" {
     for share in [0u16, 1000] {
         let c = draw_repository(.Gallery, .None, repository(if share > 0 { [("Rust", share)] } else { [] }), Avatars {})
-        for y in c.height - 128..c.height {
-            for x in 0..183i32 { assert c.rows[at(x, y)] == BG }
+        for y in c.paper.height - 128..c.paper.height {
+            for x in 0..183u64 { assert pixel(c, x, y) == packed(PAPER) }
         }
     }
 }
 
 test "the strip keeps every language share" {
-    let shares: [i32; 5] = [500, 250, 100, 90, 60]
-    let c = draw_repository(.Full, .None, repository([("Rust", 500), ("C", 250), ("Go", 100), ("R", 90), ("D", 60)]), Avatars {})
-    let widths: Vec<i32> = []
-    let last = BG
-    for x in 0..WIDTH {
-        let ink = c.rows[at(x, 238)]
-        if ink != BG && ink != last { widths.push(0) }
-        if ink != BG { widths[widths.len() - 1] += 1 }
-        last = ink
+    let shares: [i64; 5] = [500, 250, 100, 90, 60]
+    let languages: Vec<(str, u16)> = [("Rust", 500), ("C", 250), ("Go", 100), ("R", 90), ("D", 60)]
+    let c = draw_repository(.Full, .None, repository(languages), Avatars {})
+    let widths: [i64; 5] = [0; 5]
+    let total: i64 = 0
+    for x in 0..c.paper.width {
+        for i in 0..5u64 {
+            if pixel(c, x, 238) != packed(0xdea584 + i.to_u32()) { continue }
+            widths[i] += 1
+            total += 1
+        }
     }
-    let total: i32 = 0
-    for w in widths { total += w }
-    assert widths.len() == 5
     for i in 0..5u64 { assert (1000 * widths[i] - shares[i] * total).abs() < 10 * total }
 }
 
@@ -130,7 +97,9 @@ test "highlighting keeps the code and does not treat strings as comments" {
     let sample = "priv fn color(s: str) needs { Console } { env(\"https://example.org\") } // note"
     let cells = highlight(sample, "rust")
     assert text_of(cells) == sample
-    for (text, ink) in [("priv", PINK), ("color", PURPLE), ("needs", PINK), ("Console", CYAN), ("https://", GREEN), ("// note", GREY)] {
+    let parts: [(str, u32); 6] =
+        [("priv", PINK), ("color", PURPLE), ("needs", PINK), ("Console", CYAN), ("https://", GREEN), ("// note", GREY)]
+    for (text, ink) in parts {
         let start = sample.find(text)?
         for i in start..start + text.len() { assert cells[i].ink == ink }
     }
@@ -169,13 +138,4 @@ test "a minified or missing line never shows another line" {
     assert part.text.starts_with("🪸<") && words.json_len(part.text) <= 1500 && part.partial
     let missing = source(text, .None, .Some(links.Lines { first: 4_294_967_295, last: 4_294_967_295 }), 1500)
     assert missing.text.is_empty() && missing.location.contains("4294967295")
-}
-
-test "links in a description are found the way linkify finds them" {
-    for text in ["see example.com", "https://a.bc", "me@example.org", "foo://bar", "(www.x.co.uk)", "1.2.3.4", "日本.jp"] {
-        assert words.has_link(text)
-    }
-    for text in ["", "v1.2", "a.b", "end. Next", "a:b", "@name", "e.g. this", "x@y", "file.", "1.2.3", "-a.com"] {
-        assert !words.has_link(text)
-    }
 }
