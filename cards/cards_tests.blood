@@ -26,6 +26,8 @@ test "long titles keep their words and balance the last line" {
     assert block.whole && std.text.join(block.lines, " ") == title
     assert block.lines.all { line => block.style.width(line) <= 1100.0 }
     assert block.lines[block.lines.len() - 1].contains(" ")
+    let named = fitted("Move _get_connection to get_connection_with_tls_context", WHITE, 900.0, TITLES)
+    assert named.lines[1] == "get_connection_with_tls_context"
 }
 
 test "long names break after a separator, then shrink, then end in an ellipsis" {

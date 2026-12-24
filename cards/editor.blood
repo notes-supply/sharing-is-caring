@@ -36,8 +36,8 @@ priv fn patch_rows(text: str, start: Option<content.Start>, syntax: str) -> Vec<
         let cells = highlight(if marked { line[1..] } else { line[..] }, syntax)
         margin = std.num.min(margin, indent(cells) ?? margin)
         rows.push(Row { number: if start.is_some() { .Some(number) } else { .None }, kind, cells })
-        if kind != .Add { next.old += 1 }
-        if kind != .Delete { next.new += 1 }
+        if kind != .Add { next.old = next.old.saturating_add(1) }
+        if kind != .Delete { next.new = next.new.saturating_add(1) }
     }
     for row in mut rows { row.cells.drop_front(std.num.min(margin, row.cells.len())) }
     rows

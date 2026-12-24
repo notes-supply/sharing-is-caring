@@ -63,7 +63,7 @@ priv fn draw_directory(layout: Layout, story: content.Story, details: content.Gi
     let columns: u64 = if files.len() > 6 { 2 } else { 1 }
     let rows = (files.len() + columns - 1) / columns
     let c = Canvas.new(layout, HEADER + FOOTER + 60.0 + rows.to_f64() * 68.0, 0x7dbaff)
-    let _ = c.file_header(details, story.title)
+    let _ = c.file_header(details, story.title.strip_suffix("/") ?? story.title)
     let width = (c.right - PAD) / columns.to_f64()
     for i in 0..files.len() {
         let file = files[i]
