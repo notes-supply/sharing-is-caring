@@ -11,6 +11,8 @@ priv fn paper_shown(head: markup.Head) -> Option<str> {
     head.property("citation_arxiv_id")
 }
 
+priv fn paragraphs(raw: str) -> str { words.joined([flat(part) for part in raw.split("\n\n")], "\n\n") }
+
 priv fn from_arxiv(page: str, id: str) -> Option<Record> {
     let head = markup.head(page, HEAD_BYTES)
     let shown = paper_shown(head)?
@@ -18,28 +20,30 @@ priv fn from_arxiv(page: str, id: str) -> Option<Record> {
     let title = flat(head.property("citation_title") ?? head.property("og:title") ?? "")
     let published = date(head.property("citation_date") ?? "")
     let revised = date(head.property("citation_online_date") ?? "")
-    let reference = cell(page, "Journal&nbsp;reference")
+    let journal = cell(page, "reference:</td>")
+    let comments = cell(page, "class=\"tablecell comments").replace("this https URL", "").replace("this http URL", "")
+    let authors = head.meta.filter { tag => tag.attr("name") == .Some("citation_author") }
     let paper = content.Paper {
-        authors: [given_first(tag.attr("content") ?? "") for tag in head.meta if tag.attr("name") == .Some("citation_author")]
-        venue: "${after(reference, "$title. In ") ?? reference}"
+        authors: [given_first(tag.attr("content") ?? "") for tag in authors]
+        venue: "${after(journal, "$title. In ") ?? journal}"
         kind: "Preprint"
-        topics: [flat(topic) for topic in cell(page, "Subjects").split(";")]
+        topics: filled([flat(topic) for topic in cell(page, "class=\"tablecell subjects").split(";")])
+        facts: [
+            shown[id.len()..].clone(),
+            if revised == "" || revised == published { "" } else { "Revised $revised" },
+            std.text.trim_matches(comments, " :,"),
+        ]
         doi: head.property("citation_doi")
+        date: published
     }
-    let comments = cell(page, "Comments").replace("this https URL", "").replace("this http URL", "")
-    let version = shown[id.len()..].clone()
-    let revision = if revised == "" || revised == published { "" } else { "Revised $revised" }
-    paper.facts = [version, revision, std.text.trim_matches(comments, " :,")]
-    paper.date = published
     add_copies(mut paper, id)
     add_projects(mut paper, page)
-    .Some(Record { title, text: paragraphs(head.property("citation_abstract") ?? head.property("og:description") ?? ""), paper })
+    let text = paragraphs(head.property("citation_abstract") ?? head.property("og:description") ?? "")
+    .Some(Record { title, text, paper })
 }
 
-priv fn paragraphs(raw: str) -> str { joined([flat(part) for part in raw.split("\n\n")], "\n\n") }
-
-priv fn cell(page: str, label: str) -> str {
-    let row = after(page, "$label:</td>") ?? return ""
+priv fn cell(page: str, mark: str) -> str {
+    let row = after(after(page, mark) ?? "", ">") ?? return ""
     markup.plain_text(row[..row.find("</td>") ?? return ""])
 }
 
@@ -51,7 +55,6 @@ priv fn add_copies(mut paper: content.Paper, id: str) {
 priv fn add_projects(mut paper: content.Paper, page: str) {
     let about = after(page, "<div id=\"abs\"") ?? return
     for url in markup.links(about[..about.find("<div class=\"submission-history\"") ?? about.len()]) {
-        if !url.starts_with("https://") { continue }
         if url.starts_with("https://arxiv.org/html/") { paper.link("HTML", url) }
         let link = links.Link.parse(url) ?? continue
         match link.post {
@@ -66,10 +69,13 @@ priv fn from_alphaxiv(page: str, id: str) -> Option<Record> {
     let (name, version) = versioned(id)
     let head = markup.head(page, HEAD_BYTES)
     if paper_shown(head)? != name { return .None }
+    let edition = versioned((head.property("citation_pdf_url") ?? "").replace(".pdf", "")).1
+    if version != "" && version != edition { return .None }
     let found = overview(page, head, id, name)
     if version != "" {
-        if !(head.property("citation_pdf_url") ?? "").ends_with("/$id.pdf") { return .None }
         found = Record { media: found.media, notes: found.notes }
+    } else if edition != "" {
+        found.paper.facts.push("v$edition")
     }
     add_copies(mut found.paper, id)
     found.paper.link("alphaXiv", home(.AlphaXiv, id))
@@ -87,16 +93,22 @@ priv fn from_alphaxiv_slug(page: str, id: str) -> Option<Record> {
 
 priv fn overview(page: str, head: markup.Head, id: str, name: str) -> Record {
     let article = scholarly_article(page, name) ?? std.json.Cursor.new("{}")
+    let activity = words.joined([
+        counted(citations(page, name), "citation"),
+        counted(interactions(article, "ViewAction"), "view"),
+        counted(interactions(article, "LikeAction"), "like"),
+        counted(json.count(article, ["commentCount"]), "comment"),
+    ], " · ")
     Record {
         title: flat(head.property("citation_title") ?? text(article, ["headline"]))
         text: paragraphs(text(article, ["abstract"]))
         paper: content.Paper {
-            authors: [flat(text(author, ["name"])) for author in json.items(article, ["author"], std.u64.MAX)]
+            authors: people(article, ["author"], "givenName", "familyName")
             date: date(text(article, ["datePublished"]))
             kind: "Preprint"
         }
-        notes: [activity(article, citations(page, name))]
-        media: overview_media(page, head, id, name)
+        notes: [if activity == "" { "" } else { "$activity on alphaXiv" }]
+        media: picture(page, (head.property("og:image") ?? "").replace("/$name.png", "/$id.png"))
     }
 }
 
@@ -107,40 +119,29 @@ priv fn scholarly_article(page: str, name: str) -> Option<std.json.Cursor> {
     while (try page.find_from(mark, at)) is .Ok(start) {
         at = start + mark.len()
         let data = std.json.Cursor.new(source[at..])
-        if text(data, ["@type"]) == "ScholarlyArticle" && text(data, ["citation", "identifier"]) == name { return .Some(data) }
+        if text(data, ["citation", "identifier"]) == name { return .Some(data) }
     }
     .None
 }
 
 priv fn citations(page: str, name: str) -> Option<u64> {
-    let rest = after(page, "url={https://arxiv.org/abs/$name}")?
-    let digits = after(rest[..rest.floor_char_boundary(std.num.min(rest.len(), 40))], ",citationsCount:")?
+    let entry = after(page, "url={https://arxiv.org/abs/$name}")?
+    let digits = after(entry[..entry.floor_char_boundary(std.num.min(entry.len(), 40))], ",citationsCount:")?
     let at: u64 = 0
     .Some(std.bytes.parse_u64(digits, 10, mut at) ?? return .None)
 }
 
-priv fn activity(article: std.json.Cursor, cited: Option<u64>) -> str {
-    let (views, likes): (Option<u64>, Option<u64>) = (.None, .None)
+priv fn interactions(article: std.json.Cursor, action: str) -> Option<u64> {
     for stat in json.items(article, ["interactionStatistic"], 9) {
-        let count = json.count(stat, ["userInteractionCount"])
-        match text(stat, ["interactionType", "@type"]) {
-            "ViewAction" => { views = count }
-            "LikeAction" => { likes = count }
-            _ => {}
-        }
+        if text(stat, ["interactionType", "@type"]) == action { return json.count(stat, ["userInteractionCount"]) }
     }
-    let shown: Vec<str> = []
-    for (count, unit) in [(cited, "citation"), (views, "view"), (likes, "like"), (json.count(article, ["commentCount"]), "comment")] {
-        if count is .Some(n) && n > 0 { shown.push("${words.compact(n)} $unit${if n == 1 { "" } else { "s" }}") }
-    }
-    if shown.is_empty() { "" } else { "${std.text.join(shown, " · ")} on alphaXiv" }
+    .None
 }
 
-priv fn overview_media(page: str, head: markup.Head, id: str, name: str) -> Vec<content.Media> {
-    let image = web.cdn_url((head.property("og:image") ?? "").replace("/$name.png", "/$id.png"), ["api.alphaxiv.org"])
+priv fn picture(page: str, poster: str) -> Option<content.Media> {
     let at = page.find("<video ") ?? page.len()
-    let player = markup.next_tag(page, mut at, { _, _ => true })
-    let video = web.cdn_url(if player is .Some(tag) { tag.attr("src") ?? "" } else { "" }, ["explainers.assets.alphaxiv.org"])
-    if video is .Some(url) { return [content.Media { image: image ?? url.replace(".mp4", ".jpg"), video }] }
-    if image is .Some(url) { [content.Media { image: url }] } else { [] }
+    let player = markup.next_tag(page, mut at, { _, key => key == "src" }) ?? markup.Tag { name: "" }
+    let video = web.cdn_url(player.attr("src") ?? "", ["explainers.assets.alphaxiv.org"])
+    let image = web.cdn_url(poster, ["api.alphaxiv.org"]) ?? (video ?? "").replace(".mp4", ".jpg")
+    if image == "" { .None } else { .Some(content.Media { image, video }) }
 }

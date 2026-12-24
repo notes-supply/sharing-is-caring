@@ -5,16 +5,16 @@ priv fn from_biorxiv(body: str, id: str) -> Option<Record> {
     let editions = json.items(std.json.Cursor.new(body), ["collection"], std.u64.MAX)
     editions.retain { item => wanted == "" || text(item, ["version"]) == wanted }
     let item = editions.pop() ?? return .None
-    let license = text(item, ["license"])
+    let license = text(item, ["license"]).replace("_", " ").ascii_upper_str()
     let server = text(item, ["server"]).ascii_lower_str()
     let paper = content.Paper {
-        authors: [given_first(name) for name in text(item, ["authors"]).split(";")]
+        authors: filled([given_first(name) for name in text(item, ["authors"]).split(";")])
         date: date(text(item, ["date"]))
         kind: "Preprint"
-        topics: [text(item, ["category"])]
+        topics: strings(item, ["category"])
         facts: [
             if wanted == "" { "v${text(item, ["version"])}" } else { "" },
-            if license.starts_with("cc_") && license != "cc_no" { license.replace("_", " ").ascii_upper_str() } else { "" },
+            if license.starts_with("CC ") && license != "CC NO" { license } else { "" },
         ]
         doi: .Some(doi)
     }
@@ -43,19 +43,20 @@ priv fn from_openreview(body: str, id: str) -> Option<Record> {
 }
 
 priv fn submitted(note: std.json.Cursor, key: str) -> Vec<str> {
-    if json.at(note, ["content", "$key", "value"]).is_some() { ["content", "$key", "value"] } else { ["content", "$key"] }
+    let boxed: Vec<str> = ["content", "$key", "value"]
+    if json.at(note, boxed).is_some() { boxed } else { ["content", "$key"] }
 }
 
 priv fn from_archive(body: str, id: str) -> Option<Record> {
     let data = std.json.Cursor.new(body)
     let item = json.at(data, ["metadata"])?
     if text(item, ["identifier"]) != id || is_set(data, "is_dark") || is_set(item, "private") { return .None }
-    let day = first_of([text(item, ["date"]), text(item, ["year"])])
+    let day = first([text(item, ["date"]), text(item, ["year"])])
     let scans = std.num.parse_u64(text(item, ["imagecount"])) ?? 0
     let paper = content.Paper {
         authors: strings(item, ["creator"])
         venue: std.text.join(strings(item, ["publisher"]), ", ")
-        date: first_of([date(day), day])
+        date: first([date(day), day])
         kind: match text(item, ["mediatype"]) {
             "texts" => "Text",
             "movies" => "Video",
@@ -68,7 +69,8 @@ priv fn from_archive(body: str, id: str) -> Option<Record> {
     if !is_set(item, "access-restricted-item") && !is_set(data, "is_restricted") { add_files(mut paper, data, id) }
     let title = std.text.join(strings(item, ["title"]), " ")
     let summary = std.text.join(strings(item, ["description"]), "\n\n")
-    .Some(Record { title, text: summary, paper, media: [content.Media { image: "https://archive.org/services/img/$id" }] })
+    let cover = content.Media { image: "https://archive.org/services/img/$id" }
+    .Some(Record { title, text: summary, paper, media: .Some(cover) })
 }
 
 priv fn add_files(mut paper: content.Paper, data: std.json.Cursor, id: str) {
