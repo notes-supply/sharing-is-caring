@@ -169,13 +169,13 @@ priv fn Sheet.lines(s: Sheet, speaks: bool) -> Vec<str> {
 }
 
 priv fn Sheet.shortcuts(s: Sheet, url: str) -> Vec<(str, str)> {
-    if s.details.branches.is_some() {
-        let base = words.without_end(words.without_end(url.replace("/issues/", "/pull/"), "/commits"), "/checks")
-        return [("Diff", "$base/files"), ("Commits", "$base/commits")]
-    }
     let repo = "https://github.com/${s.details.repo}"
+    if s.details.branches.is_some() {
+        let pull = "$repo/pull/${cards.after_last(s.details.context, "#")}"
+        return [("Diff", "$pull/files"), ("Commits", "$pull/commits")]
+    }
     let route = url.strip_prefix("$repo/blob/") ?? return []
-    if s.details.code.is_none() { return [] }
+    if !(s.details.code is .Some(.Source { .. })) { return [] }
     let (file, _) = github.cut(route, "?")
     let (_, line) = github.cut(s.link.original, "#")
     [

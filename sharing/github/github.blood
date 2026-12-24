@@ -5,7 +5,7 @@ pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstr
     show(kind, page, anchor) catch {
         why => {
             let is_gone = why is .Missing | .Invalid | .Status(404)
-            if is_gone && moved(page) is .Some((place, target)) { return show(place, target, anchor)? }
+            if is_gone && moved(page) is .Some((place, target)) { return fetch(place, "$target#$anchor")? }
             if anchor == "" { fail why }
             show(kind, page, "")?
         }
