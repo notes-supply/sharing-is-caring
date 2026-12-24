@@ -69,7 +69,7 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
     }
     if v.body.len() > links.LIMIT { return plain(413, "Invalid request body.") }
     let sent = std.text.from_utf8_slice(v.body) ?? return plain(400, "Invalid request body.")
-    let link = find(if posted { sent } else { v.path }, v.origin) catch {
+    let link = find(if posted { sent } else { v.path }) catch {
         why => {
             if why is .Missing { return plain(if posted { 400 } else { 404 }, "Unsupported post URL.") }
             return without_preview(v)
@@ -82,15 +82,15 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
         return if posted { plain(404, "Preview unavailable.") } else { go(link.into_destination(v.agent), FORGET) }
     }
     if crawler is .Telegram && playable(link, preview.story) is .Some(video) { return go(video, FORGET) }
-    let translations = translate.fetch(link, preview, v.origin)
+    let translations = translate.fetch(link, preview)
     let shown = page.render(page.Reading { link, origin: v.origin.clone(), crawler, translations }, preview)
     let kind = if posted { "application/json" } else { "text/html; charset=utf-8" }
     let headers: Vec<(str, str)> = [("Vary", "User-Agent"), ("Cache-Control", "$FORGET"), ("Content-Type", kind)]
     Answer { status: 200, headers, body: std.bytes.of_str(shown) }
 }
 
-priv fn find(input: str, origin: str) -> links.Link needs { web.Upstream, web.Cache } fails { web.Refused } {
-    links.Link.parse(input) ?? resolve(links.Short.parse(input) ?? fail .Missing, origin)?
+priv fn find(input: str) -> links.Link needs { web.Upstream, web.Cache } fails { web.Refused } {
+    links.Link.parse(input) ?? resolve(links.Short.parse(input) ?? fail .Missing)?
 }
 
 priv fn card(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outside } {

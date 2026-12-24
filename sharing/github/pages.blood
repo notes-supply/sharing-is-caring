@@ -3,7 +3,7 @@ namespace github
 priv const SOURCE_ARCHIVES: u64 = 2
 
 priv fn profile(login: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let shown = load(html(login))?
+    let shown = web.text(html(login))?
     let head = markup.head(shown, shown.len())
     let name = head.property("profile:username") ?? fail .Missing
     let title = head.property("og:title") ?? name.clone()
@@ -27,7 +27,7 @@ priv fn followers(shown: str) -> Option<str> {
 }
 
 priv fn release(repo: str, arg: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let shown = load(html("$repo/releases/$arg"))?
+    let shown = web.text(html("$repo/releases/$arg"))?
     let head = markup.head(shown, shown.len())
     let title = without_last(head.property("og:title") ?? fail .Missing, " · ").strip_prefix("Release ") ?? fail .Missing
     let tag = decoded(cut(head.property("og:url") ?? "", "/releases/tag/").1)
@@ -45,14 +45,14 @@ priv fn release(repo: str, arg: str) -> content.Preview needs { web.Upstream } f
 }
 
 priv fn discussion(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let shown = load(html("$repo/discussions/$id"))?
+    let shown = web.text(html("$repo/discussions/$id"))?
     let head = markup.head(shown, shown.len())
     let title = (head.property("og:title") ?? "").strip_suffix(" · Discussion #$id") ?? fail .Invalid
     let tags = markup.div(shown, "discussion_bucket", 64 * 1024) ?? []
     let details = content.GitHub { repo: "$repo", context: "Discussion #$id" }
     if tags.any({ tag => tag.attr("title") == .Some("Answered") }) { details.facts.push("Answered") }
     for tag in tags {
-        let fact = std.text.join(words.split(tag.text), " ")
+        let fact = words.on_one_line(tag.text)
         if fact.ends_with(" comment") || fact.ends_with(" comments") {
             details.facts.push(fact)
             break

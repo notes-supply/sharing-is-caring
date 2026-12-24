@@ -26,7 +26,7 @@ pub fn Remark.of(tags: Vec<markup.Tag>) -> Remark {
 priv fn named(tag: markup.Tag) -> Author {
     if tag.has_class("author") {
         let path = (tag.attr("href") ?? "").strip_prefix("/") ?? return Author {}
-        let login = cards.after_last(path, "/")
+        let login = words.after_last(path, "/")
         let avatar = if login == path { "https://avatars.githubusercontent.com/$login?s=96" } else { "" }
         return Author { name: "@$login", avatar }
     }
@@ -37,14 +37,14 @@ priv fn named(tag: markup.Tag) -> Author {
 priv fn remark(repo: str, id: str, given: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     if given.starts_with("pullrequestreview-") { return review(repo, id, given)? }
     let anchor = if given.starts_with("r") { "discussion_$given" } else { given.clone() }
-    let card = load(fragment("$repo/issues/$id/hovercard"))?
+    let card = web.text(fragment("$repo/issues/$id/hovercard"))?
     let is_pull = card.contains("pull-request-hovercard")
     let key = "pullRequestOrIssueId&quot;:"
     let from = (card.find(key) ?? fail .Missing) + key.len()
     let number = card[from..card.skip_bytes(from, std.text.is_ascii_digit)]
     let node = if is_pull { "011:PullRequest$number" } else { "05:Issue$number" }
     let timeline = "$repo/timeline_focused_item?anchor=$anchor&id=${std.enc.base64_str(node, .Standard)}"
-    let shown = load(fragment(timeline))?
+    let shown = web.text(fragment(timeline))?
     let details = content.GitHub { repo: "$repo", context: "Comment on #$id" }
     let title = visible(between(card, "<bdi>", "</bdi>"))
     if title == "" { title = "Comment" }
@@ -58,7 +58,7 @@ priv fn remark(repo: str, id: str, given: str) -> content.Preview needs { web.Up
 }
 
 priv fn review(repo: str, id: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let shown = load(fragment("$repo/pull/$id/partials/reviews/${cut(anchor, "-").1}"))?
+    let shown = web.text(fragment("$repo/pull/$id/partials/reviews/${cut(anchor, "-").1}"))?
     let tags = markup.div(shown, anchor, REMARK_LIMIT) ?? fail .Missing
     let found = said(tags, content.GitHub { repo: "$repo", context: "Pull request #$id" }, verdict(tags))?
     if found.story.title == "Review" && found.story.text == "" { fail .Missing }
@@ -76,7 +76,7 @@ priv fn unfolded(shown: str, anchor: str) -> str needs { web.Upstream } fails { 
     let at = shown.find(anchor["discussion_r".len()..]) ?? fail .Missing
     let start = shown[..at].rfind("data-deferred-content-url=\"/") ?? fail .Missing
     let end = shown.find_from("<include-fragment", at) ?? fail .Missing
-    "${shown[..end]}${load(fragment(between(shown[start..], "\"/", "\"")))?}"
+    "${shown[..end]}${web.text(fragment(between(shown[start..], "\"/", "\"")))?}"
 }
 
 priv fn verdict(tags: Vec<markup.Tag>) -> str {

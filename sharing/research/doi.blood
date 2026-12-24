@@ -7,15 +7,15 @@ priv fn from_crossref(body: str, id: str) -> Option<Record> {
     venues.push(text(work, ["publisher"]))
     let issued = json.items(work, ["issued", "date-parts"], 1)
     let parts = if issued.is_empty() { [] } else { json.items(issued[0], [], 3) }
-    let pages = first([text(work, ["page"]), text(work, ["article-number"])])
+    let pages = words.first([text(work, ["page"]), text(work, ["article-number"])])
     let paper = content.Paper {
         authors: people(work, ["author"], "given", "family")
-        venue: first(venues)
+        venue: words.first(venues)
         date: date(std.text.join(["${json.count(part, []) ?? 0}" for part in parts], "-"))
         kind: match text(work, ["type"]) {
             "proceedings-article" => "Conference paper",
             "posted-content" => "Preprint",
-            kind => capitalized(kind.replace("-", " ")),
+            kind => words.capitalized(kind.replace("-", " ")),
         }
         facts: [
             place(text(work, ["volume"]), text(work, ["issue"]), pages),
@@ -25,7 +25,7 @@ priv fn from_crossref(body: str, id: str) -> Option<Record> {
         doi: .Some("$id")
     }
     let sections = text(work, ["abstract"]).replace("jats:title>", "h4>").replace("jats:", "")
-    .Some(Record { title: first(strings(work, ["title"])), text: abstract_text(sections), paper })
+    .Some(Record { title: words.first(strings(work, ["title"])), text: abstract_text(sections), paper })
 }
 
 priv fn from_datacite(body: str, id: str) -> Option<Record> {
@@ -40,7 +40,7 @@ priv fn from_datacite(body: str, id: str) -> Option<Record> {
         topics: each(work, "subjects", "subject")
         facts: [
             if version == "" { "" } else { "Version $version" },
-            first(each(work, "rightsList", "rights")),
+            words.first(each(work, "rightsList", "rights")),
             counted(json.count(work, ["citationCount"]), "citation"),
             counted(json.count(work, ["downloadCount"]), "download"),
         ]
@@ -48,8 +48,8 @@ priv fn from_datacite(body: str, id: str) -> Option<Record> {
     }
     let about = json.items(work, ["descriptions"], std.u64.MAX)
     about.sort_by_key { item => text(item, ["descriptionType"]) != "Abstract" }
-    let summary = first([text(item, ["description"]) for item in about])
-    .Some(Record { title: first(each(work, "titles", "title")), text: markup.plain_text(summary), paper })
+    let summary = words.first([text(item, ["description"]) for item in about])
+    .Some(Record { title: words.first(each(work, "titles", "title")), text: markup.plain_text(summary), paper })
 }
 
 priv fn each(c: std.json.Cursor, list: str, key: str) -> Vec<str> {

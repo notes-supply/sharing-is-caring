@@ -24,10 +24,6 @@ pub fn avatar(id: u64) -> web.Get {
     web.Get { url: "https://avatars.githubusercontent.com/u/$id?s=84&v=4", ms: 750, read: .All(32 * 1024) }
 }
 
-pub fn load(move get: web.Get) -> str needs { web.Upstream } fails { web.Refused } {
-    std.text.from_utf8_lossy(web.send(move get)?.body)
-}
-
 pub struct Answers { pub texts: Vec<str>, priv is_whole: bool }
 
 pub fn Answers.told(answers: Answers, move found: content.Preview) -> content.Preview {
@@ -41,7 +37,7 @@ pub fn load_all(main: web.Get, sides: [web.Get]) -> Answers needs { web.Upstream
     let refused: Vec<web.Refused> = []
     for reply in web.Upstream.send_all(gets) {
         match reply {
-            .Ok(answer) => texts.push(std.text.from_utf8_lossy(answer.body)),
+            .Ok(answer) => texts.push(answer.text()),
             .Err(why) => {
                 refused.push(why)
                 texts.push("")

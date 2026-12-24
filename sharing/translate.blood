@@ -3,9 +3,7 @@ namespace translate
 priv const SHELF: str = "translations-1"
 priv const URL: str = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto"
 
-pub fn fetch(link: links.Link, preview: content.Preview, origin: str) -> Vec<Option<str>>
-    needs { web.Upstream, web.Cache }
-{
+pub fn fetch(link: links.Link, preview: content.Preview) -> Vec<Option<str>> needs { web.Upstream, web.Cache } {
     let story = preview.story
     let codes = [language.code.clone() for language in link.languages if !is_original(story, language)]
     let has_only_title = link.post is .YouTube(_) || preview.extra is .Music(_) && words.trimmed(story.text) == ""
@@ -13,7 +11,7 @@ pub fn fetch(link: links.Link, preview: content.Preview, origin: str) -> Vec<Opt
     let request = masked(source)
     let first_letter = words.skip(request.text, 0, { c => !std.text.is_alphabetic(c) })
     if codes.is_empty() || first_letter == request.text.len() { return [] }
-    let key = "$origin/${std.text.join(codes, ",")}/${std.text.fmt_hex_u64(std.hash.xxh64(source, 0), 16)}"
+    let key = "${std.text.join(codes, ",")}/${std.text.fmt_hex_u64(std.hash.xxh64(source, 0), 16)}"
     if web.Cache.get(SHELF, key) is .Some(saved) {
         if (try std.json.decode_bytes<Vec<Option<str>>>(saved.body)) is .Ok(kept) { return kept }
     }

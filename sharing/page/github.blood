@@ -187,7 +187,7 @@ priv fn Sheet.lines(s: Sheet, speaks: bool) -> Vec<str> {
 priv fn Sheet.shortcuts(s: Sheet, url: str) -> Vec<(str, str)> {
     let repo = "https://github.com/${s.details.repo}"
     if s.details.branches.is_some() {
-        let pull = "$repo/pull/${cards.after_last(s.details.context, "#")}"
+        let pull = "$repo/pull/${words.after_last(s.details.context, "#")}"
         return [("Diff", "$pull/files"), ("Commits", "$pull/commits")]
     }
     let route = url.strip_prefix("$repo/blob/") ?? return []

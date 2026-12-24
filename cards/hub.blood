@@ -3,23 +3,17 @@ namespace cards
 priv const TITLES: [(f64, u64); 8] =
     [(78.0, 1), (70.0, 1), (62.0, 1), (62.0, 2), (56.0, 2), (50.0, 2), (44.0, 2), (38.0, 2)]
 
-priv fn look(kind: content.HubKind) -> (str, u32, str) {
+priv fn illustration(kind: content.HubKind) -> str {
     match kind {
-        .Model => ("Model", 0xffcb58, HF_MODEL),
-        .Dataset => ("Dataset", 0x5cded9, HF_DATASET),
-        .Space => ("Space", 0xb69bff, HF_SPACE),
-        .Paper => ("Paper", 0x80bbff, HF_PAPER),
-        .Collection => ("Collection", 0xffac74, REPO),
-        .Profile => ("Profile", 0xffcb58, PROFILE),
-        .Organization => ("Organization", 0xffcb58, PROFILE),
-        .Discussion => ("Discussion", 0x87baff, CONVERSATION),
-        .PullRequest => ("Pull request", 0x6de1a3, PULL),
+        .Model => HF_MODEL,
+        .Dataset => HF_DATASET,
+        .Space => HF_SPACE,
+        .Paper => HF_PAPER,
+        .Collection => REPO,
+        .Profile | .Organization => PROFILE,
+        .Discussion => CONVERSATION,
+        .PullRequest => PULL,
     }
-}
-
-pub fn hub_theme(kind: content.HubKind) -> (str, u32) {
-    let (label, accent, _) = look(kind)
-    (label, accent)
 }
 
 priv fn shows_hub(story: content.Story, hub: content.Hub) -> bool {
@@ -28,7 +22,7 @@ priv fn shows_hub(story: content.Story, hub: content.Hub) -> bool {
 }
 
 priv fn draw_hub(layout: Layout, story: content.Story, hub: content.Hub) -> Canvas {
-    let (label, accent, drawing) = look(hub.kind)
+    let (label, accent) = hub.kind.look()
     let room = layout.right(0.0) - PAD - ART - 60.0
     let title = fitted(story.title, WHITE, room, TITLES)
     let facts = wrap(["$fact · " for fact in hub.facts], sans(36.0, LIGHT), room, 3)
@@ -40,7 +34,7 @@ priv fn draw_hub(layout: Layout, story: content.Story, hub: content.Hub) -> Canv
     let _ = c.mark(PAD - 3.0, TOP, 52.0, "Hugging Face")
     let center = c.badge(label, .None)
     let _ = c.header(PAD + 66.0, TOP, hub.owner, [], center - 160.0)
-    c.illustrate(drawing, center, bottom)
+    c.illustrate(illustration(hub.kind), center, bottom)
     c.block(PAD - 2.0, top, title)
     c.block(PAD, below, facts)
     let stats = [Stat { value: stat.value.clone(), label: stat.label.clone() } for stat in hub.stats]

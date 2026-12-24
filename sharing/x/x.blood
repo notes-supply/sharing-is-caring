@@ -46,7 +46,7 @@ priv fn from_tweet(id: str, tweet: str) -> content.Preview needs { web.Upstream 
 priv fn from_pages(id: str, is_quoted: bool) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let address = "${SITE}i/status/$id"
     let replies = web.Upstream.send_all([web.Get { url: "$EMBED$address" }, web.Get { url: address }])
-    let texts = [if reply is .Ok(r) { std.text.from_utf8_lossy(r.body) } else { "" } for reply in replies]
+    let texts = [if reply is .Ok(r) { r.text() } else { "" } for reply in replies]
     let embed = read_embed(texts[0], id) ?? content.Story { title: "" }
     let story = read_page(texts[1], id) ?? embed.clone()
     if story.title == "" {

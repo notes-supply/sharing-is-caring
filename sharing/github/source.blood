@@ -19,7 +19,7 @@ priv fn file(repo: str, arg: str) -> content.Preview needs { web.Upstream } fail
 }
 
 priv fn directory(repo: str, arg: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let body = load(data("$repo/tree/$arg"))?
+    let body = web.text(data("$repo/tree/$arg"))?
     let found = json.at(std.json.Cursor.new(body), ["payload", "codeViewTreeRoute"]) ?? fail .Invalid
     let names: Vec<str> = []
     for item in json.items(found, ["tree", "items"], NAMES) {
@@ -38,7 +38,7 @@ priv fn directory(repo: str, arg: str) -> content.Preview needs { web.Upstream }
 }
 
 priv fn gist(route: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let body = load(web.Get { url: "https://gist.github.com/$route.json", read: .First(64 * 1024) })?
+    let body = web.text(web.Get { url: "https://gist.github.com/$route.json", read: .First(64 * 1024) })?
     let found = std.json.Cursor.new(body)
     let parts = route.split("/")
     let owner = json.text(found, ["owner"]) ?? fail .Missing

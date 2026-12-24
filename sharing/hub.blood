@@ -44,8 +44,8 @@ priv fn read(kind: links.Hub, body: [u8]) -> content.Preview fails { web.Refused
     let title = title_of(data)
     if title == "" { fail .Invalid }
     let (shown, owner) = identity(kind, data)
-    let about = first([text(data, "cardData.short_description summary details"), paragraph(text(data, "description"))])
-    let prose = if about == "" { first_comment(data) } else { std.text.join(words.split(about), " ") }
+    let about = words.first([text(data, "cardData.short_description summary details"), paragraph(text(data, "description"))])
+    let prose = if about == "" { first_comment(data) } else { words.on_one_line(about) }
     let story = content.Story {
         title: words.excerpt(title, 320, 1)
         text: words.excerpt(prose, if shown is .Paper { 6_000 } else { 600 }, 8)
@@ -61,7 +61,7 @@ priv fn is_closed(data: std.json.Cursor) -> bool {
 
 priv fn title_of(data: std.json.Cursor) -> str {
     let parts = text(data, "id").split("/")
-    first([text(data, "cardData.title title fullname user name"), parts[parts.len() - 1].clone()])
+    words.first([text(data, "cardData.title title fullname user name"), parts[parts.len() - 1].clone()])
 }
 
 priv fn identity(kind: links.Hub, data: std.json.Cursor) -> (content.HubKind, str) {
@@ -85,14 +85,14 @@ priv fn identity(kind: links.Hub, data: std.json.Cursor) -> (content.HubKind, st
 priv fn facts(data: std.json.Cursor) -> Vec<str> {
     let shown: Vec<str> = []
     for fact in [
-        sentence(first([text(data, "pipeline_tag"), tag(data, "task_categories:")])),
+        sentence(words.first([text(data, "pipeline_tag"), tag(data, "task_categories:")])),
         name(text(data, "library_name")),
         weights(data),
         number_type(data),
         name(tag(data, "format:")),
         language(data),
         "${name(text(data, "sdk"))} ${text(data, "cardData.sdk_version")}",
-        license(first([tag(data, "license:"), text(data, "cardData.license")])),
+        license(words.first([tag(data, "license:"), text(data, "cardData.license")])),
         if flag(data, "gated") || text(data, "gated") != "" { "Gated" } else { "" },
         authors(data),
         text(data, "publishedAt").split("-")[0].clone(),
@@ -123,7 +123,7 @@ priv fn stats(data: std.json.Cursor) -> Vec<content.Stat> {
     ]
     let items = Map.new<str, u64>()
     for item in public_items(data) {
-        let unit = sentence(first([text(item, "type"), "item"]))
+        let unit = sentence(words.first([text(item, "type"), "item"]))
         items.insert(unit.clone(), (items.lookup(unit) ?? 0) + 1)
     }
     items.for_each { unit, n => table.push(counted(unit, shortened(n))) }
@@ -136,22 +136,15 @@ priv fn counted(unit: str, value: str) -> (str, str) {
     (if value == "1" { "$unit" } else { "${unit[..end]}s${unit[end..]}" }, "$value")
 }
 
-priv fn first(options: Vec<str>) -> str {
-    for option in options { if option != "" { return option.clone() } }
-    ""
-}
-
 priv fn text(data: std.json.Cursor, paths: str) -> str {
-    first(["${words.trimmed(json.text(data, path.split(".")) ?? "")}" for path in paths.split(" ")])
+    words.first(["${words.trimmed(json.text(data, path.split(".")) ?? "")}" for path in paths.split(" ")])
 }
 
 priv fn number(data: std.json.Cursor, paths: str) -> str {
-    first([shortened(json.count(data, path.split(".")) ?? 0) for path in paths.split(" ")])
+    words.first([shortened(json.count(data, path.split(".")) ?? 0) for path in paths.split(" ")])
 }
 
-priv fn flag(data: std.json.Cursor, path: str) -> bool {
-    (json.at(data, path.split(".")) ?? return false).as_bool() ?? false
-}
+priv fn flag(data: std.json.Cursor, path: str) -> bool { json.flag(data, path.split(".")) ?? false }
 
 priv fn shortened(n: u64) -> str { if n == 0 { "" } else if n < 10_000 { words.exact(n) } else { words.compact(n) } }
 
@@ -162,12 +155,6 @@ priv fn tag(data: std.json.Cursor, key: str) -> str {
     ""
 }
 
-priv fn capitalised(text: str) -> str {
-    if text == "" { return "" }
-    let start = text.next_grapheme(0)
-    "${text[..start].upper()}${text[start..]}"
-}
-
 priv fn spelled(word: str) -> Option<str> {
     for known in SPELLINGS.split_whitespace() { if known.eq_ignore_ascii_case(word) { return .Some(known.clone()) } }
     .None
@@ -175,12 +162,12 @@ priv fn spelled(word: str) -> Option<str> {
 
 priv fn sentence(id: str) -> str {
     let parts = [spelled(word) ?? word.clone() for word in id.ascii_lower_str().replace("_", "-").split("-")]
-    capitalised(std.text.join(parts, " "))
+    words.capitalized(std.text.join(parts, " "))
 }
 
 priv fn name(id: str) -> str {
     let parts = [
-        spelled(part) ?? (if part.len() <= 3 { part.upper() } else { capitalised(part) })
+        spelled(part) ?? (if part.len() <= 3 { part.upper() } else { words.capitalized(part) })
         for part in id.replace("_", "").split("-")
     ]
     std.text.join(parts, " ")
@@ -253,8 +240,7 @@ priv fn first_comment(data: std.json.Cursor) -> str {
 }
 
 priv fn article(key: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let page = web.send(web.Get.prefix("$SITE/blog/$key", HEAD_BYTES))?
-    let head = markup.head(std.text.from_utf8_lossy(page.body), HEAD_BYTES)
+    let head = markup.head(web.text(web.Get.prefix("$SITE/blog/$key", HEAD_BYTES))?, HEAD_BYTES)
     let about = head.property("og:description") ?? ""
     let story = content.Story {
         title: words.excerpt(head.property("og:title") ?? fail .Invalid, 200, 1)

@@ -52,7 +52,7 @@ pub fn preview(about: str, page: str, url: str) -> Option<content.Preview> {
             track_count: json.count(item, ["track_count"]),
             tracks: tracks(item, artist),
         })
-        keep_s: if found.is_some() { 300 } else { 60 }
+        keep_s: if found.is_some() { 300 } else { content.PARTIAL_S }
     })
 }
 

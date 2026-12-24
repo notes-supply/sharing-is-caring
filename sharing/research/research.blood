@@ -55,7 +55,7 @@ pub fn fetch(site: links.Research, id: str) -> content.Preview needs { web.Upstr
     for i in 0..asked.len() {
         let read = asked[i].read
         match replies[i] {
-            .Ok(reply) => if read(std.text.from_utf8_lossy(reply.body), id) is .Some(record) { found.add(record) },
+            .Ok(reply) => if read(reply.text(), id) is .Some(record) { found.add(record) },
             .Err(why) => if !why.is_gone() { refused = .Some(why) },
         }
     }
@@ -105,18 +105,14 @@ priv fn strings(c: std.json.Cursor, path: [str]) -> Vec<str> {
 
 priv fn filled(options: Vec<str>) -> Vec<str> { [option.clone() for option in options if option != ""] }
 
-priv fn first(options: Vec<str>) -> str { filled(options).get_cloned(0) ?? "" }
-
-priv fn flat(raw: str) -> str { std.text.join(words.split(raw), " ") }
-
 priv fn given_first(name: str) -> str {
-    let parts = name.split_once(", ") ?? return flat(name)
-    flat("${parts.after} ${parts.before}")
+    let parts = name.split_once(", ") ?? return words.on_one_line(name)
+    words.on_one_line("${parts.after} ${parts.before}")
 }
 
 priv fn people(c: std.json.Cursor, path: [str], given: str, family: str) -> Vec<str> {
     filled([
-        flat(first([
+        words.on_one_line(words.first([
             words.joined([text(person, ["$given"]), text(person, ["$family"])], " "),
             text(person, ["name"]),
             text(person, ["fullName"]),
@@ -168,10 +164,4 @@ priv fn counted(count: Option<u64>, unit: str) -> str {
 priv fn place(volume: str, issue: str, pages: str) -> str {
     let part = if issue == "" { "$volume" } else { "$volume($issue)" }
     if part == "" && pages != "" { "pp. $pages" } else { words.joined([part, pages.clone()], ": ") }
-}
-
-priv fn capitalized(name: str) -> str {
-    if name == "" { return "" }
-    let second = name.next_grapheme(0)
-    "${std.text.upper(name[..second])}${name[second..]}"
 }

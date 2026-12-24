@@ -39,7 +39,7 @@ priv fn show(
         .Issue => issue(repo, id)?,
         .Pull => pull(repo, id)?,
         .Files => files(repo, id, change)?,
-        .Commit => commit(repo, cards.after_last(arg, "/"), change)?,
+        .Commit => commit(repo, words.after_last(arg, "/"), change)?,
         .Compare => compare(repo, arg, change)?,
         .Release => release(repo, arg)?,
         .Discussion => discussion(repo, id)?,

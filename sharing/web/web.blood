@@ -104,15 +104,12 @@ pub fn only(move replies: Vec<Result<Reply, Refused>>) -> Reply fails { Refused 
     }
 }
 
-pub fn text(move get: Get) -> str needs { Upstream } fails { Refused } { send(move get)?.into_text()? }
+pub fn text(move get: Get) -> str needs { Upstream } fails { Refused } { send(move get)?.text() }
 
 pub fn text_with(move get: Get, move extra: Get) -> (str, str) needs { Upstream } fails { Refused } {
     let replies = Upstream.send_all([get, extra])
-    let more = if move (replies.pop() ?? .Err(.Offline)) is .Ok(reply) { reply.into_text() ?? "" } else { "" }
-    match move (replies.pop() ?? .Err(.Offline)) {
-        .Ok(reply) => (reply.into_text()?, more),
-        .Err(why) => fail why,
-    }
+    let more = if move (replies.pop() ?? .Err(.Offline)) is .Ok(reply) { reply.text() } else { "" }
+    (only(move replies)?.text(), more)
 }
 
 pub fn location(url: str, ms: u64) -> str needs { Upstream } fails { Refused } {
@@ -129,9 +126,7 @@ pub fn target(answer: Result<Reply, Refused>) -> str fails { Refused } {
     }
 }
 
-pub fn Reply.into_text(move r: Reply) -> str fails { Refused } {
-    std.bytes.Bytes.into_str(std.bytes.Bytes.from_vec(move r.body)) ?? fail .Invalid
-}
+pub fn Reply.text(r: Reply) -> str { std.text.from_utf8_lossy(r.body) }
 
 pub fn Reply.header(r: Reply, name: str) -> Option<view str> {
     for (key, value) in r.headers { if key.eq_ignore_ascii_case(name) { return .Some(value) } }

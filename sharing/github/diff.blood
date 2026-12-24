@@ -11,7 +11,7 @@ priv struct Change {
 }
 
 priv fn files(repo: str, id: str, selected: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let diff = load(code("https://patch-diff.githubusercontent.com/raw/$repo/pull/$id.diff"))?
+    let diff = web.text(code("https://patch-diff.githubusercontent.com/raw/$repo/pull/$id.diff"))?
     let found = change(diff, selected) ?? fail .Missing
     let details = content.GitHub {
         repo: "$repo"

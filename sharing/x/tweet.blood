@@ -10,7 +10,7 @@ priv fn is_denied(raw: str) -> bool {
 }
 
 priv fn is_protected(tweet: std.json.Cursor) -> bool {
-    json.at(tweet, ["user", "protected"]) is .Some(flag) && (flag.as_bool() ?? false)
+    json.flag(tweet, ["user", "protected"]) ?? false
 }
 
 pub fn parse(raw: str, id: str, full: str = "", shortened: Shortened = Shortened {}) -> Option<content.Preview> {

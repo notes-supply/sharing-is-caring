@@ -46,6 +46,25 @@ pub fn excerpt(raw: str, bytes: u64, lines: u64 = std.u64.MAX) -> str {
 
 pub fn joined(parts: [str], gap: str) -> str { std.text.join([part.clone() for part in parts if part != ""], gap) }
 
+pub fn first(parts: [str]) -> str {
+    for part in parts { if part != "" { return part.clone() } }
+    ""
+}
+
+pub fn on_one_line(text: str) -> str { std.text.join(split(text), " ") }
+
+pub fn capitalized(text: str) -> str {
+    if text == "" { return "" }
+    let start = text.next_grapheme(0)
+    "${text[..start].upper()}${text[start..]}"
+}
+
+pub fn after(text: str, mark: str) -> Option<view str> {
+    .Some(text[(text.find(mark) ?? return .None) + mark.len()..])
+}
+
+pub fn after_last(text: str, mark: str) -> str { (text.rsplit_once(mark) ?? return text.clone()).after }
+
 priv fn is_blank(text: view str, at: u64) -> bool { std.text.is_whitespace(text.decode_char(at).c) }
 
 priv fn line_end(text: str, lines: u64) -> u64 {

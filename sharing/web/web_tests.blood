@@ -16,7 +16,7 @@ priv fn read(get: Get, status: u16, headers: Vec<(str, str)>, body: [u8], size: 
 
 priv fn shown(outcome: Result<Outcome, Refused>) -> str {
     match outcome {
-        .Ok(.Done(reply)) => "${reply.status} ${std.text.from_utf8_lossy(reply.body)}",
+        .Ok(.Done(reply)) => "${reply.status} ${reply.text()}",
         .Ok(.Moved(get)) => "to ${get.url}",
         .Err(why) => "$why",
     }

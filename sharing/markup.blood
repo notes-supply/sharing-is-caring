@@ -120,7 +120,7 @@ pub fn plain_text(html: str) -> str {
         let is_code = !tag.closed && (tag.is("script") || tag.is("style"))
         if !is_code { text.push(tag.text) }
     }
-    std.text.join(words.split(decode_entities(text)), " ")
+    words.on_one_line(decode_entities(text))
 }
 
 pub fn div(html: str, id: str, limit: u64) -> Option<Vec<Tag>> {

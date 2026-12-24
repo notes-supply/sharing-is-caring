@@ -30,7 +30,7 @@ priv fn from_europe_pmc(body: str, id: str) -> Option<Record> {
     let paper = content.Paper {
         authors: people(hit, ["authorList", "author"], "firstName", "lastName")
         venue: text(hit, ["journalInfo", "journal", "title"])
-        date: first([
+        date: words.first([
             date(text(hit, ["electronicPublicationDate"])),
             day_first(text(hit, ["journalInfo", "dateOfPublication"])),
             date(text(hit, ["firstPublicationDate"])),
@@ -47,7 +47,7 @@ priv fn from_europe_pmc(body: str, id: str) -> Option<Record> {
     if !identify(mut paper, ids, id) { return .None }
     if ids.pmc != "" && text(hit, ["hasPDF"]) == "Y" { paper.link("PDF", "${home(.Pmc, ids.pmc)}pdf/") }
     .Some(Record {
-        title: first(strings(hit, ["title"]))
+        title: words.first(strings(hit, ["title"]))
         text: abstract_text(text(hit, ["abstractText"]))
         paper
         notes: [if text(hit, ["isOpenAccess"]) == "Y" { "Open access" } else { "" }]
@@ -64,16 +64,16 @@ priv fn from_medline(body: str, id: str) -> Option<Record> {
     }
     let paper = content.Paper {
         authors
-        venue: first(entries(lines, "JT  "))
-        date: day_first(first(entries(lines, "DP  ")))
+        venue: words.first(entries(lines, "JT  "))
+        date: day_first(words.first(entries(lines, "DP  ")))
         kind: best_kind(entries(lines, "PT  "))
         topics
-        facts: [place(first(entries(lines, "VI  ")), first(entries(lines, "IP  ")), first(entries(lines, "PG  ")))]
+        facts: [place(words.first(entries(lines, "VI  ")), words.first(entries(lines, "IP  ")), words.first(entries(lines, "PG  ")))]
     }
-    let doi = first([entry.strip_suffix(" [doi]") ?? "" for entry in entries(lines, "AID ")])
-    let ids = Ids { pubmed: first(entries(lines, "PMID")), pmc: first(entries(lines, "PMC ")), doi }
+    let doi = words.first([entry.strip_suffix(" [doi]") ?? "" for entry in entries(lines, "AID ")])
+    let ids = Ids { pubmed: words.first(entries(lines, "PMID")), pmc: words.first(entries(lines, "PMC ")), doi }
     if !identify(mut paper, ids, id) { return .None }
-    .Some(Record { title: first(entries(lines, "TI  ")), text: first(entries(lines, "AB  ")), paper })
+    .Some(Record { title: words.first(entries(lines, "TI  ")), text: words.first(entries(lines, "AB  ")), paper })
 }
 
 priv fn entries(lines: Vec<str>, tag: str) -> Vec<str> {

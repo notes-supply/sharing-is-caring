@@ -55,17 +55,17 @@ priv fn from_archive(body: str, id: str) -> Option<Record> {
     let data = std.json.Cursor.new(body)
     let item = json.at(data, ["metadata"])?
     if text(item, ["identifier"]) != id || is_set(data, "is_dark") || is_set(item, "private") { return .None }
-    let day = first([text(item, ["date"]), text(item, ["year"])])
+    let day = words.first([text(item, ["date"]), text(item, ["year"])])
     let scans = std.num.parse_u64(text(item, ["imagecount"])) ?? 0
     let paper = content.Paper {
         authors: strings(item, ["creator"])
         venue: std.text.join(strings(item, ["publisher"]), ", ")
-        date: first([date(day), day])
+        date: words.first([date(day), day])
         kind: match text(item, ["mediatype"]) {
             "texts" => "Text",
             "movies" => "Video",
             "etree" => "Concert",
-            kind => capitalized(kind),
+            kind => words.capitalized(kind),
         }
         topics: strings(item, ["subject"])
         facts: [counted(.Some(scans), "scan"), text(item, ["runtime"])]

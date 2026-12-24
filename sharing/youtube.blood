@@ -29,6 +29,6 @@ pub fn preview(about: str, page: str) -> Option<content.Preview> {
             counts,
         }
         extra: if player_size is .Some(size) { .Player(size) } else { .Nothing }
-        keep_s: if is_partial { 60 } else { 300 }
+        keep_s: if is_partial { content.PARTIAL_S } else { 300 }
     })
 }

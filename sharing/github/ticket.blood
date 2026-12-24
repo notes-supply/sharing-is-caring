@@ -5,7 +5,7 @@ priv const OPENINGS: [str; 6] = [
 ]
 
 priv fn issue(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let answer = load(data("$repo/issues/$id"))?
+    let answer = web.text(data("$repo/issues/$id"))?
     let route = ["payload", "issueViewerRoute", "data", "repository", "issue"]
     let found = json.at(std.json.Cursor.new(answer), route) ?? fail .Invalid
     let facts = [

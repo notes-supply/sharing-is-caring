@@ -42,7 +42,7 @@ pub fn Url.host(move url: Url) -> (str, Url) {
         _ => (url.at(0), ":443", url.skip(1)),
     }
     let end = host.len() - (if host.ends_with(port) { port.len() } else { 0 })
-    let name = lower(host[..end]);
+    let name = lower(host[..end])
     (name, path)
 }
 
@@ -61,7 +61,7 @@ priv fn without_www(host: view str) -> view str {
 priv fn path_of(text: view str) -> view str { words.without_end(cut(cut(text, '#').0, '?').0, "/") }
 
 priv fn cut(text: view str, separator: u8) -> (view str, view str) {
-    let at = text.find_byte_in(0, text.len(), separator);
+    let at = text.find_byte_in(0, text.len(), separator)
     (text[..at], if at < text.len() { text[at + 1..] } else { "" })
 }
 

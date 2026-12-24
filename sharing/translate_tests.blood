@@ -17,7 +17,7 @@ priv layer web.Cache.Forgetful: web.Cache {
 
 priv fn translated(path: str, story: content.Story) -> Vec<Option<str>> fails { NotFound } {
     let link = links.Link.parse(path)?
-    provide { web.Upstream.Google, web.Cache.Forgetful } { fetch(link, content.Preview { story: story.clone() }, "https://s.test") }
+    provide { web.Upstream.Google, web.Cache.Forgetful } { fetch(link, content.Preview { story: story.clone() }) }
 }
 
 test "links, names and tags come back unchanged, or the translation is dropped" {
