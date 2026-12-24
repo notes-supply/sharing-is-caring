@@ -14,7 +14,7 @@ npm test
 npm run dev
 ```
 
-`npm test` runs the finished Worker against simulated sites, one [table of cases](../tests/sites) per site. `npm run dev` starts it at [localhost:8787](http://127.0.0.1:8787). Browsers on Cloudflare are not available there, so X posts come from X's public pages.
+`npm test` runs the finished Worker against simulated sites, one [table of cases](../tests/sites) per site. `BUILD=/path/to/build npm test` tests another build. `npm run dev` starts it at [localhost:8787](http://127.0.0.1:8787). Browsers on Cloudflare are not available there, so X posts come from X's public pages.
 
 ## Deploy on your domain
 

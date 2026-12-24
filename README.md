@@ -64,7 +64,7 @@ The code is [Blood](https://github.com/anomalyco/blood), with a little JavaScrip
 | [sharing/page](sharing/page), [cards](cards) | Write the page each chat app wants and draw the PNG cards |
 | [worker](worker), [server](server) | The two hosts: Cloudflare and your own machine |
 | [assets](assets), [extension](extension) | The link builder, its service worker and the right-click extension |
-| [tests](tests), [scripts](scripts) | Checks on the finished site, deploys and measurements |
+| [tests](tests), [scripts](scripts) | Checks on the finished site, deploys and the sources of the pictures |
 
 ## API
 
