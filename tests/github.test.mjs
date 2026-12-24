@@ -16,7 +16,7 @@ function web(url, request) {
   const move = request.headers.get('accept') === 'text/html' && moves[url.pathname]
   if (move) return new Response(null, { status: 302, headers: { Location: 'https://github.com' + move } })
   if (!page) return new Response('Not Found', { status: 404 })
-  const isFragment = /page_data|hovercard|timeline_focused_item|_sidebar/.test(url.pathname)
+  const isFragment = /page_data|hovercard|timeline_focused_item|threads|partials|_sidebar/.test(url.pathname)
   assert.equal(request.headers.get('x-requested-with'), isFragment ? 'XMLHttpRequest' : null)
   if (page.startsWith('{') && !isFragment && url.host === 'github.com') assert.equal(request.headers.get('accept'), 'application/json')
   return new Response(page)
@@ -46,8 +46,12 @@ const cases = {
   [axum + '/pull/2244#discussion_r1341618452']: [
     '@waynr · axum/src/json.rs · line 157 · 29 Sep 2023\nOkay, fair enough.\n\n+    ///\n+    /// An example where', '+    /// bytes.'
   ],
+  'https://github.com/rust-lang/rust/pull/109999#discussion_r1159682196': [
+    'rust-lang/rust · Comment on #109999 · @m-ou-se · compiler/rustc_session/src/options.rs · 6 Apr 2023\nIs it a problem to just keep'
+  ],
+  'https://github.com/react/react/pull/28643#pullrequestreview-1960762302': ['react/react · Pull request #28643 · @kassens · Approved · 26 Mar 2024'],
   'https://github.com/rust-lang/rust': [
-    'rust-lang/rust\nEmpowering everyone', '122K stars · 16.2K forks · 7.2K contributors · Apache-2.0 · MIT · Rust 90.8% · HTML 6.2%', '160 releases · 352.9K commits · 5K+ issues · 1.6K PRs'
+    'rust-lang/rust\nEmpowering everyone', '122K stars · 16.2K forks · 7.2K contributors · 1.6K watchers · Apache-2.0 · MIT · Rust 90.8% · HTML 6.2%', '160 releases · 352.9K commits · 5K+ issues · 1.6K PRs'
   ],
   'https://github.com/sindresorhus': ['@sindresorhus · Sindre Sorhus\nFull-Time Open-Sourcerer. Focused on Swift & JavaScript.', '1.1K public repos · 85.3K followers'],
   'https://github.com/vercel': ['@vercel · Vercel\nAgentic infrastructure for every app and agent.\n\n248 public repos · 32.9K followers'],
@@ -96,6 +100,11 @@ test('a link that GitHub redirects shows the page where it ends', async t => {
 
 test('a comment that is gone shows its issue', async t => {
   assert.ok((await preview(t, 'https://github.com/BurntSushi/ripgrep/issues/1000#issuecomment-1')).alt.includes('Issue #1000 · Completed'))
+})
+
+test('a pull request in a merge queue is open', async t => {
+  const queued = async (url, request) => new Response((await web(url, request).text()).replace('"MERGED"', '"QUEUED"'))
+  assert.ok((await preview(t, axum + '/pull/2435', { web: queued })).alt.includes('Pull request #2435 · Open · @takkuumi'))
 })
 
 test('a preview survives missing side fragments', async t => {

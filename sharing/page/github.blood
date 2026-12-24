@@ -39,7 +39,7 @@ pub fn render(r: page.Reading, preview: content.Preview, details: content.GitHub
     document.answer(r)
 }
 
-priv fn Sheet.repo(s: Sheet) -> str { if s.details.repo == s.story.title { "" } else { s.details.repo.clone() } }
+priv fn Sheet.repo(s: Sheet) -> str { if s.kind is .Repository { "" } else { s.details.repo.clone() } }
 
 priv fn Sheet.author(s: Sheet) -> str { s.story.handle.clone() ?? "" }
 
@@ -170,11 +170,12 @@ priv fn Sheet.home(s: Sheet) -> str { github.cut(s.link.original, "#").0 }
 priv fn Sheet.lines(s: Sheet, speaks: bool) -> Vec<str> {
     let home = s.home()
     let line: Vec<(str, str)> = []
-    if s.repo() != "" { line.push((s.repo(), "https://github.com/${s.repo()}")) }
+    let repo = s.repo()
+    if repo != "" && repo != s.story.title { line.push((repo, "https://github.com/$repo")) }
     let name = if s.has_name() { s.story.title.clone() } else { s.details.context.clone() }
     if speaks || !s.has_name() || !is_safe(name) { line.push((name, s.link.original.clone())) }
-    if s.details.repository is .Some(repo) {
-        for section in repo.readme_sections { line.push((section.label.clone(), "$home#${section.value}")) }
+    if s.details.repository is .Some(found) {
+        for section in found.readme_sections { line.push((section.label.clone(), "$home#${section.value}")) }
     }
     line.append_move(s.shortcuts(home))
     let has_byline = s.details.code.is_some() || s.author() == ""
