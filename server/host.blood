@@ -33,6 +33,7 @@ priv fn fetch(get: web.Get) -> web.Reply needs { http.Client, std.sys.Clock } fa
     let limits = http.ClientTimeout { connect_ms: 2_000, headers_ms: ms, total_ms: ms, idle_ms: ms }
     let request = http.ClientRequest.get(get.url).with_timeout(limits)
     request.headers.set("User-Agent", get.agent()) ?? fail .Offline
+    request.headers.set("Accept", "*/*") ?? fail .Offline
     let (name, value) = get.header ?? ("Accept-Encoding", "gzip")
     request.headers.set(name, value) ?? fail .Offline
     let opened = http.Client.open(request) catch {
