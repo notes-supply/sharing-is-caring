@@ -40,6 +40,7 @@ test "a citation names the version that was shared, or else the published paper"
     let names = "${std.text.join(paper().authors, ", ")}. Maps & [territories]. Journal of Maps. Feb 2024."
     assert shown("/alpha/1706.03762v2", "", paper())?.citation == "$names Version 2. https://arxiv.org/abs/1706.03762v2"
     assert shown("/arxiv/1706.03762", "", paper())?.citation == "$names https://doi.org/10.1234/a%28b%29"
+    assert shown("/alpha/2612.gpt4v2", "", content.Paper {})?.citation == "Maps & [territories]. alphaXiv. https://www.alphaxiv.org/abs/2612.gpt4v2"
     let retracted = content.Paper { kind: "Retracted Publication" }
     assert shown("/archive/book/page/n3", "", retracted)?.citation == "Maps & [territories]. Internet Archive. [Retracted Publication] https://archive.org/details/book"
 }

@@ -90,11 +90,10 @@ priv fn Record.add(mut r: Record, other: Record) {
 priv fn doi_path(doi: str) -> str { links.doi_path(doi) ?? "" }
 
 pub fn versioned(id: str) -> (str, str) {
-    let version = id.rskip_bytes(id.len(), std.text.is_ascii_digit)
-    if version == 0 || version == id.len() || id.byte(version - 1) != 'v' { return (id.clone(), "") }
-    let serial = id.rskip_bytes(version - 1, std.text.is_ascii_digit)
-    if serial == version - 1 || serial == 0 || !(id.byte(serial - 1) is '.' | '/') { return (id.clone(), "") }
-    (id[..version - 1].clone(), id[version..].clone())
+    let parts = id.rsplit_once("v") ?? return (id.clone(), "")
+    let version = parts.after
+    if version == "" || version.skip_bytes(0, std.text.is_ascii_digit) < version.len() { return (id.clone(), "") }
+    (parts.before, version)
 }
 
 priv fn text(c: std.json.Cursor, path: [str]) -> str { "${words.trimmed(json.text(c, path) ?? "")}" }

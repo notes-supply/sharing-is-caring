@@ -77,15 +77,18 @@ priv fn from_archive(body: str, id: str) -> Option<Record> {
 }
 
 priv fn add_files(mut paper: content.Paper, data: std.json.Cursor, id: str) {
-    let files = json.items(data, ["files"], std.u64.MAX)
-    for (format, label) in [("Text PDF", "PDF"), ("EPUB", "EPUB"), ("DjVuTXT", "Plain text")] {
-        for file in files {
-            let name = text(file, ["name"])
-            if text(file, ["format"]) != format || is_set(file, "private") || name.contains("/") { continue }
-            let url = "https://archive.org/download/$id/"
-            std.enc.push_percent(mut url, name, .Component)
-            paper.link(label, url)
+    for file in json.items(data, ["files"], std.u64.MAX) {
+        let label = match text(file, ["format"]) {
+            "Text PDF" => "PDF",
+            "EPUB" => "EPUB",
+            "DjVuTXT" => "Plain text",
+            _ => continue,
         }
+        let name = text(file, ["name"])
+        if name.contains("/") || is_set(file, "private") { continue }
+        let url = "https://archive.org/download/$id/"
+        std.enc.push_percent(mut url, name, .Component)
+        paper.link(label, url)
     }
 }
 

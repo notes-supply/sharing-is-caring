@@ -92,6 +92,7 @@ priv const MEDLINE: str = """
           memory.
     AB  - AIM: Read carefully.
     FAU - Lee, Ana
+    CN  - R Group
     JT  - Research
     PT  - Journal Article
     PT  - Review
@@ -111,7 +112,7 @@ test "a PubMed record reads the same from either of its sources" {
     assert europe.paper.kind == "Retracted Publication" && labels(europe.paper) == "Full text PDF DOI"
     let ncbi = shown(.Pmc, "PMC49", [("eutils", MEDLINE.clone())])?
     assert ncbi.story.title == "Learning and memory." && ncbi.story.text == "AIM: Read carefully."
-    assert ncbi.paper.authors == ["Ana Lee"] && ncbi.paper.date == "5 Feb 2024" && ncbi.paper.kind == "Review"
+    assert ncbi.paper.authors == ["Ana Lee", "R Group"] && ncbi.paper.date == "5 Feb 2024" && ncbi.paper.kind == "Review"
     assert ncbi.paper.topics == ["Memory", "Lung"] && labels(ncbi.paper) == "PubMed DOI"
     assert (try shown(.PubMed, "43", [("europepmc", EUROPE.clone()), ("eutils", MEDLINE.clone())])) is .Err(.Missing)
 }
@@ -171,9 +172,9 @@ test "an OpenReview paper is read from dblp" {
     assert (try shown(.OpenReview, "a_B", [("dblp", "{\"results\":{\"bindings\":[]}}")])) is .Err(.Missing)
 }
 
-test "only a number after a serial number is a version" {
-    assert versioned("1706.03762v7") == ("1706.03762", "7") && versioned("hep-th/9901001v3") == ("hep-th/9901001", "3")
-    for id in ["1706.03762", "2612.video-review-v2", "2612.gpt4v2", "10.1234/v2", "v2", ""] { assert versioned(id) == ("$id", "") }
+test "a version is the number after the last v" {
+    assert versioned("1706.03762v7") == ("1706.03762", "7") && versioned("solv-int/9901001v3") == ("solv-int/9901001", "3")
+    for id in ["1706.03762", "solv-int/9901001", "10.1101/123456", "v", ""] { assert versioned(id) == ("$id", "") }
 }
 
 test "dates are shown as precisely as they are known" {

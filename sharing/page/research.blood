@@ -63,16 +63,12 @@ priv fn Paper.component(p: Paper) -> Option<str> {
     let full = "$label${p.abstract.full()}"
     let more = " [Full $name](${target(p.home())})"
     for limits in [ROOMY, BRIEF] {
-        let size = p.card(limits, "").len()
-        if size > page.MAX_BYTES { continue }
-        let room = page.MAX_BYTES - size
+        let room = page.MAX_BYTES.saturating_sub(p.card(limits, "").len())
         if !p.abstract.truncated && words.json_len(full) <= room { return .Some(p.card(limits, full)) }
-        let used = words.json_len(label) + words.json_len(more)
-        if limits.names == BRIEF.names && room > used && p.abstract.fit(room - used, "") is .Some(text) {
-            return .Some(p.card(limits, "$label$text$more"))
-        }
     }
-    .None
+    let used = p.card(BRIEF, "").len() + words.json_len(label) + words.json_len(more)
+    let text = p.abstract.fit(page.MAX_BYTES.saturating_sub(used), "")?
+    .Some(p.card(BRIEF, "$label$text$more"))
 }
 
 priv fn Paper.card(p: Paper, limits: Limits, text: str) -> str {
@@ -117,7 +113,8 @@ priv fn Paper.home(p: Paper) -> str { research.home(p.cited(), p.id) }
 
 priv fn Paper.citation(p: Paper) -> str {
     let details = p.details
-    let version = research.versioned(p.id).1
+    let has_version = p.site is .Arxiv | .AlphaXiv | .BioRxiv | .MedRxiv
+    let version = if has_version { research.versioned(p.id).1 } else { "" }
     words.joined([
         sentence(std.text.join(details.authors, ", ")),
         sentence(p.story.title),
