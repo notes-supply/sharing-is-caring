@@ -1,3 +1,0 @@
-namespace research.preprint
-
-pub fn fetch(_site: links.Research, _id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }
