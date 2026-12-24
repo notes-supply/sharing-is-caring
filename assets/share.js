@@ -29,15 +29,11 @@ export function repositoryInput(raw, origin) {
   return { file, from, to }
 }
 
-export function previewInput(raw, origin, pending, inputType) {
-  const text = raw.trim()
-  const repository = repositoryInput(text, origin)
-  const typing = inputType === 'insertText' || inputType === 'insertCompositionText'
-  const first = pending && !inputPath(text, origin).startsWith('/') &&
-    (!pending.text || (typing && text.startsWith(pending.text)))
-  const next = first && typing ? { text, languages: pending.languages } : undefined
-  const languages = first ? pending.languages : linkLanguages(text, origin)
-  return { repository, languages: repository ? [] : languages, pending: next }
+export function languagesAfter(inputType, { before, raw, chosen }, origin) {
+  if (repositoryInput(raw, origin)) return []
+  if (inputPath(raw, origin).startsWith('/')) return linkLanguages(raw, origin)
+  const editing = /^(insertText|insertCompositionText|delete)/.test(inputType)
+  return raw.trim() && (editing || !before.trim()) ? chosen : []
 }
 
 export function selectLines(raw, origin, from, to) {
@@ -45,18 +41,6 @@ export function selectLines(raw, origin, from, to) {
   if (!from) return base
   const sep = base.startsWith(origin + '/') || base.startsWith('/') ? (base.includes('?') ? '&' : '?') : '#'
   return base + sep + 'L' + from + (to && to !== from ? '-L' + to : '')
-}
-
-async function shorten(link) {
-  const parser = await import('./parser.js')
-  const path = await parser.shorten(link)
-  if (path) return path
-  const body = await parser.resolve_input(link)
-  if (!body) return
-  const response = await fetch('/link', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body })
-  if (response.status === 400 || response.status === 413) return
-  if (!response.ok) throw new Error('Link service unavailable')
-  return response.text()
 }
 
 export async function shareLink(raw, origin, languages) {
@@ -72,6 +56,7 @@ export async function shareLink(raw, origin, languages) {
       input = selected + input.replace(/^\//, '')
     }
   }
+  const { shorten } = await import('./parser.js')
   const path = await shorten(input)
   if (path?.startsWith(selected)) return origin + path
 }

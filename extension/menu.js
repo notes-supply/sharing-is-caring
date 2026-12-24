@@ -1,22 +1,8 @@
-import { resolve_input, shorten } from './parser.js'
+import { shorten } from './parser.js'
 
 const origin = 'https://sharing.sh'
 let clear
 let queue = Promise.resolve()
-
-const post = (path, body) => fetch(origin + path, {
-  method: 'POST', body, credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(10000)
-})
-
-async function shortPath(link) {
-  const path = await shorten(link)
-  if (path) return path
-  const body = await resolve_input(link)
-  if (!body) return
-  const response = await post('/link', body)
-  if (!response.ok) throw Error('Unavailable')
-  return response.text()
-}
 
 async function copy(text) {
   if (!await chrome.offscreen.hasDocument()) {
@@ -43,11 +29,11 @@ function show(badge, title) {
 
 async function share(url) {
   try {
-    const path = await shortPath(url.startsWith(origin + '/') ? url.slice(origin.length) : url)
+    const path = await shorten(url.startsWith(origin + '/') ? url.slice(origin.length) : url, origin)
     if (!path) return show('N/A', 'Unsupported link')
     await copy(origin + path)
     show('✓', 'Sharing link copied')
-    post('/preview', path).catch(() => {})
+    fetch(origin + '/preview', { method: 'POST', body: path, credentials: 'omit' }).catch(() => {})
   } catch {
     show('!', 'Could not copy this link')
   }

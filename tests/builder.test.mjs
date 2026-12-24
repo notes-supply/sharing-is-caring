@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
-import { destination, resolve_input, shorten } from '../assets/parser.js'
+import { destination, shorten } from '../assets/parser.js'
 import { preview, previewCard, researchRecord } from '../assets/preview.js'
-import { linkLanguages, previewInput, registerShareTool, repositoryInput, selectLines, shareLink } from '../assets/share.js'
+import {
+  languagesAfter, linkLanguages, registerShareTool, repositoryInput, selectLines, shareLink
+} from '../assets/share.js'
 
 const origin = 'https://sharing.sh'
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
@@ -83,17 +85,19 @@ test('files offer their lines, whatever the address looks like', () => {
   ]) assert.equal(repositoryInput(link, origin)?.file, wanted, link)
 })
 
-test('a language chosen before the first link is not kept for the next', () => {
-  const chosen = { text: '', languages: ['es'] }
+test('chosen languages stay while a link is typed or edited, not for the next link', () => {
   const blog = 'https://hf.co/blog/x'
-  const pasted = previewInput(blog, origin, chosen, 'insertFromPaste')
-  assert.deepEqual(pasted.languages, ['es'])
-  assert.deepEqual(previewInput(blog + 'y', origin, pasted.pending, 'insertFromPaste').languages, [])
-  assert.deepEqual(previewInput(origin + '/sv,fr/x/jack/20', origin, chosen).languages, ['sv', 'fr'])
-  assert.deepEqual(previewInput('https://hf.co/o/r', origin, chosen).languages, [])
-  const { pending } = previewInput('https://hf.co', origin, chosen, 'insertText')
-  assert.deepEqual(previewInput(blog, origin, pending, 'insertText').languages, ['es'])
-  assert.deepEqual(previewInput(blog, origin, pending, 'insertFromPaste').languages, [])
+  for (const [inputType, before, raw, wanted] of [
+    ['insertFromPaste', '', blog, ['es']],
+    ['insertFromPaste', blog, blog + 'y', []],
+    ['insertText', 'https://hf.co', blog, ['es']],
+    ['deleteContentBackward', blog + 'y', blog, ['es']],
+    ['deleteContentBackward', 'h', '', []],
+    [undefined, blog, 'https://x.com/jack/status/20', []],
+    ['insertFromPaste', '', origin + '/sv,fr/x/jack/20', ['sv', 'fr']],
+    ['insertFromPaste', '', origin + '/x/jack/20', []],
+    ['insertFromPaste', '', 'https://hf.co/o/r', []]
+  ]) assert.deepEqual(languagesAfter(inputType, { before, raw, chosen: ['es'] }, origin), wanted, inputType + ' ' + raw)
 })
 
 test('the browser tool for assistants returns the whole address', async () => {
@@ -148,7 +152,7 @@ test('the preview window shows Discord markup and the whole record', t => {
     'Source.']) assert.ok(text(record).includes(part), part)
 })
 
-test('the extension copies one link at a time and prepares its preview', async () => {
+test('the extension copies one link at a time and prepares its preview', async t => {
   const copied = [], asked = [], badges = []
   let click, open = false
   const chrome = {
@@ -161,12 +165,12 @@ test('the extension copies one link at a time and prepares its preview', async (
       async closeDocument() { assert.ok(open); open = false }
     }
   }
-  const fetch = async (url, { body }) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, { body }) => {
     asked.push(url.slice(origin.length) + ' ' + body)
     return new Response('/sc/a/b')
-  }
+  })
   const menu = read('extension/menu.js').replace(/^import .*$/m, '')
-  runInNewContext(menu, { chrome, shorten, resolve_input, fetch, AbortSignal, setTimeout() {}, clearTimeout() {} })
+  runInNewContext(menu, { chrome, shorten, fetch, setTimeout() {}, clearTimeout() {} })
   await Promise.all(['https://x.com/jack/status/20?s=19', 'https://on.soundcloud.com/abc',
     'https://example.org/'].map(linkUrl => click({ linkUrl })))
   assert.deepEqual(copied, [origin + '/x/jack/20', origin + '/sc/a/b'])

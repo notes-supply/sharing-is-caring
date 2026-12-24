@@ -378,12 +378,12 @@
     </dialog>
   </main>
   <script type="module">
-    import { repositoryInput, previewInput, registerShareTool, selectLines, shareLink } from '/share.js'
+    import { languagesAfter, repositoryInput, registerShareTool, selectLines, shareLink } from '/share.js'
     import { preview, previewCard, researchRecord } from '/preview.js'
 
     const field = document.querySelector('input')
     const status = document.querySelector('output')
-    let languages = [], pending, resolved
+    let languages = [], before = '', resolved
     let prefix = location.host + '/'
     const scheme = location.protocol + '//'
     const prefixText = document.querySelector('#prefix code')
@@ -460,7 +460,6 @@
     }
     function apply(codes) {
       resolved = undefined
-      pending = codes.length && !field.value.trim() ? { text: '', languages: codes } : undefined
       selectLanguages(codes)
       picker.close()
       report()
@@ -480,10 +479,10 @@
     function updateInput(event) {
       resolved = undefined
       report()
-      const input = previewInput(field.value, location.origin, pending, event?.inputType)
-      pending = input.pending
-      selectLanguages(input.languages)
-      const { repository } = input
+      const raw = field.value
+      selectLanguages(languagesAfter(event?.inputType, { before, raw, chosen: languages }, location.origin))
+      before = raw
+      const repository = repositoryInput(raw, location.origin)
       translate.hidden = !!repository
       lines.hidden = !repository?.file
       if (repository) {
