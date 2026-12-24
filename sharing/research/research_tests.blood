@@ -96,6 +96,7 @@ priv const MEDLINE: str = """
     JT  - Research
     PT  - Journal Article
     PT  - Review
+    OT  - *Recall
     MH  - *Memory/physiology
     MH  - Lung/*metabolism/pathology
     MH  - Humans
@@ -113,7 +114,7 @@ test "a PubMed record reads the same from either of its sources" {
     let ncbi = shown(.Pmc, "PMC49", [("eutils", MEDLINE.clone())])?
     assert ncbi.story.title == "Learning and memory." && ncbi.story.text == "AIM: Read carefully."
     assert ncbi.paper.authors == ["Ana Lee", "R Group"] && ncbi.paper.date == "5 Feb 2024" && ncbi.paper.kind == "Review"
-    assert ncbi.paper.topics == ["Memory", "Lung"] && labels(ncbi.paper) == "PubMed DOI"
+    assert ncbi.paper.topics == ["Recall", "Memory", "Lung"] && labels(ncbi.paper) == "PubMed DOI"
     assert (try shown(.PubMed, "43", [("europepmc", EUROPE.clone()), ("eutils", MEDLINE.clone())])) is .Err(.Missing)
 }
 
@@ -164,7 +165,9 @@ test "an archive item links only to files that everyone may open" {
 }
 
 test "an OpenReview paper is read from dblp" {
-    let row = "{\"title\":{\"value\":\"Adam?.\"},\"venue\":{\"value\":\"ICLR\"},\"year\":{\"value\":\"2018\"},\"name\":{\"value\":\"Ana Lee\"}}"
+    let row = """
+        {"title":{"value":"Adam?."},"venue":{"value":"ICLR"},"year":{"value":"2018"},"name":{"value":"Ana Lee"}}
+        """
     let rows = "$row,${row.replace("Ana", "Bo")}"
     let found = shown(.OpenReview, "a_B", [("Fforum%3Fid%3Da_B%3E", "{\"results\":{\"bindings\":[$rows]}}")])?
     assert found.story.title == "Adam?" && found.paper.authors == ["Ana Lee", "Bo Lee"] && found.paper.date == "2018"
@@ -178,6 +181,7 @@ test "a version is the number after the last v" {
 }
 
 test "dates are shown as precisely as they are known" {
-    assert [date(raw) for raw in ["2017/6/2", "2017-06", "2017", "2024-02-29T00:00:00Z"]] == ["2 Jun 2017", "Jun 2017", "2017", "29 Feb 2024"]
+    let known = [date(raw) for raw in ["2017/6/2", "2017-06", "2017", "2024-02-29T00:00:00Z"]]
+    assert known == ["2 Jun 2017", "Jun 2017", "2017", "29 Feb 2024"]
     for raw in ["", "[1921?]", "2023-02-29", "2017-13"] { assert date(raw) == "" }
 }

@@ -28,7 +28,8 @@ priv fn dblp(page: str) -> Source {
     let query = """
         PREFIX : <https://dblp.org/rdf/schema#>
         SELECT ?title ?venue ?year ?name {
-            ?paper :documentPage <$page>; :title ?title; :publishedIn ?venue; :yearOfPublication ?year; :hasSignature ?place.
+            ?paper :documentPage <$page>; :title ?title; :publishedIn ?venue; :yearOfPublication ?year.
+            ?paper :hasSignature ?place.
             ?place :signatureOrdinal ?n; :signatureCreator ?author.
             ?author :primaryCreatorName ?name
         } ORDER BY ?n

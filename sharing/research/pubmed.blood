@@ -58,7 +58,7 @@ priv fn from_medline(body: str, id: str) -> Option<Record> {
     let lines = body.replace("\n      ", "").lines()
     let authors = [given_first(name) for name in entries(lines, "FAU ")]
     authors.append_move(entries(lines, "CN  "))
-    let topics = entries(lines, "OT  ")
+    let topics = [topic.replace("*", "") for topic in entries(lines, "OT  ")]
     for heading in entries(lines, "MH  ") {
         if heading.contains("*") { topics.push(heading.split("/")[0].replace("*", "")) }
     }

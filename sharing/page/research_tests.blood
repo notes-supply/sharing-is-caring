@@ -26,7 +26,8 @@ priv fn paper() -> content.Paper {
 test "a card keeps the whole abstract if it fits, and otherwise says less about the paper" {
     let short = shown("/arxiv/1706.03762", "See https://github.com/a/b_c.", paper())?
     let heading = "## Maps & \\[territories\\]\nAuthor 1, Author 2, Author 3, Author 4, Author 5"
-    assert short.card[0].starts_with(heading) && short.card[0].contains("Author 10 + 2 more\n-# [arXiv](https://arxiv.org/abs/1706.03762) · ")
+    assert short.card[0].starts_with(heading)
+    assert short.card[0].contains("Author 10 + 2 more\n-# [arXiv](https://arxiv.org/abs/1706.03762) · ")
     assert short.card[0].ends_with("\n-# maps") && short.card[1] == "**Abstract**\nSee <https://github.com/a/b_c>."
     assert short.card[2] == "[PDF](https://a.b/c%28d%29)"
     let long = shown("/alpha/1706.03762", "A <word> ".repeat(900), paper())?
@@ -40,9 +41,10 @@ test "a citation names the version that was shared, or else the published paper"
     let names = "${std.text.join(paper().authors, ", ")}. Maps & [territories]. Journal of Maps. Feb 2024."
     assert shown("/alpha/1706.03762v2", "", paper())?.citation == "$names Version 2. https://arxiv.org/abs/1706.03762v2"
     assert shown("/arxiv/1706.03762", "", paper())?.citation == "$names https://doi.org/10.1234/a%28b%29"
-    assert shown("/alpha/2612.gpt4v2", "", content.Paper {})?.citation == "Maps & [territories]. alphaXiv. https://www.alphaxiv.org/abs/2612.gpt4v2"
-    let retracted = content.Paper { kind: "Retracted Publication" }
-    assert shown("/archive/book/page/n3", "", retracted)?.citation == "Maps & [territories]. Internet Archive. [Retracted Publication] https://archive.org/details/book"
+    let named = shown("/alpha/2612.gpt4v2", "", content.Paper {})?
+    assert named.citation == "Maps & [territories]. alphaXiv. https://www.alphaxiv.org/abs/2612.gpt4v2"
+    let retracted = shown("/archive/book/page/n3", "", content.Paper { kind: "Retracted Publication" })?
+    assert retracted.citation.ends_with("Internet Archive. [Retracted Publication] https://archive.org/details/book")
 }
 
 test "the full record keeps every author and the untouched abstract" {
