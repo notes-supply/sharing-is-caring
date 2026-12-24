@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Check a running site. Undoing a release depends on it, so one preview source being down is no failure."""
+"""Check the files, short links, redirects and previews of a running site."""
 import argparse
+import contextlib
 import html
 import http.client
 import re
@@ -8,8 +9,7 @@ import time
 from urllib.parse import urlsplit
 
 BROWSER = "Mozilla/5.0"
-DISCORD = "Discordbot/2.0"
-SLACK = "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)"
+CRAWLERS = "Discordbot/2.0", "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)"
 FILES = {
     "/": "text/html",
     "/languages.txt": "text/plain",
@@ -30,33 +30,32 @@ CLICKS = {
     "/jNQXAC9IVRw?t=5": "https://www.youtube.com/watch?v=jNQXAC9IVRw&t=5s",
 }
 PREVIEWS = {
-    "/x/jack/20": ["just setting up my twttr"],
-    "/jNQXAC9IVRw?t=5": ["Me at the zoo", "https://www.youtube.com/embed/jNQXAC9IVRw?start=5"],
-    "/gh/rust-lang/rust": ["stars", "Rust ", "/card/"],
-    "/gh/anomalyco/thorn/b/dev/cli/ui.blood?L21-L23": ["Lines 21–23", "/card/"],
-    "/hf/Qwen/Qwen4-35B-A3B": ["parameters", "downloads", "/card/"],
+    "x": ("/x/SpaceX/1845442658397049011", ["Mechazilla has caught", ".mp4"]),
+    "youtube": ("/jNQXAC9IVRw?t=5", ["Me at the zoo", "https://www.youtube.com/embed/jNQXAC9IVRw?start=5"]),
+    "repository": ("/gh/rust-lang/rust", ["stars", "Rust ", "/card/"]),
+    "code": ("/gh/anomalyco/thorn/b/dev/cli/ui.blood?L21-L23", ["Lines 21–23", "/card/"]),
+    "model": ("/hf/Qwen/Qwen4-35B-A3B", ["parameters", "downloads", "/card/"]),
 }
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--url", default="https://sharing.sh")
 parser.add_argument("--commit", help="wait until the site serves this commit")
-parser.add_argument("--version", help="ask for this version of the Worker, which may have no traffic yet")
-parser.add_argument("--offline", action="store_true", help="skip previews, which need the original sites")
-parser.add_argument("--previews", action="store_true", help="fail unless every preview and card works")
+parser.add_argument("--version", help="ask for this version of the Worker, which may have no visitors yet")
+parser.add_argument("--previews", nargs="*", choices=PREVIEWS, default=PREVIEWS, help="which must work, all by default")
+parser.add_argument("--working", action="store_true", help="only print which previews work")
 options = parser.parse_args()
-
 url = urlsplit(options.url)
 connect = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
-client = connect(url.netloc, timeout=20)
 
 
 def ask(path, agent=BROWSER, body=None):
     headers = {"User-Agent": agent}
     if options.version:
         headers["Cloudflare-Workers-Version-Overrides"] = f'sharing-is-caring="{options.version}"'
-    client.request("POST" if body else "GET", path, body, headers)
-    response = client.getresponse()
-    return response, response.read()
+    with contextlib.closing(connect(url.netloc, timeout=20)) as client:
+        client.request("POST" if body else "GET", path, body, headers)
+        response = client.getresponse()
+        return response, response.read()
 
 
 def expect(what, found, wanted):
@@ -75,21 +74,26 @@ def wait_for(commit):
         time.sleep(2)
 
 
-def problems(path, needles, agent):
-    response, body = ask(path, agent)
-    page = html.unescape(body.decode("utf-8", "replace"))
-    if response.status != 200:
-        yield f"{path} has no preview, only status {response.status}"
-        return
-    for needle in needles:
-        if needle not in page:
-            yield f"{path} lost {needle!r}"
-    for card in set(re.findall(r'og:image" content="https?://[^/"]+(/card/[^"]+)', page)):
-        response, image = ask(card, agent)
-        if response.status != 200 or not image.startswith(b"\x89PNG"):
-            yield f"{card} is no image"
+def problems(name):
+    path, needles = PREVIEWS[name]
+    for agent in CRAWLERS:
+        try:
+            response, body = ask(path, agent)
+            page = html.unescape(body.decode("utf-8", "replace"))
+            missing = [needle for needle in needles if needle not in page]
+            if missing:
+                yield f"{path} gave status {response.status} without {', '.join(missing)} to {agent}"
+            for card in set(re.findall(r'og:image" content="https?://[^/"]+(/card/[^"]+)', page)):
+                response, image = ask(card, agent)
+                if not image.startswith(b"\x89PNG"):
+                    yield f"{card} gave status {response.status} and no image"
+        except (OSError, http.client.HTTPException) as error:
+            yield f"{path} failed for {agent}: {error!r}"
 
 
+if options.working:
+    print(*[name for name in PREVIEWS if not any(problems(name))])
+    raise SystemExit
 if options.commit:
     wait_for(options.commit)
 for path, mime in FILES.items():
@@ -106,10 +110,9 @@ for path, body, status in (("/link", "https://example.org/a", 400), ("/link", No
     expect(path, ask(path, body=body)[0].status, status)
 print("The files, short links and redirects work.")
 
-if not options.offline:
-    agents = (DISCORD, SLACK) if options.previews else (DISCORD,)
-    found = {path: [why for agent in agents for why in problems(path, needles, agent)] for path, needles in PREVIEWS.items()}
-    broken = [why for reasons in found.values() for why in reasons]
-    print("\n".join(broken) or "All previews work.")
-    if options.previews and broken or all(found.values()):
-        raise SystemExit("Previews are broken")
+# https://developers.cloudflare.com/workers/versions-and-deployments/gradual-deployments/with-durable-objects/
+wanted = [name for name in options.previews if name != "x" or not options.version]
+broken = [problem for name in wanted for problem in problems(name)]
+if broken:
+    raise SystemExit("\n".join(broken))
+print("These previews work:", *wanted)

@@ -16,9 +16,9 @@ live() {
 
 check() {
   for attempt in 1 2 3; do
-    python3 scripts/verify.py --commit "$commit" "$@" && return
+    python3 scripts/verify.py --commit "$commit" --previews $working "$@" && return
     echo "Check $attempt of 3 failed."
-    sleep 5
+    sleep 20
   done
   return 1
 }
@@ -39,7 +39,8 @@ restore() {
 }
 
 before=$(live)
-echo "sharing.sh runs $before."
+working=$(python3 scripts/verify.py --working)
+echo "sharing.sh runs $before. Working previews: $working"
 trap restore EXIT
 trap 'exit 130' INT TERM
 

@@ -12,5 +12,5 @@ test('the files, short links and redirects work the way Wrangler serves them', a
   })
   t.after(() => site.dispose())
   const { origin } = await site.url
-  await promisify(execFile)('python3', [root + 'scripts/verify.py', '--offline', '--url', origin])
+  await promisify(execFile)('python3', [root + 'scripts/verify.py', '--url', origin, '--previews'])
 })
