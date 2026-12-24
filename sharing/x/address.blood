@@ -17,3 +17,9 @@ pub fn Address.url(a: Address) -> str { "https://x.com/${a.user}/status/${a.id}"
 pub fn is_handle(user: str) -> bool { user.len() >= 1 && user.len() <= 15 && only(user, is_name) }
 
 priv fn is_name(b: u8) -> bool { std.text.is_ascii_alnum(b) || b == '_' }
+
+priv fn only(s: str, ok: u8 -> bool) -> bool { std.text.skip_bytes(s, 0, ok) == s.len() }
+
+pub fn is_post_id(id: str) -> bool {
+    id.len() >= 1 && id.len() <= 20 && id.byte(0) != '0' && only(id, std.text.is_ascii_digit)
+}

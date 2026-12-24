@@ -19,7 +19,7 @@ directory = "./assets"
 
 [limits]
 cpu_ms = 50
-subrequests = 80
+subrequests = 50
 
 [browser]
 binding = "BROWSER"
@@ -32,11 +32,6 @@ simple = { limit = 10, period = 60 }
 [[ratelimits]]
 name = "STATELESS"
 namespace_id = "2134009076"
-simple = { limit = 10, period = 60 }
-
-[[ratelimits]]
-name = "VIDEOS"
-namespace_id = "2134009077"
 simple = { limit = 10, period = 60 }
 
 [[durable_objects.bindings]]

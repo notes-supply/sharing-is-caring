@@ -17,7 +17,7 @@ const send = (path, body) => fetch('https://test.invalid' + path, { method: 'POS
 const limiter = name => ({ limit: async () => ({ success: (await send('/limit', { name })).ok }) })
 const fakes = {
   BROWSER: { script: (code, options) => send('/script', { engine: options.browser ?? 'chromium' }), closeSession: id => send('/close', { id }) },
-  LAUNCHES: limiter('LAUNCHES'), STATELESS: limiter('STATELESS'), VIDEOS: limiter('VIDEOS')
+  LAUNCHES: limiter('LAUNCHES'), STATELESS: limiter('STATELESS')
 }
 
 const kept = []

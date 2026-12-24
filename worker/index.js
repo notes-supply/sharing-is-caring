@@ -1,6 +1,5 @@
 import { open, run } from './sandbox.js'
 import { PublicPost } from './post.js'
-import { video } from './video.js'
 
 export { PublicPost }
 
@@ -30,13 +29,7 @@ export default {
       waitUntil: task => ctx.waitUntil(task),
       post: async (path, signal) => env.POSTS.getByName(path.split('/')[1]).fetch('https://post/' + path, { signal })
     }
-    return click(request, request.headers.get('User-Agent') ?? '', job, sandbox => {
-      const url = new URL(request.url)
-      if (['GET', 'HEAD'].includes(request.method) && url.pathname.startsWith('/media/x/')) {
-        sandbox.end()
-        return video(url, request, env, ctx)
-      }
-      return run('edge_answer', sandbox).then(([response]) => response, () => withoutPreview(request, job))
-    })
+    return click(request, request.headers.get('User-Agent') ?? '', job, sandbox =>
+      run('edge_answer', sandbox).then(([response]) => response, () => withoutPreview(request, job)))
   }
 }

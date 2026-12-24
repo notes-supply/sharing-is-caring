@@ -67,12 +67,7 @@ class Sandbox {
         const { reader, response } = this.sources[id]
         const body = reader ?? response?.body
         body?.cancel().catch(() => {})
-      },
-      js_load: suspending((paths, length) => this.job.load(this.text(paths, length).split('\n')).then(() => 1, () => 0)),
-      js_part_len: part => this.job.parts[part].byteLength,
-      js_part_read: (part, from, out, length) => this.bytes(out, length).set(this.job.parts[part].subarray(from, from + length)),
-      js_movie: (head, headLength, slices, count) =>
-        this.job.movie(this.bytes(head, headLength).slice(), new Uint32Array(this.wasm.memory.buffer, slices, count).slice())
+      }
     }
     this.wasm = new WebAssembly.Instance(module, { env }).exports
     this.wasm.__wasm_call_ctors()
