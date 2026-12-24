@@ -13,9 +13,9 @@ pub fn thread(raw: str) -> Option<content.Story> {
     let answer = ""
     for turn in json.items(data, ["turns"], 1) {
         for item in json.items(turn, ["items"], 1_000) {
-            let is_answer = json.text(item, ["type"]) == .Some("agentMessage") && (json.text(item, ["phase"]) ?? "final_answer") == "final_answer"
+            let is_final = (json.text(item, ["phase"]) ?? "final_answer") == "final_answer"
             let text = json.text(item, ["text"]) ?? ""
-            if is_answer && text.trim() != "" { answer = text }
+            if is_final && json.text(item, ["type"]) == .Some("agentMessage") && text.trim() != "" { answer = text }
         }
     }
     if title == "" { .None } else { .Some(content.Story { title, text: words.excerpt(answer, 520, 6) }) }

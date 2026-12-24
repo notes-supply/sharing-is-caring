@@ -22,8 +22,9 @@ priv fn is_name_byte(b: u8) -> bool { std.text.is_ascii_alnum(b) || b == '-' || 
 priv fn subreddit(html: str, id: str) -> Option<str> {
     for url in markup.links(html) {
         let link = links.Link.parse(url) ?? continue
-        let path = url.split("/")
-        if link.post == .Reddit("$id") && path[3] == "r" && !path[4].eq_ignore_ascii_case("all") { return .Some("r/${path[4]}") }
+        let path = url.split_once("/r/") ?? continue
+        let name = path.after.split("/")[0]
+        if link.post == .Reddit("$id") && !name.eq_ignore_ascii_case("all") { return .Some("r/$name") }
     }
     .None
 }

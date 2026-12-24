@@ -22,7 +22,7 @@ test "a TikTok video shows its cover, text and public counts" {
 
 test "a TikTok photo post keeps every image in order" {
     let story = tiktok.story("""
-        {"itemInfo":{"itemStruct":{"id":"123","desc":"","textLanguage":"un",$NAMES,"imagePost":{"title":"Matchday","images":[
+        {"statusCode":0,"itemInfo":{"itemStruct":{"id":"123","desc":"","textLanguage":"un",$NAMES,"imagePost":{"title":"Matchday","images":[
         {"imageURL":{"urlList":["https://p16.tiktokcdn-eu.com/a.jpeg"]},"imageWidth":1290,"imageHeight":824},
         {"imageURL":{"urlList":["https://evil.test/b.jpeg"]}},
         {"imageURL":{"urlList":["https://evil.test/c.jpeg","https://p19.tiktokcdn.com/c.jpeg"]}}]}}}}
@@ -33,10 +33,10 @@ test "a TikTok photo post keeps every image in order" {
 
 test "a missing or private TikTok post has no preview" {
     assert tiktok.story("{\"statusCode\":10204,\"statusMsg\":\"item doesn't exist\"}", "123").is_none()
-    for (id, hidden) in [("124", "secret"), ("123", "privateItem"), ("123", "secret")] {
-        let flag = id == "123"
-        let raw = "{\"itemInfo\":{\"itemStruct\":{\"id\":\"$id\",\"$hidden\":$flag,$NAMES,\"desc\":\"Text\"}}}"
-        assert tiktok.story(raw, "123").is_none()
+    let shown = "{\"statusCode\":0,\"itemInfo\":{\"itemStruct\":{\"id\":\"123\",\"secret\":false,\"privateItem\":false,$NAMES,\"desc\":\"Text\"}}}"
+    assert tiktok.story(shown, "123").is_some() && tiktok.story(shown, "124").is_none()
+    for (from, to) in [("\"secret\":false", "\"secret\":true"), ("\"privateItem\":false", "\"privateItem\":true"), (":0,", ":10216,")] {
+        assert tiktok.story(shown.replace(from, to), "123").is_none()
     }
 }
 
@@ -55,7 +55,7 @@ test "Reddit posts are named after the subreddit of the matching link" {
         ("173399", " ", post.clone())
         ("173399", "A photon", "https://reddit.com/r/Physics/comments/1733990")
         ("173399", "A photon", "https://reddit.com/r/ALL/comments/173399")
-        ("173399", "A photon", "https://reddit.com/comments/173399")
+        ("173399", "A photon", "redd.it/173399")
         ("173399", "A photon", "https://evil.test/r/Physics/comments/173399")
         ("173399/comment/abc", "A photon", "${post}def/")
     ] {

@@ -126,9 +126,17 @@ priv fn percent_decode(text: view str) -> str fails { NotFound } {
 }
 
 priv fn percent_encode(text: view str) -> str {
-    let encoded = ""
-    std.enc.push_percent(mut encoded, text, .Component)
-    encoded.replace("%2F", "/").replace("%40", "@")
+    let bytes: [u8] = text
+    let encoded = std.bytes.Bytes.with_capacity(bytes.len())
+    for b in bytes {
+        if std.text.is_ascii_alnum(b) || b == '/' || b == '-' || b == '_' || b == '.' || b == '~' || b == '@' {
+            encoded.push_byte(b)
+        } else {
+            encoded.push_byte('%')
+            encoded.push_hex(b.to_u64(), 2, .Upper)
+        }
+    }
+    encoded.to_str() ?? ""
 }
 
 priv fn query(params: view str, key: view str) -> str fails { NotFound } {

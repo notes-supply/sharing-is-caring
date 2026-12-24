@@ -9,9 +9,10 @@ pub fn fetch(id: str) -> content.Preview needs { web.Upstream } fails { web.Refu
 }
 
 pub fn story(detail: str, id: str) -> Option<content.Story> {
-    let post = json.at(std.json.Cursor.new(detail), ["itemInfo", "itemStruct"])?
-    let hidden = ["privateItem", "secret"].any { key => json.flag(post, ["$key"]) == .Some(true) }
-    if hidden || json.text(post, ["id"])? != id { return .None }
+    let data = std.json.Cursor.new(detail)
+    let post = json.at(data, ["itemInfo", "itemStruct"])?
+    let is_hidden = ["privateItem", "secret"].any { key => json.flag(post, ["$key"]) == .Some(true) }
+    if is_hidden || json.count(data, ["statusCode"]) != .Some(0) || json.text(post, ["id"])? != id { return .None }
     let user = json.text(post, ["author", "uniqueId"])?
     let media = [photo for image in json.items(post, ["imagePost", "images"], 35) if picture(image) is .Some(photo)]
     if media.is_empty() && cover(post, user) is .Some(still) { media.push(still) }

@@ -57,7 +57,8 @@ pub fn preview(about: str, page: str, url: str) -> Option<content.Preview> {
 }
 
 priv fn is_public(item: std.json.Cursor) -> bool {
-    json.text(item, ["sharing"]) == .Some("public") && json.flag(item, ["public"]) != .Some(false) && json.text(item, ["secret_token"]).is_none()
+    let is_hidden = json.flag(item, ["public"]) == .Some(false) || json.text(item, ["secret_token"]).is_some()
+    !is_hidden && json.text(item, ["sharing"]) == .Some("public")
 }
 
 priv fn name(item: std.json.Cursor, path: [str]) -> Option<str> {

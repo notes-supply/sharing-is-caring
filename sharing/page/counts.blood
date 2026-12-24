@@ -1,10 +1,10 @@
 namespace page
 
 pub fn counts_line(post: links.Post, counts: content.Counts, short: bool) -> str {
-    let comments = post is .Instagram(_) | .YouTube(_) | .SoundCloud(_)
+    let comments = post is .Instagram(_) | .YouTube(_) | .SoundCloud(_) | .TikTok(_)
     let likes = (counts.likes, "like", "likes")
     let replies = (counts.replies, if comments { "comment" } else { "reply" }, if comments { "comments" } else { "replies" })
-    let reposts = (counts.reposts, "repost", "reposts")
+    let reposts = if post is .TikTok(_) { (counts.reposts, "share", "shares") } else { (counts.reposts, "repost", "reposts") }
     let quotes = (counts.quotes, "quote", "quotes")
     let bookmarks = (counts.bookmarks, "bookmark", "bookmarks")
     let views = (counts.views, "view", "views")

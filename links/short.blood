@@ -14,23 +14,18 @@ pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
     let path = path_of(address, 1)
     let parts = split(path, '/')
     let (host, url) = Url.new(address, path, parts).host()
-    let (first, second, last) = (url.at(0), url.at(1), url.at(url.len().saturating_sub(1)))
-    match (host, url.len(), first) {
-        ("on.soundcloud.com", 1, _) if handle(last, 64, "-_") && !secret_token(url.params) => {
-            let start_seconds = (try soundcloud_time(url)).ok()
-            Short { site: "SoundCloud", url: "https://on.soundcloud.com/$last", languages, start_seconds }
-        }
-        ("vm.tiktok.com" | "vt.tiktok.com", 1, _) if handle(last, 32, "") => {
-            Short { site: "TikTok", url: "https://$host/$last", languages }
-        }
-        ("tiktok.com" | "www.tiktok.com" | "m.tiktok.com", 2, "t") if handle(last, 32, "") => {
-            Short { site: "TikTok", url: "https://www.tiktok.com/t/$last", languages }
-        }
+    let (second, last) = (url.at(1), url.at(url.len().saturating_sub(1)))
+    let (site, target): (view str, str) = match (host, url.len(), url.at(0)) {
+        ("on.soundcloud.com", 1, _) if handle(last, 64, "-_") && !secret_token(url.params) => ("SoundCloud", "on.soundcloud.com/$last"),
+        ("vm.tiktok.com" | "vt.tiktok.com", 1, _) if handle(last, 32, "") => ("TikTok", "$host/$last"),
+        ("tiktok.com" | "www.tiktok.com" | "m.tiktok.com", 2, "t") if handle(last, 32, "") => ("TikTok", "www.tiktok.com/t/$last"),
         (_, 4, "r") if is_reddit(host) && url.at(2) == "s" && handle(second, 24, "_") && handle(last, 32, "-_") => {
-            Short { site: "Reddit", url: "https://www.reddit.com/r/$second/s/$last", languages }
+            ("Reddit", "www.reddit.com/r/$second/s/$last")
         }
         _ => fail NotFound {},
     }
+    let start_seconds: Option<u64> = if site == "SoundCloud" { (try soundcloud_time(url)).ok() } else { .None }
+    Short { site: site.to_owned(), url: "https://$target", languages, start_seconds }
 }
 
 pub fn Short.apply(short: Short, mut link: Link) {
