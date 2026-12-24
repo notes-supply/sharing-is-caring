@@ -26,7 +26,8 @@ test "a click is answered at the door, and a busy server still gives the link" {
             assert seen(server, "/https://x.com/jack/status/20")? == "307 https://x.com/jack/status/20"
             assert seen(server, "/x/20", TELEGRAM)? == "307 https://x.com/i/status/20"
             assert seen(server, "/gh/o/r/b/feature%2Fx/a.rs?L2")? == "307 https://github.com/o/r/blob/feature/x/a.rs#L2"
-            assert seen(server, "/on.soundcloud.com/token", TELEGRAM)? == "503 Unavailable."
+            assert seen(server, "/on.soundcloud.com/token", TELEGRAM)? == "307 https://on.soundcloud.com/token"
+            assert seen(server, "/card/v5/gh/o/r.png")? == "503 Unavailable."
             assert seen(server, "/", TELEGRAM)? == "200 <http://s.test:81/> `s.test:81/` <b>s.test:81/</b>"
             assert server.call(http.TestReq.delete("/x/20")).status == 405
         }

@@ -26,12 +26,6 @@ priv fn plain(status: u16, text: str) -> Answer {
     Answer { status, headers: [("Content-Type", "text/plain; charset=utf-8")], body: std.bytes.of_str(text) }
 }
 
-priv fn unavailable(text: str) -> Answer {
-    let found = plain(503, text)
-    found.headers.push(("Cache-Control", "$FORGET"))
-    found
-}
-
 priv fn go(target: str, cache: str) -> Answer {
     Answer { status: 307, headers: [("Vary", "User-Agent"), ("Cache-Control", "$cache"), ("Location", "$target")] }
 }
@@ -45,8 +39,14 @@ pub fn redirect(v: Visit) -> Option<Answer> {
 }
 
 pub fn without_preview(v: Visit) -> Answer {
-    let link = links.Link.parse(v.path) ?? return unavailable("Unavailable.")
-    go(link.into_destination(v.agent), FORGET)
+    if (try original(v)) is .Ok(target) { return go(target, FORGET) }
+    let found = plain(503, "Unavailable.")
+    found.headers.push(("Cache-Control", "$FORGET"))
+    found
+}
+
+priv fn original(v: Visit) -> str fails { std.NotFound } {
+    if (try links.Link.parse(v.path)) is .Ok(link) { link.into_destination(v.agent) } else { links.Short.parse(v.path)?.url }
 }
 
 pub fn answer(v: Visit) -> Answer needs { Outside } {
@@ -72,11 +72,8 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
     if v.body.len() > links.LIMIT { return plain(413, "Invalid request body.") }
     let input = if posted { std.text.from_utf8_slice(v.body) ?? return plain(400, "Invalid request body.") } else { v.path.clone() }
     let link = find(input, v.origin) catch {
-        why => return if why is .Missing {
-            plain(if posted { 400 } else { 404 }, "Unsupported post URL.")
-        } else {
-            unavailable("Upstream unavailable.")
-        },
+        web.Refused.Missing => return plain(if posted { 400 } else { 404 }, "Unsupported post URL."),
+        _ => return without_preview(v),
     }
     if route == "/link" { return plain(200, link.share_path) }
     let reader = if posted { Option.Some(Crawler.Preview) } else { Crawler.from_agent(v.agent) }
