@@ -25,3 +25,11 @@ test "a caption keeps its links when it is cut" {
     let fit = caption.fit(300, "https://a.b") ?? ""
     assert words.json_len(fit) <= 300 && fit.contains("… [Read full post](https://a.b)\n<https://www.example.org/a_b>")
 }
+
+test "two cut languages share one list of links" {
+    let text = "One. https://example.org/a\n\n${"word ".repeat(200)}"
+    let versions = [(links.Language.parse(code)?, text.clone()) for code in ["es", "fr"]]
+    let cut = Captions.new(content.Story { title: "a", text }, versions).open_graph(350)
+    assert cut.contains("Español\nOne") && cut.contains("Français\nOne")
+    assert cut.split("https://example.org/a").len() == 2 && cut.ends_with("…\nhttps://example.org/a")
+}

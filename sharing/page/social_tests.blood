@@ -60,7 +60,7 @@ test "two translations share the space and one link to the post" {
     let post = story("Sam", "See this. ".repeat(350))
     let versions: Vec<Option<str>> = [.Some("Titta här. ".repeat(180)), .Some("Mira.")]
     let body = parts(embed(shown("/sv,es/p/code", DISCORD, content.Preview { story: post }, versions)?)?)[1]
-    assert body.starts_with("-# Translated · Svenska\nTitta här.") && body.ends_with("\n\n-# Translated · Español\nMira.…")
+    assert body.starts_with("-# Translated · Svenska\nTitta här.") && body.ends_with("\n\n-# Translated · Español\nMira…")
     assert body.split("Read full post").len() == 2
 }
 

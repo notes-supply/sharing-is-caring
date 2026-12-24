@@ -20,6 +20,11 @@ test "text splits at every kind of space" {
     assert split(" a\u{a0}\tb\n\u{3000}c") == ["a", "b", "c"] && split(" ").is_empty()
 }
 
+test "a sentence that is cut off ends in one mark" {
+    assert excerpt("One. Two three.", 9) == "One…"
+    assert excerpt("One. Two three.", 15) == "One. Two three."
+}
+
 test "every number of seconds is a date" {
     assert date(std.i64.MAX).ends_with(" 2147483647") && date(std.i64.MIN).ends_with(" -2147483648")
     assert date(0) == "1 Jan 1970" && date(-1) == "31 Dec 1969" && date(1_766_350_000) == "21 Dec 2025"

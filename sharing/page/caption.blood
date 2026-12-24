@@ -24,6 +24,7 @@ pub fn Captions.new(story: content.Story, versions: Vec<(links.Language, str)> =
         Caption.new("${if text == original { "Original" } else { "Translated" }} · ${language.name}", text)
         for (language, text) in versions
     ]
+    for i in 0..entries.len() - 1 { entries[i].links.clear() }
     Captions { entries, truncated: story.truncated || original.len() > SOURCE_BYTES }
 }
 
@@ -93,7 +94,7 @@ priv fn Caption.fit(c: Caption, budget: u64, truncated: bool, style: Style, orig
         tail.push(line)
     }
     let prose = if style is .Markdown { clipped(c.prose, room) } else { words.excerpt(c.prose, room) }
-    .Some("$head${words.without_end(prose, "…")}$tail")
+    .Some("$head${words.unfinished(prose)}$tail")
 }
 
 priv fn Style.size(style: Style, text: str) -> u64 {

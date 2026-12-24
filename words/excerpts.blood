@@ -24,6 +24,8 @@ pub fn without_end(raw: view str, mark: str) -> view str {
     raw[..to]
 }
 
+pub fn unfinished(raw: view str) -> view str { without_end(without_end(raw, "…"), ".") }
+
 pub fn split(text: str) -> Vec<str> {
     let found: Vec<str> = []
     let from = skip(text, 0, std.text.is_whitespace)
@@ -41,7 +43,7 @@ pub fn excerpt(raw: str, bytes: u64, lines: u64 = std.u64.MAX) -> str {
     if end == text.len() && end <= bytes { return "$text" }
     let kept = trimmed_end(text[..end])
     if kept.len() + "…".len() > bytes { kept = whole_words(kept, bytes.saturating_sub("…".len())) }
-    "${without_end(kept, "…")}…"
+    "${unfinished(kept)}…"
 }
 
 pub fn joined(parts: [str], gap: str) -> str { std.text.join([part.clone() for part in parts if part != ""], gap) }
