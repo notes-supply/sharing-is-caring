@@ -11,7 +11,7 @@ test "the links under a preview start with what was shared" {
     assert row("/hf/a/b/blob/dev/src/my%20file_1.py?L2", .Model)?.starts_with("my file\\_1.py · Model card · Files")
     assert row("/hf/a/b/resolve/main/x.bin?download=true", .Model)?.starts_with("Download file · Model card")
     assert row("/hf/a/b/discussions/5", .PullRequest)? == "Pull request · Model card · Files · Community"
-    assert row("/hf/datasets/a/viewer/default/train?row=9", .Dataset)? == "Row 9 · Dataset card · Viewer · Files · Community"
+    assert row("/hf/datasets/a/b/viewer/default/train?row=9", .Dataset)? == "Row 9 · Dataset card · Viewer · Files · Community"
     assert row("/hf/spaces/a/b/tree/main", .Space)? == "Files · Open Space · Community"
     assert row("/hf/papers/1706.03762", .Paper)? == "Paper · arXiv · PDF"
     assert row("/hf/jane", .Profile)? == "Open on Hugging Face"
