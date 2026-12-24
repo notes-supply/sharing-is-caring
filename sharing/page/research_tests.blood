@@ -32,7 +32,7 @@ test "a card keeps the whole abstract if it fits, and otherwise says less about 
     let long = shown("/alpha/1706.03762", "A <word> ".repeat(900), paper())?
     assert long.card[0].contains("Author 3 + 9 more") && !long.card[0].contains("-# maps")
     assert long.card[1].ends_with("… [Full abstract](https://arxiv.org/abs/1706.03762)")
-    let size = long.json.find("}],\"type\":17}}")? + 15
+    let size = long.json.find(",\"research\":")? + 1
     assert size <= page.MAX_BYTES && size > page.MAX_BYTES - 40
 }
 

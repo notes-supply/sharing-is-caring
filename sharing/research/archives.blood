@@ -24,27 +24,30 @@ priv fn from_biorxiv(body: str, id: str) -> Option<Record> {
     .Some(Record { title: text(item, ["title"]), text: markup.plain_text(text(item, ["abstract"])), paper })
 }
 
-priv fn from_openreview(body: str, id: str) -> Option<Record> {
-    let notes = json.items(std.json.Cursor.new(body), ["notes"], std.u64.MAX)
-    notes.retain { note => text(note, ["id"]) == id }
-    let note = notes.pop() ?? return .None
-    let readers = strings(note, ["readers"])
-    if !readers.is_empty() && !readers.contains("everyone") { return .None }
-    let ms = json.time(note, ["pdate"]) ?? (json.time(note, ["cdate"]) ?? 0)
-    let paper = content.Paper {
-        authors: strings(note, submitted(note, "authors"))
-        venue: text(note, submitted(note, "venue"))
-        date: if ms == 0 { "" } else { words.date(ms / 1_000) }
-        topics: strings(note, submitted(note, "keywords"))
-        facts: [text(note, submitted(note, "TL;DR"))]
-    }
-    if text(note, submitted(note, "pdf")) != "" { paper.link("PDF", "https://openreview.net/pdf?id=$id") }
-    .Some(Record { title: text(note, submitted(note, "title")), text: text(note, submitted(note, "abstract")), paper })
+priv fn dblp(page: str) -> Source {
+    let query = """
+        PREFIX : <https://dblp.org/rdf/schema#>
+        SELECT ?title ?venue ?year ?name {
+            ?paper :documentPage <$page>; :title ?title; :publishedIn ?venue; :yearOfPublication ?year; :hasSignature ?place.
+            ?place :signatureOrdinal ?n; :signatureCreator ?author.
+            ?author :primaryCreatorName ?name
+        } ORDER BY ?n
+        """
+    let url = "https://sparql.dblp.org/sparql?query="
+    std.enc.push_percent(mut url, query, .Component)
+    Source { url, read: from_dblp }
 }
 
-priv fn submitted(note: std.json.Cursor, key: str) -> Vec<str> {
-    let boxed: Vec<str> = ["content", "$key", "value"]
-    if json.at(note, boxed).is_some() { boxed } else { ["content", "$key"] }
+priv fn from_dblp(body: str, id: str) -> Option<Record> {
+    let rows = json.items(std.json.Cursor.new(body), ["results", "bindings"], std.u64.MAX)
+    let row = rows.get_cloned(0)?
+    let paper = content.Paper {
+        authors: [text(author, ["name", "value"]) for author in rows]
+        venue: text(row, ["venue", "value"])
+        date: text(row, ["year", "value"])
+    }
+    paper.link("PDF", "https://openreview.net/pdf?id=$id")
+    .Some(Record { title: "${words.without_end(text(row, ["title", "value"]), ".")}", paper })
 }
 
 priv fn from_archive(body: str, id: str) -> Option<Record> {

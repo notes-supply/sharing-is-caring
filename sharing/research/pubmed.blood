@@ -11,7 +11,7 @@ priv const TOPICS: u64 = 8
 
 priv fn europe_pmc(query: str) -> Source {
     let search = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
-    Source { url: "$search?query=$query&resultType=core&format=json&pageSize=1", read: from_europe_pmc }
+    Source { url: "$search?query=$query&resultType=core&format=json&pageSize=1", read: from_europe_pmc, ms: EXTRA_MS }
 }
 
 priv fn medline(database: str, id: str) -> Source {
@@ -57,7 +57,7 @@ priv fn from_medline(body: str, id: str) -> Option<Record> {
     let lines = body.replace("\n      ", "").lines()
     let topics = entries(lines, "OT  ")
     for heading in entries(lines, "MH  ") {
-        if (try heading.strip_prefix("*")) is .Ok(topic) { topics.push(topic.split("/")[0].clone()) }
+        if heading.contains("*") { topics.push(heading.split("/")[0].replace("*", "")) }
     }
     let paper = content.Paper {
         authors: [given_first(name) for name in entries(lines, "FAU ")]

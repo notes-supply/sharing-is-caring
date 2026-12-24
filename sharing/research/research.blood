@@ -8,13 +8,15 @@ priv struct Record {
     media: Option<content.Media> = .None
 }
 
-priv struct Source { url: str, read: fn(str, str) -> Option<Record> }
+priv const EXTRA_MS: u64 = 2_000
+
+priv struct Source { url: str, read: fn(str, str) -> Option<Record>, ms: u64 = 3_000 }
 
 priv fn sources(site: links.Research, id: str) -> Vec<Source> {
     match site {
         .Arxiv | .AlphaXiv => [
             Source { url: home(.Arxiv, id), read: from_arxiv },
-            Source { url: home(.AlphaXiv, id), read: from_alphaxiv },
+            Source { url: home(.AlphaXiv, id), read: from_alphaxiv, ms: EXTRA_MS },
         ],
         .AlphaXivSlug => [Source { url: home(site, id), read: from_alphaxiv_slug }],
         .PubMed => [europe_pmc("EXT_ID%3A$id+AND+SRC%3AMED"), medline("pubmed", id)],
@@ -32,11 +34,8 @@ priv fn sources(site: links.Research, id: str) -> Vec<Source> {
             let server = site.site().ascii_lower_str()
             [Source { url: "https://api.biorxiv.org/details/$server/${versioned(id).0}", read: from_biorxiv }]
         }
-        .Archive => [Source { url: "https://archive.org/metadata/$id", read: from_archive }],
-        .OpenReview => [
-            Source { url: "https://api2.openreview.net/notes?id=$id", read: from_openreview },
-            Source { url: "https://api.openreview.net/notes?id=$id", read: from_openreview },
-        ],
+        .Archive => [Source { url: "https://archive.org/metadata/$id", read: from_archive, ms: 6_000 }],
+        .OpenReview => [dblp(home(site, id))],
     }
 }
 
@@ -56,23 +55,19 @@ pub fn home(site: links.Research, id: str) -> str {
 
 pub fn fetch(site: links.Research, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let asked = sources(site, id)
-    let ms: u64 = if asked.len() == 1 { 6_000 } else { 2_000 }
-    let gets = [web.Get { url: source.url.clone(), ms } for source in asked]
-    let replies = web.Upstream.send_all(gets)
+    let replies = web.Upstream.send_all([web.Get { url: source.url.clone(), ms: source.ms } for source in asked])
     let found = Record {}
-    let keep_s: u64 = 1_800
+    let refused: Option<web.Refused> = .None
     for i in 0..asked.len() {
+        let read = asked[i].read
         match replies[i] {
-            .Ok(reply) => {
-                let read = asked[i].read
-                if read(std.text.from_utf8_lossy(reply.body), id) is .Some(record) { found.add(record) }
-            }
+            .Ok(reply) => if read(std.text.from_utf8_lossy(reply.body), id) is .Some(record) { found.add(record) },
             .Err(.Status(404)) => {}
-            .Err(_) => { keep_s = 60 }
+            .Err(why) => { refused = .Some(why) }
         }
     }
     let Record { title, text, paper, notes, media } = found
-    if title == "" { fail .Missing }
+    if title == "" { fail refused ?? .Missing }
     paper.facts.append_cloned(notes)
     paper.facts = filled(paper.facts)
     paper.topics.dedup()
@@ -81,7 +76,7 @@ pub fn fetch(site: links.Research, id: str) -> content.Preview needs { web.Upstr
     paper.links.retain { link => !link.url.eq_ignore_ascii_case(here) }
     let story = content.Story { title: title.clone(), text }
     if media is .Some(item) { story.media.push(content.Media { alt: title, ..item }) }
-    content.Preview { story, extra: .Paper(paper), keep_s }
+    content.Preview { story, extra: .Paper(paper), keep_s: if refused.is_some() { 60 } else { 1_800 } }
 }
 
 priv fn Record.add(mut r: Record, other: Record) {
@@ -129,12 +124,12 @@ priv fn given_first(name: str) -> str {
 
 priv fn people(c: std.json.Cursor, path: [str], given: str, family: str) -> Vec<str> {
     filled([
-        first([
+        flat(first([
             words.joined([text(person, ["$given"]), text(person, ["$family"])], " "),
             text(person, ["name"]),
             text(person, ["fullName"]),
             text(person, ["collectiveName"]),
-        ])
+        ]))
         for person in json.items(c, path, std.u64.MAX)
     ])
 }
@@ -179,9 +174,12 @@ priv fn counted(count: Option<u64>, unit: str) -> str {
 }
 
 priv fn place(volume: str, issue: str, pages: str) -> str {
-    words.joined([if issue == "" { "$volume" } else { "$volume($issue)" }, "$pages"], ": ")
+    let part = if issue == "" { "$volume" } else { "$volume($issue)" }
+    if part == "" && pages != "" { "pp. $pages" } else { words.joined([part, pages.clone()], ": ") }
 }
 
 priv fn capitalized(name: str) -> str {
-    if name == "" { "" } else { "${"${name[..1]}".ascii_upper_str()}${name[1..]}" }
+    if name == "" { return "" }
+    let second = name.next_grapheme(0)
+    "${std.text.upper(name[..second])}${name[second..]}"
 }
