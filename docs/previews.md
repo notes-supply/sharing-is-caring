@@ -51,13 +51,11 @@ Generated covers show the owner’s avatar, default branch and license when avai
 
 Long descriptions, links and text the image fonts can’t draw stay in the Discord message above the stats.
 
-If GitHub’s sidebar is unavailable, the card can use [language byte counts](https://docs.github.com/en/rest/repos/repos#list-repository-languages) and [author records](https://docs.github.com/en/rest/repos/repos#list-repository-contributors). **Authors** includes anonymous records and can differ from **Contributors**.
-
 Discord and Slack can display a PNG drawn from the public content. Short selections include a few surrounding lines in gray. In Discord, **Raw** opens the file for copying, **Blame** shows who changed the selected lines, and **History** opens the file’s commits. If a snippet contains characters the bundled fonts can't draw, the preview keeps it as text.
 
-File and pull request diff previews read up to 128 KiB from GitHub. File previews start with up to 12 lines, or 18 selected lines when they fit. A click always opens the full selection. GitHub previews never go to the translation service.
+A file preview shows the first 12 lines, or up to 18 selected ones. Lines beyond the first 256 KB of a file stay a link. A click always opens the full selection. GitHub previews never go to the translation service.
 
-The server reads a file once for all line selections and draws a card only when a chat app asks for it. Opening a share link needs neither. [GitHub API limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) can leave a simpler preview or just the link.
+The server reads the same public pages as a visitor who is not signed in. It reads a file once for all line selections and draws a card only when a chat app asks for it. Opening a share link needs neither. When GitHub withholds a part, the preview has fewer facts, and without the page it is just the link.
 
 ## Hugging Face
 
@@ -115,7 +113,7 @@ Slack’s compact preview can hide the description. For X, Instagram, TikTok and
 
 [Discord limits custom previews](https://docs.discord.com/developers/link-previews/component-embeds) to 3,000 bytes and ten gallery items. For longer posts, the server keeps the media and as many complete links as fit. **Read full post** opens the rest. X and Bluesky cards also link to quoted posts when available.
 
-On X, Instagram, TikTok and Bluesky, Discord shows public counts below the post as text. For example, `610 likes · 27 replies · 20 reposts · 5 quotes · 195 bookmarks · 41.5K views`. Missing counts stay hidden. [X omits views on some posts](https://help.x.com/en/using-x/view-counts), including older ones.
+On X, Instagram, TikTok and Bluesky, Discord shows public counts below the post as text. For example, `90 likes · 3 replies · 8 reposts · 0 quotes · 5 bookmarks` on Bluesky. X usually gives likes and replies only. Missing counts stay hidden.
 
 [Discord hides the description on video players](https://docs.discord.com/developers/link-previews/overview#preview-layouts), so the YouTube title includes available views and likes. A long title may end in an ellipsis to fit Discord's 70-byte limit. With two languages, the titles get priority and counts use any space left over. Other chat apps get counts in the description.
 
@@ -125,7 +123,7 @@ Telegram often fails to play Instagram videos from a preview page, so its crawle
 
 ## Where the data comes from
 
-- **X** supplies the post, quoted text, media links and available counts through its [embedded post widget](https://docs.x.com/x-for-websites/embedded-posts/overview). X may provide only an excerpt of a long post or quote. When the widget is slow or fails, [X’s oEmbed response](https://docs.x.com/x-for-websites/oembed-api) and the public X page supply the text, media and one quote, and counts may be missing. [Standalone servers](self-hosting.md#settings) use only those.
+- **X** supplies the post, quoted text, media links and available counts through its [embedded post widget](https://docs.x.com/x-for-websites/embedded-posts/overview). X may provide only an excerpt of a long post or quote. When the widget is slow or fails, [X’s oEmbed response](https://docs.x.com/x-for-websites/oembed-api) and the public X page supply the text, one picture, a quoted post and the number of replies. The next preview a minute later tries the widget again. [Standalone servers](self-hosting.md#settings) use only the pages.
 - **Instagram** supplies captions, media and counts through its public embed. If that fails, the server checks the post's Open Graph tags.
 - **TikTok** supplies captions, photos, the video cover and counts in its public post page. TikTok only serves video files to its own player, so chat apps show a still and the link opens the video. If TikTok withholds a post or blocks the server, sharing.sh redirects to the original.
 - **YouTube** supplies the title and thumbnail through oEmbed. The server also checks the watch page for a description, likes and views. If that takes longer than 1.8 seconds, the player still works without counts.
@@ -141,4 +139,4 @@ Share only public URLs. The path identifies the post and may appear in server lo
 
 The `/link` endpoint checks the URL format without fetching the post. The builder starts a separate preview request when you copy, preview or share. It follows one redirect for `on.soundcloud.com`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/...` and Reddit `/r/.../s/...` app links and rejects private SoundCloud links with a secret token. The server never signs in, so private posts have no preview. Deleted posts and rate limits can also prevent a preview.
 
-The server keeps most previews for five minutes, papers for longer, and incomplete previews and failed lookups for a shorter time. Chat apps may keep previews longer. To see what the server returns, [request the link as a crawler](self-hosting.md#check-a-deployment) or use the [Discord Embed Debugger](https://discord.com/developers/embeds).
+The server keeps most previews for five minutes, papers for longer, and incomplete previews and failed lookups for a shorter time. For an hour after that it still answers with the old preview while it fetches a new one. Chat apps may keep previews longer. To see what the server returns, [request the link as a crawler](self-hosting.md#check-a-deployment) or use the [Discord Embed Debugger](https://discord.com/developers/embeds).

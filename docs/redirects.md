@@ -14,7 +14,7 @@ The builder keeps the author in X links, because `x.com/jack/status/20` opens di
 
 The parser is part of the service worker's own scripts: `redirect.js` imports [parser.js](../assets/parser.js), which imports `parser.wasm.js`, written by the build. A few seconds after a click the browser checks those files in the background and installs a changed parser by itself, ready for the next click. A visitor never has to open the homepage again, and there is no version number to raise.
 
-The parser is about 60 KB to download. Clearing site data removes the service worker. It leaves the homepage and everything it cannot parse to the server. It also receives links that people share from other apps, so that their text stays on the device.
+The parser is about 70 KB to download. Clearing site data removes the service worker. It leaves the homepage and everything it cannot parse to the server. It also receives links that people share from other apps, so that their text stays on the device.
 
 [tests/returning.test.mjs](../tests/returning.test.mjs) checks all of this in headless Chrome.
 
@@ -28,7 +28,7 @@ for i in 1 2 3 4 5; do
 done
 ```
 
-Most of it is the connection. To include redirects at the destination, compare the time to the first byte of the final page.
+About half of it is the connection. To include redirects at the destination, compare the time to the first byte of the final page.
 
 ```sh
 for path in x/20 x/jack/20; do
