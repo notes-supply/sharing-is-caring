@@ -21,8 +21,9 @@ priv fn issue(repo: str, id: str) -> content.Preview needs { web.Upstream } fail
 }
 
 priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let parts = ["header", "description", "tab_counts", "diffstat"]
-    let answers = load_all([fragment("$repo/pull/$id/page_data/$part") for part in parts])?
+    let page = "$repo/pull/$id/page_data"
+    let sides = [fragment("$page/$part") for part in ["description", "tab_counts", "diffstat"]]
+    let answers = load_all(fragment("$page/header"), sides)?
     let found = json.at(std.json.Cursor.new(answers.texts[0]), ["pullRequest"]) ?? fail .Invalid
     let body = json.text(std.json.Cursor.new(answers.texts[1]), ["bodyHtml"]) ?? ""
     let tabs = std.json.Cursor.new(answers.texts[2])

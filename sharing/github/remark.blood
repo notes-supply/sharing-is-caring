@@ -38,7 +38,9 @@ priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.U
     if anchor.starts_with("pullrequestreview-") {
         let shown = load(fragment("$repo/pull/$id/partials/reviews/${cut(anchor, "-").1}"))?
         let tags = markup.div(shown, anchor, REMARK_LIMIT) ?? fail .Missing
-        return said(tags, content.GitHub { repo: "$repo", context: "Pull request #$id" }, verdict(tags))?
+        let found = said(tags, content.GitHub { repo: "$repo", context: "Pull request #$id" }, verdict(tags))?
+        if found.story.title == "Review" && found.story.text == "" { fail .Missing }
+        return found
     }
     let card = load(fragment("$repo/issues/$id/hovercard"))?
     let is_pull = card.contains("pull-request-hovercard")

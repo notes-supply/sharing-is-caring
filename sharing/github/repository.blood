@@ -13,9 +13,9 @@ priv const USEFUL: [str; 11] = [
 ]
 
 pub fn fetch(repo: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let gets = [github.fragment("$repo/_sidebar/$part") for part in ["about", "contributors", "languages"]]
-    gets.push(github.html(repo))
-    let answers = github.load_all(gets)?
+    let sidebar = "$repo/_sidebar"
+    let sides = [github.fragment("$sidebar/contributors"), github.fragment("$sidebar/languages"), github.html(repo)]
+    let answers = github.load_all(github.fragment("$sidebar/about"), sides)?
     let about = std.json.Cursor.new(answers.texts[0])
     let people = std.json.Cursor.new(answers.texts[1])
     let shown: view str = answers.texts[3]

@@ -98,6 +98,13 @@ test('a link that GitHub redirects shows the page where it ends', async t => {
   assert.ok((await preview(t, 'https://github.com/swiftlang/swift/blob/release/5.10/docs')).alt.includes('docs/\nABI/'))
 })
 
+test('a review without words shows its pull request', async t => {
+  const review = '/tokio-rs/axum/pull/2435/partials/reviews/7'
+  const empty = '<div id="pullrequestreview-7"><a class="author" href="/ada">ada</a> reviewed <relative-time datetime="2024-01-01T00:00:00Z"></div>'
+  const seen = (url, request) => url.pathname === review ? new Response(empty) : web(url, request)
+  assert.ok((await preview(t, axum + '/pull/2435#pullrequestreview-7', { web: seen })).alt.includes('Pull request #2435 · Merged'))
+})
+
 test('a comment that is gone shows its issue', async t => {
   assert.ok((await preview(t, 'https://github.com/BurntSushi/ripgrep/issues/1000#issuecomment-1')).alt.includes('Issue #1000 · Completed'))
 })

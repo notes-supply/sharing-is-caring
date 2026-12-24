@@ -24,7 +24,7 @@ priv fn files(repo: str, id: str, selected: str) -> content.Preview needs { web.
 
 priv fn commit(repo: str, hash: str, selected: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let path = "$repo/commit/$hash"
-    let answers = load_all([data(path), code("https://github.com/$path.diff")])?
+    let answers = load_all(data(path), [code("https://github.com/$path.diff")])?
     let route = json.at(std.json.Cursor.new(answers.texts[0]), ["payload", "commitRoute"]) ?? fail .Invalid
     let found = json.at(route, ["commit"]) ?? fail .Invalid
     let details = content.GitHub {
@@ -43,7 +43,7 @@ priv fn commit(repo: str, hash: str, selected: str) -> content.Preview needs { w
 
 priv fn compare(repo: str, range: str, selected: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let path = "$repo/compare/$range"
-    let answers = load_all([html(path), code("https://github.com/$path.diff")])?
+    let answers = load_all(html(path), [code("https://github.com/$path.diff")])?
     let shown = answers.texts[0].clone()
     let details = content.GitHub {
         repo: "$repo"
