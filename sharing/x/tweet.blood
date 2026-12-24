@@ -85,6 +85,7 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed
     if is_web_url(card) { shortened.known.push((card.clone(), shortened.expand(card))) }
 
     let text = caption(raw, shortened, other)
+    let replies = if json.at(tweet, ["reply_count"]).is_some() { "reply_count" } else { "conversation_count" }
     let is_quoting = other is .Some(o) && o.shown
     if !is_quoting && text == "" && media.is_empty() { return .None }
     .Some(content.Story {
@@ -97,7 +98,7 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed
         attachments: .Some(attachments),
         counts: content.Counts {
             likes: json.count(tweet, ["favorite_count"]),
-            replies: .Some(json.count(tweet, ["reply_count"]) ?? json.count(tweet, ["conversation_count"])?),
+            replies: json.count(tweet, [replies]),
             reposts: json.count(tweet, ["retweet_count"]),
             quotes: json.count(tweet, ["quote_count"]),
         },
