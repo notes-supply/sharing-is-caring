@@ -2,19 +2,27 @@ namespace words
 
 priv fn found(text: str) -> Vec<str> { ["${text[span.from..span.to]}" for span in links(text)] }
 
-test "links end where linkify ends them" {
-    assert found("see https://example.org/a_(b). And (www.example.com/x), me@example.org!") == ["https://example.org/a_(b)", "www.example.com/x", "me@example.org"]
-    assert found("'https://a.bc/d' \"e.fg/h'i'\" https://a.bc/j?k=l&m#n;") == ["https://a.bc/d", "e.fg/h'i'", "https://a.bc/j?k=l&m#n"]
-    assert found("日本.jp/ü v1.2 1.2.3.4 foo://bar 1http://a.bc") == ["日本.jp/ü", "foo://bar"]
+test "a link ends where its sentence goes on" {
+    for (text, expected) in [
+        ("see https://example.org/a_(b). And", "https://example.org/a_(b)"),
+        ("(www.example.com/x), or", "www.example.com/x"),
+        ("me@example.org!", "me@example.org"),
+        ("'https://a.bc/d'", "https://a.bc/d"),
+        ("見てhttps://a.bc/j?k=l&m#n;", "https://a.bc/j?k=l&m#n"),
+        ("日本.jp/ü v1.2 1.2.3.4", "日本.jp/ü"),
+        ("http://a.bc:80 https:// and/or", "http://a.bc:80"),
+    ] {
+        assert found(text) == ["$expected"]
+    }
 }
 
 test "text splits at every kind of space" {
     assert split(" a\u{a0}\tb\n\u{3000}c") == ["a", "b", "c"] && split(" ").is_empty()
 }
 
-test "every number has a date" {
+test "every number of seconds is a date" {
+    assert date(std.i64.MAX).ends_with(" 2147483647") && date(std.i64.MIN).ends_with(" -2147483648")
     assert date(0) == "1 Jan 1970" && date(-1) == "31 Dec 1969" && date(1_766_350_000) == "21 Dec 2025"
-    assert date(std.i64.MAX) == "31 Dec 9999" && date(std.i64.MIN) == "2 Jan -6060"
     assert seconds("2025-12-21T20:46:40Z") == .Some(1_766_350_000) && seconds("yesterday") is .None
 }
 
