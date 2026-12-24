@@ -62,7 +62,9 @@ priv fn from_pages(id: str, is_quoted: bool) -> content.Preview needs { web.Upst
     if !is_quoted && last_post(shortened) is .Some(link) && link.post is .X(quoted) {
         let found = try from_pages(quoted, true)
         other = .Some(Related { link: link.clone(), repost: false, shown: found.is_ok() })
-        if move found is .Ok(quote) { extra = .Quoted(content.Quote { url: link.original, story: quote.story, repost: false }) }
+        if move found is .Ok(quote) {
+            extra = .Quoted(content.Quote { url: link.original, story: quote.story, repost: false })
+        }
     }
     story.text = caption(story.text, shortened, other)
     story.language = embed.language

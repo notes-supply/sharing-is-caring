@@ -45,14 +45,15 @@ priv fn read(kind: links.Hub, body: [u8]) -> content.Preview fails { web.Refused
     let title = title_of(data)
     if title == "" { fail .Invalid }
     let (shown, owner) = identity(kind, data)
-    let about = words.first([text(data, "cardData.short_description summary details"), paragraph(text(data, "description"))])
+    let summary = text(data, "cardData.short_description summary details")
+    let about = words.first([summary, paragraph(text(data, "description"))])
     let prose = if about == "" { first_comment(data) } else { words.on_one_line(about) }
     let story = content.Story {
         title: words.excerpt(title, 320, 1)
         text: words.excerpt(prose, if shown is .Paper { 6_000 } else { 600 }, 8)
     }
-    let details = content.Hub { kind: shown, owner, facts: facts(data), stats: stats(data), base_model: base_model(data) }
-    content.Preview { story, extra: .Hub(details) }
+    let (facts, stats) = (facts(data), stats(data))
+    content.Preview { story, extra: .Hub(content.Hub { kind: shown, owner, facts, stats, base_model: base_model(data) }) }
 }
 
 priv fn is_closed(data: std.json.Cursor) -> bool {
@@ -129,7 +130,10 @@ priv fn stats(data: std.json.Cursor) -> Vec<content.Stat> {
     }
     items.for_each { unit, n => table.push(counted(unit, shortened(n))) }
     table.push(counted("Upvote", number(data, "upvotes")))
-    [content.Stat { label: "$label", value: words.excerpt(value, FACT_BYTES, 1) } for (label, value) in table if value != ""]
+    [
+        content.Stat { label: "$label", value: words.excerpt(value, FACT_BYTES, 1) }
+        for (label, value) in table if value != ""
+    ]
 }
 
 priv fn counted(unit: str, value: str) -> (str, str) {
@@ -149,7 +153,9 @@ priv fn flag(data: std.json.Cursor, path: str) -> bool { json.flag(data, path.sp
 
 priv fn shortened(n: u64) -> str { if n == 0 { "" } else if n < 10_000 { words.exact(n) } else { words.compact(n) } }
 
-priv fn tags(data: std.json.Cursor) -> Vec<str> { [tag.as_str() ?? "" for tag in json.items(data, ["tags"], std.u64.MAX)] }
+priv fn tags(data: std.json.Cursor) -> Vec<str> {
+    [tag.as_str() ?? "" for tag in json.items(data, ["tags"], std.u64.MAX)]
+}
 
 priv fn tag(data: std.json.Cursor, key: str) -> str {
     for tag in tags(data) { if (try tag.strip_prefix(key)) is .Ok(value) { return "$value" } }
@@ -177,7 +183,8 @@ priv fn name(id: str) -> str {
 
 priv fn license(id: str) -> str {
     let shown = name(id)
-    for (plain, official) in [(" NC", "-NC"), (" ND", "-ND"), (" SA", "-SA"), ("ODC BY", "ODC-BY"), ("Llama", "Llama ")] {
+    let spellings = [(" NC", "-NC"), (" ND", "-ND"), (" SA", "-SA"), ("ODC BY", "ODC-BY"), ("Llama", "Llama ")]
+    for (plain, official) in spellings {
         shown = shown.replace(plain, official)
     }
     shown
@@ -221,7 +228,8 @@ priv fn public_items(data: std.json.Cursor) -> Vec<std.json.Cursor> {
 priv fn base_model(data: std.json.Cursor) -> Option<str> {
     let base = tag(data, "base_model:")
     let link = links.Link.parse("/hf/$base") ?? return .None
-    if base != text(data, "id") && link.post == links.Post.HuggingFace(.Model, base.clone()) { .Some(base) } else { .None }
+    let is_model = link.post == links.Post.HuggingFace(.Model, base.clone())
+    if is_model && base != text(data, "id") { .Some(base) } else { .None }
 }
 
 priv fn paragraph(description: str) -> str {

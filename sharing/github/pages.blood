@@ -30,7 +30,8 @@ priv fn followers(shown: str) -> Option<content.Fact> {
 priv fn release(repo: str, arg: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let shown = web.text(html("$repo/releases/$arg"))?
     let head = markup.head(shown, shown.len())
-    let title = without_last(head.property("og:title") ?? fail .Missing, " · ").strip_prefix("Release ") ?? fail .Missing
+    let heading = without_last(head.property("og:title") ?? fail .Missing, " · ")
+    let title = heading.strip_prefix("Release ") ?? fail .Missing
     let tag = words.decoded(words.cut(head.property("og:url") ?? "", "/releases/tag/").1)
     let tags = markup.div(shown, "repo-content-pjax-container", 64 * 1024) ?? []
     let found = described(head, tags)
@@ -51,7 +52,8 @@ priv fn discussion(repo: str, id: str) -> content.Preview needs { web.Upstream }
     let title = (head.property("og:title") ?? "").strip_suffix(" · Discussion #$id") ?? fail .Invalid
     let tags = markup.div(shown, "discussion_bucket", 64 * 1024) ?? []
     let details = content.GitHub { repo: "$repo", context: "Discussion #$id" }
-    if tags.any({ tag => tag.attr("title") == .Some("Answered") }) { details.facts.push(content.Fact { text: "Answered" }) }
+    let is_answered = tags.any { tag => tag.attr("title") == .Some("Answered") }
+    if is_answered { details.facts.push(content.Fact { text: "Answered" }) }
     for tag in tags {
         let fact = words.on_one_line(tag.text)
         if fact.ends_with(" comment") || fact.ends_with(" comments") {

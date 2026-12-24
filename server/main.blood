@@ -32,7 +32,9 @@ priv layer Front(site: Site): http.Exchange needs { http.WorkerLane } {
         if sharing.redirect(seen) is .Some(found) { return .Reply(response(found)) }
         if http.WorkerLane.in_flight() < LOOKUPS { .Proceed } else { .Reply(response(sharing.without_preview(seen))) }
     }
-    fn handle(_meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome { .Reply(site.serve(req)) }
+    fn handle(_meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        .Reply(site.serve(req))
+    }
 }
 
 priv layer Visits(origin: str, stale: std.sync.Channel<links.Post>): http.WorkerHandler needs { sharing.Outside } {
@@ -53,7 +55,9 @@ priv fn setting(name: str, fallback: str) -> str needs { std.sys.Env } {
 }
 
 priv fn listen(bind: str) -> (http.BoundServer, http.ServerHandle) needs { std.sys.Net } fails { Stop, std.sys.IoError } {
-    let at = std.sys.SocketAddr.parse(bind) catch { std.Malformed { .. } => fail Stop { why: "BIND must be an address and a port, got $bind" } }
+    let at = std.sys.SocketAddr.parse(bind) catch {
+        std.Malformed { .. } => fail Stop { why: "BIND must be an address and a port, got $bind" }
+    }
     let socket = std.sys.Net.listen(at, std.sys.ListenOptions { backlog: 1_024 })?
     let config = http.ServerConfig { config: http.Config { queue_at_cap: true }, max_conns: 10_000 }
     http.BoundServer.from_listener(move socket, .Tcp { addr: 0, port: at.port() }, config)

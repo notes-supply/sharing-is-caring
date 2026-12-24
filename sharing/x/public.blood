@@ -2,7 +2,7 @@ namespace x
 
 priv const HEAD_LIMIT: u64 = 128 * 1024
 
-priv fn string(text: str, key: str) -> Option<str> { .Some(std.json.Cursor.new(words.after(text, "$key:")?).as_str() ?? return .None) }
+priv fn string(text: str, key: str) -> Option<str> { json.text(std.json.Cursor.new(words.after(text, "$key:")?), []) }
 
 priv fn number(text: str, key: str) -> Option<u64> {
     words.leading_number(words.after(text, "$key:")?)

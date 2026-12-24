@@ -78,7 +78,9 @@ pub fn Site.routes(site: Site, mut b: http.RouterBuilder) fails { http.RouteConf
     b.add(.Get, "/*link", id, policy)?
 }
 
-pub fn Site.owns(site: Site, req: http.Request) -> bool { req.match_status != 200 || req.route_id.to_u64() < site.files.len() }
+pub fn Site.owns(site: Site, req: http.Request) -> bool {
+    req.match_status != 200 || req.route_id.to_u64() < site.files.len()
+}
 
 pub fn Site.serve(site: Site, req: http.Request) -> http.Response {
     if req.match_status == 404 { return http.Response.text(404, "Unsupported post URL.") }
@@ -86,5 +88,7 @@ pub fn Site.serve(site: Site, req: http.Request) -> http.Response {
     let file = site.files[req.route_id.to_u64()]
     let is_known = req.header("if-none-match") == .Some(file.etag.clone())
     let found = if is_known { http.Response.empty(304) } else { http.Response.bytes(200, file.body.clone()) }
-    found.with_content_type(file.kind).with_added_header("ETag", file.etag).with_added_header("Cache-Control", "no-cache")
+    found.with_content_type(file.kind)
+        .with_added_header("ETag", file.etag)
+        .with_added_header("Cache-Control", "no-cache")
 }

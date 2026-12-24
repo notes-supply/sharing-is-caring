@@ -17,7 +17,7 @@ priv fn files(repo: str, id: str, selected: str) -> content.Preview needs { web.
         repo: "$repo"
         context: "Pull request #$id · Files"
         changes: found.size
-        code: .Some(.Patch { path: found.name.clone(), place: found.place.clone(), text: found.text.clone(), start: .Some(found.start) })
+        code: .Some(found.patch())
     }
     preview(details, filename(found.name), "", Author {}, .None)
 }
@@ -64,10 +64,10 @@ priv fn total(shown: str, tab: str, place: u64) -> Option<u64> {
     number(words.cut(shown.splitn("class=\"text-emphasized\">", 4).get_cloned(place) ?? "", "<").0)
 }
 
-priv fn patch(diff: str, selected: str) -> Option<content.Code> {
-    let found = change(diff, selected)?
-    let path = words.excerpt(found.name, 150, 1)
-    .Some(.Patch { path, place: found.place.clone(), text: found.text.clone(), start: .Some(found.start) })
+priv fn patch(diff: str, selected: str) -> Option<content.Code> { .Some(change(diff, selected)?.patch()) }
+
+priv fn Change.patch(c: Change) -> content.Code {
+    .Patch { path: filename(c.name), place: c.place.clone(), text: c.text.clone(), start: .Some(c.start) }
 }
 
 priv fn change(diff: str, selected: str) -> Option<Change> {

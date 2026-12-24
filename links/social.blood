@@ -8,7 +8,13 @@ priv fn x(user: view str, id: view str, media: view str) -> Link fails { NotFoun
         return Link {
             post
             original: "https://x.com/$user/status/$id"
-            share_path: if user == "i" { "/x/$id" } else if is_route(user) { "/x.com/$user/status/$id" } else { "/x/$user/$id" }
+            share_path: if user == "i" {
+                "/x/$id"
+            } else if is_route(user) {
+                "/x.com/$user/status/$id"
+            } else {
+                "/x/$user/$id"
+            }
         }
     }
     let (kind, position) = cut(media, '/')
@@ -102,7 +108,8 @@ priv fn youtube(id: view str, url: Url) -> Link fails { NotFound } {
     }
     if (try query(url.params, "list")) is .Ok(list) && handle(list, 128, "_-") {
         append(mut link, "&list=$list", "list=$list")
-        if (try { number(query(url.params, "index")?, 100_000)? }) is .Ok(n) { append(mut link, "&index=$n", "index=$n") }
+        let index = query(url.params, "index") ?? ""
+        if (try number(index, 100_000)) is .Ok(n) { append(mut link, "&index=$n", "index=$n") }
     }
     if (try query(url.params, "lc")) is .Ok(comment) && handle(comment, 128, "._-") {
         append(mut link, "&lc=$comment", "lc=$comment")

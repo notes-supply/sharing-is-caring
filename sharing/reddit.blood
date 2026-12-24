@@ -2,7 +2,8 @@ namespace reddit
 
 // https://www.reddit.com/oembed needs /r/all/ in the address and names the real subreddit in its answer
 pub fn fetch(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let about = web.text(web.Get { url: "https://www.reddit.com/oembed?url=https://www.reddit.com/r/all/comments/$id/" })?
+    let post = "https://www.reddit.com/r/all/comments/$id/"
+    let about = web.text(web.Get { url: "https://www.reddit.com/oembed?url=$post" })?
     content.Preview { story: story(about, id) ?? fail .Missing }
 }
 

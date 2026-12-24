@@ -65,7 +65,8 @@ priv fn github_raw(url: Url) -> Link fails { NotFound } {
 
 priv fn github(url: Url, short: bool) -> Link fails { NotFound } {
     let (user, name) = (url.at(0), url.at(1))
-    require(owner(user) && !(user is "login" | "logout" | "settings" | "notifications" | "sessions" | "search" | "new"))?
+    require(owner(user))?
+    require(!(user is "login" | "logout" | "settings" | "notifications" | "sessions" | "search" | "new"))?
     require(url.len() == 1 || handle(name, 100, "-_.") && !(name is "." | ".."))?
     let kind: view str = match url.at(2) {
         "raw" => "blob",
@@ -79,7 +80,13 @@ priv fn github(url: Url, short: bool) -> Link fails { NotFound } {
     let target = url.take(2).to_owned()
     let share_path = "/gh/$target"
     if !suffix.is_empty() {
-        let alias: view str = match kind { "blob" => "b", "issues" => "i", "pull" => "pr", "commit" => "c", kind => kind }
+        let alias: view str = match kind {
+            "blob" => "b",
+            "issues" => "i",
+            "pull" => "pr",
+            "commit" => "c",
+            kind => kind,
+        }
         target.push("/$kind/$suffix")
         share_path.push("/$alias/$suffix")
     }

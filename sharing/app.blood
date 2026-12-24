@@ -44,7 +44,8 @@ pub fn without_preview(v: Visit) -> Answer {
 }
 
 priv fn original(v: Visit) -> str fails { std.NotFound } {
-    if (try links.Link.parse(v.path)) is .Ok(link) { link.into_destination(v.agent) } else { links.Short.parse(v.path)?.url }
+    if (try links.Link.parse(v.path)) is .Ok(link) { return link.into_destination(v.agent) }
+    links.Short.parse(v.path)?.url
 }
 
 pub fn answer(v: Visit) -> Answer needs { Outside } {

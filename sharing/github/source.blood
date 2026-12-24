@@ -27,10 +27,11 @@ priv fn directory(repo: str, arg: str) -> content.Preview needs { web.Upstream }
         names.push(if json.text(item, ["contentType"]) == .Some("directory") { "$name/" } else { name })
     }
     let total = json.count(found, ["tree", "totalCount"]) ?? names.len()
+    let unit = if total == 1 { "entry" } else { "entries" }
     let details = content.GitHub {
         repo: "$repo"
         context: reference(json.text(found, ["refInfo", "name"]) ?? words.decoded(words.cut(arg, "/").0))
-        facts: [content.Fact { text: "${words.exact(total)} ${if total == 1 { "entry" } else { "entries" }}", unit: "entry" }]
+        facts: [content.Fact { text: "${words.exact(total)} $unit", unit: "entry" }]
         code: .Some(.Directory { names: std.text.join(names, "\n") })
     }
     let path = json.text(found, ["path"]) ?? "/"

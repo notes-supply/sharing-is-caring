@@ -46,7 +46,8 @@ priv fn fetch(get: web.Get) -> web.Reply needs { http.Client, std.sys.Clock } fa
     let (status, fields, body) = http.OpenedResponse.into_parts(move opened)
     defer http.Client.close_body_quiet(move body)
     let transfer = web.Transfer.new(get)
-    if transfer.begin(status, [(field.name.clone(), std.text.from_utf8_lossy(field.value)) for field in fields.entries()]) {
+    let headers = [(field.name.clone(), std.text.from_utf8_lossy(field.value)) for field in fields.entries()]
+    if transfer.begin(status, headers) {
         loop {
             let chunk = http.Client.read_body(mut body, http.CLIENT_READ_CHUNK_BYTES) ?? fail .Offline
             if transfer.push(chunk.data)? || chunk.done { break }

@@ -99,7 +99,8 @@ pub fn Story.by(name: Option<str>, username: str) -> Story {
     let handle = "@$username"
     let given = name ?? ""
     let shown = words.trimmed(given)
-    if shown == "" || shown == handle { Story { title: handle } } else { Story { title: "$shown", handle: .Some(handle) } }
+    if shown == "" || shown == handle { return Story { title: handle } }
+    Story { title: shown, handle: .Some(handle) }
 }
 
 pub fn Story.attachment(s: Story, index: u64) -> Option<view Media> {

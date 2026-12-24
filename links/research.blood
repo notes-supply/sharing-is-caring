@@ -119,7 +119,8 @@ priv fn preprint(alias: view str, url: Url) -> Link fails { NotFound } {
     let name: view str = item
     for view in VIEWS { if item.ends_with(view) { name = item[..item.len() - view.len()] } }
     let fields = split(unversioned(name)?, '.')
-    require((fields.len() is 1 | 4) && fields.all({ field => digits(field) }) && fields[fields.len() - 1].len() is 6 | 8)?
+    let serial = fields[fields.len() - 1]
+    require((fields.len() is 1 | 4) && fields.all({ field => digits(field) }) && serial.len() is 6 | 8)?
     Link {
         post: .Research(if alias == "biorxiv" { .BioRxiv } else { .MedRxiv }, "$prefix/$name")
         original: "https://www.$alias.org/content/$prefix/$item"

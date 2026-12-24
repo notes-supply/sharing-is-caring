@@ -64,17 +64,19 @@ priv fn from_medline(body: str, id: str) -> Option<Record> {
     }
     let paper = content.Paper {
         authors
-        venue: words.first(entries(lines, "JT  "))
-        date: day_first(words.first(entries(lines, "DP  ")))
+        venue: first(lines, "JT  ")
+        date: day_first(first(lines, "DP  "))
         kind: best_kind(entries(lines, "PT  "))
         topics
-        facts: [place(words.first(entries(lines, "VI  ")), words.first(entries(lines, "IP  ")), words.first(entries(lines, "PG  ")))]
+        facts: [place(first(lines, "VI  "), first(lines, "IP  "), first(lines, "PG  "))]
     }
     let doi = words.first([entry.strip_suffix(" [doi]") ?? "" for entry in entries(lines, "AID ")])
-    let ids = Ids { pubmed: words.first(entries(lines, "PMID")), pmc: words.first(entries(lines, "PMC ")), doi }
+    let ids = Ids { pubmed: first(lines, "PMID"), pmc: first(lines, "PMC "), doi }
     if !identify(mut paper, ids, id) { return .None }
-    .Some(Record { title: words.first(entries(lines, "TI  ")), text: words.first(entries(lines, "AB  ")), paper })
+    .Some(Record { title: first(lines, "TI  "), text: first(lines, "AB  "), paper })
 }
+
+priv fn first(lines: Vec<str>, tag: str) -> str { words.first(entries(lines, tag)) }
 
 priv fn entries(lines: Vec<str>, tag: str) -> Vec<str> {
     [line[6..].clone() for line in lines if line.starts_with("$tag- ")]
