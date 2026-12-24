@@ -1,6 +1,7 @@
 namespace github
 
 priv const DIFF_LINES: u64 = 8
+priv const PATH_BYTES: u64 = 80
 priv const REMARK_LIMIT: u64 = 64 * 1024
 
 pub struct Remark {
@@ -128,5 +129,5 @@ priv fn thread(before: str) -> Option<(str, str, str)> {
     }
     if (try path.strip_prefix("...")) is .Ok(tail) { path = words.whole_folders(tail) }
     let shown = ["${words.trimmed_end(line)}" for line in lines.view_of()[lines.len().saturating_sub(DIFF_LINES)..]]
-    .Some((path, if number == "" { "" } else { "line $number" }, std.text.join(shown, "\n")))
+    .Some((filename(path, PATH_BYTES), if number == "" { "" } else { "line $number" }, std.text.join(shown, "\n")))
 }

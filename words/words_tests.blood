@@ -24,6 +24,7 @@ test "text splits at every kind of space" {
 test "a sentence that is cut off ends in one mark" {
     assert excerpt("One. Two three.", 9) == "One…"
     assert excerpt("One. Two three.", 15) == "One. Two three."
+    assert excerpt("One · Two three", 10) == "One…"
 }
 
 test "every number of seconds is a date" {

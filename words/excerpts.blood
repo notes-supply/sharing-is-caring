@@ -26,7 +26,7 @@ pub fn without_end(raw: view str, mark: str) -> view str {
     raw[..to]
 }
 
-pub fn unfinished(raw: view str) -> view str { without_end(without_end(raw, "…"), ".") }
+pub fn unfinished(raw: view str) -> view str { without_end(without_end(without_end(raw, "…"), "."), " ·") }
 
 pub fn split(text: str) -> Vec<str> {
     let found: Vec<str> = []

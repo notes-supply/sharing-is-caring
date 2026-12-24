@@ -57,9 +57,9 @@ priv fn gist(route: str, anchor: str) -> content.Preview needs { web.Upstream } 
 
 priv fn slug(name: str) -> str { std.text.lower(name).replace(".", "-").replace(" ", "-") }
 
-pub fn filename(name: str) -> str {
-    if name.len() <= 100 { return "$name" }
-    words.whole_folders(name[name.floor_char_boundary(name.len() - 93)..])
+pub fn filename(name: str, most: u64 = 100) -> str {
+    if name.len() <= most { return "$name" }
+    words.whole_folders(name[name.floor_char_boundary(name.len() - most + "…".len())..])
 }
 
 priv fn source(bytes: [u8]) -> Option<content.Code> {
