@@ -6,7 +6,7 @@ const raw = 'raw.githubusercontent.com/o/r/'
 const portrait = id => 'https://avatars.githubusercontent.com/u/' + id + '?s=64&extra=ignore'
 const about = {
   ownerLogin: 'o', repoName: 'r', repo: { ownerId: 9 }, description: 'A tiny library for 🦀 and 日本語',
-  stargazerCount: 5001, forksCount: 1
+  stargazerCount: 5200, forksCount: 1
 }
 const people = { contributorCount: 4, contributors: [1, 2, 3, 4].map(id => ({ avatarUrl: portrait(id) })) }
 const languages = {
@@ -27,7 +27,7 @@ cases('GitHub repositories', {
       'avatars.githubusercontent.com/u/2': 'x'.repeat(32769)
     },
     'click /gh/o/r': site + 'o/r',
-    'card /gh/o/r': ['5K stars · 1 fork · 4 contributors · Rust 80.4% · C++ 19.6%'],
+    'card /gh/o/r': ['5.2K stars · 1 fork · 4 contributors · Rust 80.4% · C++ 19.6%'],
     'discord /github.com/o/r': ['accent #dea584', `[o/r](${site}o/r)`, 'A tiny library for 🦀 and 日本語'],
     'slack /gh/o/r': ['Rust 80.4%', /twitter:image https:\/\/sharing\.sh\/card\/(?!.*discord)/],
     asks: {
@@ -46,7 +46,7 @@ cases('GitHub repositories', {
     'discord /gh/o/r': [
       '[https://repository-images.githubusercontent.com/42/ab-cd] Engine & live preview', 'Rust 80.4%', '!/card/'
     ],
-    'telegram /gh/o/r': ['og:image https://repository-images.githubusercontent.com/42/ab-cd', '5K stars · 1 fork', '!/card/']
+    'telegram /gh/o/r': ['og:image https://repository-images.githubusercontent.com/42/ab-cd', '5.2K stars · 1 fork', '!/card/']
   }
 })
 
