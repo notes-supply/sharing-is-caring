@@ -1,29 +1,54 @@
 namespace github
 
-priv const JSON: (str, str) = ("Accept", "application/json")
-priv const API: (str, str) = ("Accept", "application/vnd.github.text+json")
+pub const PARTIAL_S: u64 = 60
+priv const CODE_LIMIT: u64 = 256 * 1024
+priv const SIDE_MS: u64 = 2_400
 
-pub fn api(path: str) -> web.Get {
-    web.Get { url: "https://api.github.com/$path", header: .Some(API), ms: 2_500, read: .All(512 * 1024) }
+priv fn site(path: str, name: str, value: str) -> web.Get {
+    web.Get {
+        url: "https://github.com/$path"
+        header: .Some((name.clone(), value.clone()))
+        ms: 4_000
+        read: .First(web.BODY_LIMIT)
+    }
 }
 
-pub fn count(path: str) -> web.Get {
-    let join = if path.contains("?") { "&" } else { "?" }
-    web.Get { url: "https://api.github.com/$path${join}per_page=1", header: .Some(API), ms: 1_250, read: .First(128) }
-}
+pub fn html(path: str) -> web.Get { site(path, "Accept", "text/html") }
 
-pub fn site(path: str, bytes: u64) -> web.Get {
-    web.Get.prefix("https://github.com/$path", bytes)
-}
+pub fn data(path: str) -> web.Get { site(path, "Accept", "application/json") }
 
-pub fn sidebar(url: str) -> web.Get {
-    web.Get { url: "$url", header: .Some(JSON), ms: 1_750, read: .All(16 * 1024) }
-}
+pub fn fragment(path: str) -> web.Get { site(path, "X-Requested-With", "XMLHttpRequest") }
 
-pub fn diff(path: str, bytes: u64) -> web.Get {
-    web.Get { url: "https://api.github.com/$path", header: .Some(("Accept", "application/vnd.github.diff")), ms: 2_000, read: .First(bytes) }
-}
+pub fn code(url: str) -> web.Get { web.Get { url: "$url", read: .First(CODE_LIMIT) } }
 
 pub fn avatar(id: u64) -> web.Get {
     web.Get { url: "https://avatars.githubusercontent.com/u/$id?s=84&v=4", ms: 750, read: .All(32 * 1024) }
+}
+
+pub fn load(move get: web.Get) -> str needs { web.Upstream } fails { web.Refused } {
+    std.text.from_utf8_lossy(web.send(move get)?.body)
+}
+
+pub struct Answers { pub texts: Vec<str>, priv is_whole: bool }
+
+pub fn Answers.told(answers: Answers, move found: content.Preview) -> content.Preview {
+    if answers.is_whole { found } else { content.Preview { keep_s: PARTIAL_S, ..found } }
+}
+
+pub fn load_all(main: web.Get, sides: [web.Get]) -> Answers needs { web.Upstream } fails { web.Refused } {
+    let gets: Vec<web.Get> = [main.clone()]
+    for side in sides { gets.push(web.Get { ms: SIDE_MS, ..side.clone() }) }
+    let texts: Vec<str> = []
+    let refused: Vec<web.Refused> = []
+    for reply in web.Upstream.send_all(gets) {
+        match reply {
+            .Ok(answer) => texts.push(std.text.from_utf8_lossy(answer.body)),
+            .Err(why) => {
+                refused.push(why)
+                texts.push("")
+            }
+        }
+    }
+    if refused.len() == gets.len() { fail refused[0] }
+    Answers { texts, is_whole: refused.is_empty() }
 }

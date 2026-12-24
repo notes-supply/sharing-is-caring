@@ -1,5 +1,0 @@
-namespace github
-
-pub fn from_site(_kind: links.GitHub, _path: str, _repo: str, _id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }
-
-pub fn remark_from_site(_kind: links.GitHub, _repo: str, _id: str, _anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } { fail .Missing }

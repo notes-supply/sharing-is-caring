@@ -1,6 +1,8 @@
 namespace card_link
 
 priv const ROOT: str = "/card/v5"
+priv const OLD_ROOT: str = "/card/v4"
+priv const TAG: u64 = "?r=0123456789abcdef".len()
 
 pub struct Request {
     pub link: links.Link
@@ -8,74 +10,39 @@ pub struct Request {
 }
 
 pub fn Request.parse(path: str) -> Option<Request> {
-    let rest = path.strip_prefix(ROOT) ?? (path.strip_prefix("/card/v4") ?? return .None)
-    let gallery = rest.starts_with("/discord/")
-    let shown: view str = if gallery { rest[8..] } else { rest[..] }
-    let cut = shown.find("?") ?? shown.len()
-    let name = shown[..cut].strip_suffix(".png") ?? return .None
-    let query: view str = shown[cut..]
-    let tagged = query.starts_with("?r=")
-    if tagged && (query.len() != 19 || query.skip_bytes(3, std.text.is_ascii_hexdigit) != 19) { return .None }
-    let wanted = if tagged { name } else { "$name$query" }
-    let link = links.Link.parse(wanted) ?? return .None
-    if wanted.contains("#") || !is_drawn(link, wanted, tagged) { return .None }
-    .Some(Request { link, layout: if gallery { .Gallery } else { .Full } })
+    let shown = untagged(path.strip_prefix(ROOT) ?? (path.strip_prefix(OLD_ROOT) ?? return .None))
+    let layout: cards.Layout = if shown.starts_with("/discord/") { .Gallery } else { .Full }
+    let (route, query) = cut_query(shown)
+    let post = route.strip_prefix("/discord") ?? route
+    let link = links.Link.parse("${post.strip_suffix(".png") ?? return .None}$query") ?? return .None
+    let is_drawn = link.post is .GitHub(_, _) | .HuggingFace(_, _) && key(layout, "", link) == "$ROOT$shown"
+    if is_drawn { .Some(Request { link, layout }) } else { .None }
 }
 
-priv fn is_drawn(link: links.Link, wanted: str, tagged: bool) -> bool {
-    match link.post {
-        .GitHub(kind, _) => (kind is .Repository || !tagged) && (link.share_path == wanted || is_translated(link, wanted)),
-        .HuggingFace(hub, key) => !(hub is .Blog | .Post) && wanted == "/hf/${hub.prefix()}$key",
-        _ => false,
-    }
+priv fn untagged(shown: view str) -> view str {
+    let at = shown.len().saturating_sub(TAG)
+    let is_tagged = (shown.matches_at(at, "?r=") || shown.matches_at(at, "&r="))
+        && shown.skip_bytes(at + 3, std.text.is_ascii_hexdigit) == shown.len()
+    if is_tagged { shown[..at] } else { shown }
 }
 
-priv fn is_translated(link: links.Link, wanted: str) -> bool {
-    let prefix = wanted.strip_suffix(link.share_path) ?? return false
-    let codes = prefix.strip_prefix("/") ?? return false
-    codes.split(",").all({ code => is_code(code) })
+priv fn cut_query(path: str) -> (str, str) from {} {
+    let at = path.find("?") ?? path.len()
+    ("${path[..at]}", "${path[at..]}")
 }
-
-priv fn is_code(text: str) -> bool { (links.Language.parse(text) ?? return false).code == text }
 
 pub fn key(layout: cards.Layout, origin: str, link: links.Link) -> str {
-    let path = link.share_path[..link.share_path.find("#") ?? link.share_path.len()]
-    let cut = path.find("?") ?? path.len()
-    "$origin$ROOT${folder(layout)}${path[..cut]}.png${path[cut..]}"
+    let shown = if link.post is .HuggingFace(hub, path) { "/hf/${hub.prefix()}$path" } else { link.share_path.clone() }
+    let (route, query) = cut_query(shown[..shown.find("#") ?? shown.len()])
+    "$origin$ROOT${if layout is .Gallery { "/discord" } else { "" }}$route.png$query"
 }
 
 pub fn address(layout: cards.Layout, origin: str, link: links.Link, preview: content.Preview) -> Option<str> {
-    let story = preview.story
-    let out = std.buf.new<u8>()
-    story.title.pack(mut out)
-    match (preview.extra, link.post) {
-        (.GitHub(details), .GitHub(_, _)) => {
-            let url = key(layout, origin, link)
-            if details.repository is .Some(repo) {
-                story.text.pack(mut out)
-                story.avatar.pack(mut out)
-                details.context.pack(mut out)
-                repo.avatar_ids.pack(mut out)
-                repo.license.pack(mut out)
-                repo.branch.pack(mut out)
-                for (metric, n) in repo.highlights() {
-                    metric.label(2).pack(mut out)
-                    n.pack(mut out)
-                }
-                repo.primary_color.pack(mut out)
-                repo.languages.pack(mut out)
-                url.push("?r=${tag(out.view_of())}")
-            }
-            if url.len() <= 2048 && !url.contains("#") { .Some(url) } else { .None }
-        }
-        (.Hub(details), .HuggingFace(hub, path)) => {
-            details.pack(mut out)
-            .Some("$origin$ROOT${folder(layout)}/hf/${hub.prefix()}$path.png?r=${tag(out.view_of())}")
-        }
-        _ => .None,
-    }
+    if origin == "" { return .None }
+    let packed = std.buf.new<u8>()
+    preview.pack(mut packed)
+    let url = key(layout, origin, link)
+    let tag = std.text.fmt_hex_u64(std.hash.xxh64(packed.view_of(), 0), 16)
+    url.push(if url.contains("?") { "&r=$tag" } else { "?r=$tag" })
+    if url.len() <= 2048 { .Some(url) } else { .None }
 }
-
-priv fn folder(layout: cards.Layout) -> str { if layout is .Gallery { "/discord" } else { "" } }
-
-priv fn tag(packed: [u8]) -> str { std.text.fmt_hex_u64(std.hash.xxh64(packed, 0), 16) }

@@ -1,0 +1,112 @@
+namespace github
+
+priv const DIFF_LINES: u64 = 8
+priv const REMARK_LIMIT: u64 = 64 * 1024
+
+pub struct Remark {
+    pub author: Author = Author {}
+    pub published: Option<i64> = .None
+    pub body: str = ""
+}
+
+pub fn Remark.of(tags: Vec<markup.Tag>) -> Remark {
+    let found = Remark {}
+    for i in 0..tags.len() {
+        let tag = tags[i]
+        if found.author.name == "" { found.author = named(tag) }
+        if found.published is .None { found.published = words.seconds(tag.attr("datetime") ?? "") }
+        if tag.has_class("markdown-body") {
+            found.body = written(tags, i)
+            break
+        }
+    }
+    found
+}
+
+priv fn named(tag: markup.Tag) -> Author {
+    if tag.has_class("author") {
+        let path = (tag.attr("href") ?? "").strip_prefix("/") ?? return Author {}
+        let login = cards.after_last(path, "/")
+        let avatar = if login == path { "https://avatars.githubusercontent.com/$login?s=96" } else { "" }
+        return Author { name: "@$login", avatar }
+    }
+    let name = tag.attr("alt") ?? ""
+    if tag.is("img") && name.starts_with("@") { Author { name, avatar: tag.attr("src") ?? "" } } else { Author {} }
+}
+
+priv fn remark(repo: str, id: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    if anchor.starts_with("pullrequestreview-") { return review(repo, id, anchor)? }
+    let card = load(fragment("$repo/issues/$id/hovercard"))?
+    let is_pull = card.contains("pull-request-hovercard")
+    let key = "pullRequestOrIssueId&quot;:"
+    let from = (card.find(key) ?? fail .Missing) + key.len()
+    let number = card[from..card.skip_bytes(from, std.text.is_ascii_digit)]
+    let node = if is_pull { "011:PullRequest$number" } else { "05:Issue$number" }
+    let timeline = "$repo/timeline_focused_item?anchor=$anchor&id=${std.enc.base64_str(node, .Standard)}"
+    let shown = load(fragment(timeline))?
+    let details = content.GitHub { repo: "$repo", context: "Comment on #$id" }
+    let title = visible(between(card, "<bdi>", "</bdi>"))
+    if title == "" { title = "Comment" }
+    if anchor.starts_with("discussion_r") {
+        shown = unfolded(shown, anchor)?
+        let (place, text) = thread(shown[..shown.find("id=\"$anchor\"") ?? 0]) ?? fail .Missing
+        title = place.clone()
+        if text != "" { details.code = .Some(.Patch { path: place, text, start: .None }) }
+    }
+    said(markup.div(shown, anchor, REMARK_LIMIT) ?? fail .Missing, details, title)?
+}
+
+priv fn review(repo: str, id: str, anchor: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let shown = load(fragment("$repo/pull/$id/partials/reviews/${cut(anchor, "-").1}"))?
+    let tags = markup.div(shown, anchor, REMARK_LIMIT) ?? fail .Missing
+    let found = said(tags, content.GitHub { repo: "$repo", context: "Pull request #$id" }, verdict(tags))?
+    if found.story.title == "Review" && found.story.text == "" { fail .Missing }
+    found
+}
+
+priv fn said(tags: Vec<markup.Tag>, move details: content.GitHub, title: str) -> content.Preview fails { web.Refused } {
+    let found = Remark.of(tags)
+    if found.published is .None { fail .Missing }
+    preview(details, title, found.body, found.author, found.published)
+}
+
+priv fn unfolded(shown: str, anchor: str) -> str needs { web.Upstream } fails { web.Refused } {
+    if shown.contains("id=\"$anchor\"") { return shown.clone() }
+    let at = shown.find(anchor["discussion_r".len()..]) ?? fail .Missing
+    let start = shown[..at].rfind("data-deferred-content-url=\"/") ?? fail .Missing
+    let end = shown.find_from("<include-fragment", at) ?? fail .Missing
+    "${shown[..end]}${load(fragment(between(shown[start..], "\"/", "\"")))?}"
+}
+
+priv fn verdict(tags: Vec<markup.Tag>) -> str {
+    for tag in tags {
+        if tag.text.contains("approved these changes") { return "Approved" }
+        if tag.text.contains("requested changes") { return "Changes requested" }
+        if tag.is("relative-time") { break }
+    }
+    "Review"
+}
+
+priv fn thread(before: str) -> Option<(str, str)> {
+    let at = before.rfind("<review-thread-collapsible") ?? return .None
+    let diff: view str = before[..before.find_from("js-inline-comments", at) ?? before.len()]
+    let path = ""
+    let number = ""
+    let lines: Vec<str> = []
+    let inside = false
+    while markup.next_tag(diff, mut at, { _, _ => true }) is .Some(tag) {
+        let shown = markup.decode_entities(tag.text)
+        if path == "" && tag.has_class("text-mono") { path = shown.trim() }
+        if tag.attr("data-line-number") is .Some(n) { number = n }
+        if tag.is("/td") { inside = false }
+        if inside { lines[lines.len() - 1].push(shown) }
+        if tag.has_class("blob-code-inner") {
+            let class = tag.attr("class") ?? ""
+            let mark = if class.contains("addition") { "+" } else if class.contains("deletion") { "-" } else { " " }
+            lines.push("$mark$shown")
+            inside = true
+        }
+    }
+    let shown = ["${words.trimmed_end(line)}" for line in lines.view_of()[lines.len().saturating_sub(DIFF_LINES)..]]
+    .Some((if number == "" { path } else { "$path · line $number" }, std.text.join(shown, "\n")))
+}
