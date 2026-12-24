@@ -67,9 +67,7 @@ priv fn github(url: Url, short: bool) -> Link fails { NotFound } {
     let (user, name) = (url.at(0), url.at(1))
     require(owner(user) && !(user is "login" | "logout" | "settings" | "notifications" | "sessions" | "search" | "new"))?
     require(url.len() == 1 || handle(name, 100, "-_.") && !(name is "." | ".."))?
-    let rest = url.skip(2)
-    let tail = rest.skip(1)
-    let kind: view str = match rest.at(0) {
+    let kind: view str = match url.at(2) {
         "raw" => "blob",
         "b" if short => "blob",
         "i" if short => "issues",
@@ -77,7 +75,37 @@ priv fn github(url: Url, short: bool) -> Link fails { NotFound } {
         "c" if short => "commit",
         kind => kind,
     }
-    let (page, suffix) = match kind {
+    let (page, suffix) = github_page(kind, url)?
+    let target = url.take(2).to_owned()
+    let share_path = "/gh/$target"
+    if !suffix.is_empty() {
+        let alias: view str = match kind { "blob" => "b", "issues" => "i", "pull" => "pr", "commit" => "c", kind => kind }
+        target.push("/$kind/$suffix")
+        share_path.push("/$alias/$suffix")
+    }
+    let link = Link { post: .GitHub(page, "$target"), original: "https://github.com/$target", share_path }
+    let anchor = selection(url)
+    if page is .File { link.lines = (try Lines.parse(anchor)).ok() }
+    let markdown = link.lines.is_some() && suffix.ascii_lower_str().ends_with(".md")
+    if markdown || page is .File && split(url.params, '&').any({ param => param == "plain=1" }) {
+        link.original.push("?plain=1")
+        if !markdown { link.share_path.push("?plain=1") }
+    }
+    let targeted = page is .Issue | .Pull | .Files && comment(anchor)
+        || page is .Files | .Commit | .Compare && anchor.starts_with("diff-") && handle(anchor, 100, "-")
+    if targeted { link.post = .GitHub(page, "$target#$anchor") }
+    if targeted || link.lines.is_some() {
+        append(mut link, "#$anchor", anchor)
+    } else if !url.fragment.is_empty() && handle(anchor, 256, "._-") {
+        link.original.push("#$anchor")
+        link.share_path.push("#$anchor")
+    }
+    link
+}
+
+priv fn github_page(kind: view str, url: Url) -> (GitHub, str) fails { NotFound } {
+    let tail = url.skip(3)
+    match kind {
         "" if url.len() == 1 => (GitHub.Profile, ""),
         "" if url.len() == 2 => (GitHub.Repository, ""),
         "blob" => {
@@ -108,31 +136,6 @@ priv fn github(url: Url, short: bool) -> Link fails { NotFound } {
         "releases" if tail.at(0) == "tag" => (GitHub.Release, "tag/${repository_path(tail.skip(1).path)?}"),
         _ => fail NotFound {},
     }
-    let target = url.take(2).to_owned()
-    let share_path = "/gh/$target"
-    if !suffix.is_empty() {
-        let alias: view str = match kind { "blob" => "b", "issues" => "i", "pull" => "pr", "commit" => "c", kind => kind }
-        target.push("/$kind/$suffix")
-        share_path.push("/$alias/$suffix")
-    }
-    let link = Link { post: .GitHub(page, "$target"), original: "https://github.com/$target", share_path }
-    let anchor = selection(url)
-    if page is .File { link.lines = (try Lines.parse(anchor)).ok() }
-    let markdown = link.lines.is_some() && suffix.ascii_lower_str().ends_with(".md")
-    if markdown || page is .File && split(url.params, '&').any({ param => param == "plain=1" }) {
-        link.original.push("?plain=1")
-        if !markdown { link.share_path.push("?plain=1") }
-    }
-    let targeted = page is .Issue | .Pull | .Files && comment(anchor)
-        || page is .Files | .Commit | .Compare && anchor.starts_with("diff-") && handle(anchor, 100, "-")
-    if targeted { link.post = .GitHub(page, "$target#$anchor") }
-    if targeted || link.lines.is_some() {
-        append(mut link, "#$anchor", anchor)
-    } else if !url.fragment.is_empty() && handle(anchor, 256, "._-") {
-        link.original.push("#$anchor")
-        link.share_path.push("#$anchor")
-    }
-    link
 }
 
 priv fn comment(anchor: view str) -> bool {

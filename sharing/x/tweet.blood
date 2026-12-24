@@ -48,42 +48,13 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed
     let own = post_at("$SITE$handle/status/${json.text(tweet, ["id_str"])?}")?
     if !is_by_author(own) || is_protected(tweet) { return .None }
     let shortened = Shortened { known: [], attached: followed.attached.clone() }
-    let media: Vec<content.Media> = []
-    let attachments: Vec<u64> = []
-    let items = json.items(tweet, ["mediaDetails"], 4)
-    for i in 0..items.len() {
-        let item = items[i]
-        let image = web.cdn_url(json.text(item, ["media_url_https"]) ?? "", ["pbs.twimg.com"]) ?? continue
-        let video = best_mp4(json.items(item, ["video_info", "variants"], 20))
-        let alt = json.text(item, ["ext_alt_text"]) ?? ""
-        media.push(content.Media { image, video, size: json.size(item, ["original_info"]), alt })
-        attachments.push(i)
-        if json.text(item, ["url"]) is .Some(url) { shortened.attached.push(url) }
-    }
-    if card_picture(tweet) is .Some(picture) && !media.any({ m => m.image == picture.image }) { media.push(picture) }
-
-    let note = json.at(tweet, ["note_tweet"])
-    let raw = json.text(tweet, ["text"]) ?? ""
-    let urls = json.items(tweet, ["entities", "urls"], 100)
-    let truncated = full == "" && note is .Some(n) && json.text(n, ["id"]).is_some()
-    if note is .Some(n) && json.text(n, ["text"]) is .Some(whole) && whole != "" {
-        raw = whole
-        urls = json.items(n, ["entity_set", "urls"], 100)
-        truncated = false
-    } else if full != "" {
-        if !continues(full, raw) { return .None }
-        raw = "$full"
-    }
-    for item in urls {
-        let target = json.text(item, ["expanded_url"]) ?? ""
-        if web.is_url(target) { shortened.known.push((json.text(item, ["url"]) ?? "", target)) }
-    }
+    let (media, attachments) = attached(tweet, mut shortened)
+    let (raw, truncated) = wording(tweet, full, mut shortened)?
     for (short, url) in followed.known {
         if shortened.expand(short) == short { shortened.known.push((short.clone(), url.clone())) }
     }
     let card = json.text(tweet, ["card", "url"]) ?? ""
     if web.is_url(card) { shortened.known.push((card.clone(), shortened.expand(card))) }
-
     let text = caption(raw, shortened, other)
     let replies = if json.at(tweet, ["reply_count"]).is_some() { "reply_count" } else { "conversation_count" }
     let is_quoting = other is .Some(o) && o.shown
@@ -104,6 +75,42 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed
         },
         ..content.Story.by(json.text(tweet, ["user", "name"]), handle)
     })
+}
+
+priv fn attached(tweet: std.json.Cursor, mut shortened: Shortened) -> (Vec<content.Media>, Vec<u64>) {
+    let media: Vec<content.Media> = []
+    let places: Vec<u64> = []
+    let items = json.items(tweet, ["mediaDetails"], 4)
+    for i in 0..items.len() {
+        let item = items[i]
+        let image = web.cdn_url(json.text(item, ["media_url_https"]) ?? "", ["pbs.twimg.com"]) ?? continue
+        let video = best_mp4(json.items(item, ["video_info", "variants"], 20))
+        let alt = json.text(item, ["ext_alt_text"]) ?? ""
+        media.push(content.Media { image, video, size: json.size(item, ["original_info"]), alt })
+        places.push(i)
+        if json.text(item, ["url"]) is .Some(url) { shortened.attached.push(url) }
+    }
+    if card_picture(tweet) is .Some(picture) && !media.any({ m => m.image == picture.image }) { media.push(picture) }
+    (media, places)
+}
+
+priv fn wording(tweet: std.json.Cursor, full: str, mut shortened: Shortened) -> Option<(str, bool)> {
+    let raw = json.text(tweet, ["text"]) ?? ""
+    let note = json.at(tweet, ["note_tweet"]) ?? std.json.Cursor.new("{}")
+    if json.text(note, ["text"]) is .Some(whole) && whole != "" {
+        shortened.learn(json.items(note, ["entity_set", "urls"], 100))
+        return .Some((whole, false))
+    }
+    shortened.learn(json.items(tweet, ["entities", "urls"], 100))
+    if full == "" { return .Some((raw, json.text(note, ["id"]).is_some())) }
+    if continues(full, raw) { .Some(("$full", false)) } else { .None }
+}
+
+priv fn Shortened.learn(mut links: Shortened, urls: Vec<std.json.Cursor>) {
+    for item in urls {
+        let target = json.text(item, ["expanded_url"]) ?? ""
+        if web.is_url(target) { links.known.push((json.text(item, ["url"]) ?? "", target)) }
+    }
 }
 
 priv fn best_mp4(variants: Vec<std.json.Cursor>) -> Option<str> {

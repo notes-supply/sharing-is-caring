@@ -61,28 +61,42 @@ priv fn hub(url: Url) -> Link fails { NotFound } {
         _ => hub_name(first) && (single || hub_name(second)),
     })?
     require(kind.repository() || tail.path.is_empty())?
-    let key = page.take(if single { 1 } else { 2 }).to_owned()
-    let route = "${kind.prefix()}$key"
-    let search = ""
-    let action = tail.at(0)
-    let revision = tail.at(1)
-    let rest = tail.skip(2)
-    match action {
-        "" => require(tail.path.is_empty())?,
-        "discussions" => {
-            route.push("/discussions")
-            if tail.len() > 1 {
-                require(tail.len() == 2)?
-                ordinal(revision, SERIAL_LIMIT)?
-                route.push("/$revision")
-                key.push("/discussions/$revision")
-            }
+    let key = page.take(if single { 1 } else { 2 })
+    let place = hub_place(kind, tail)?
+    let route = "${kind.prefix()}$key${place.route}"
+    let link = Link {
+        post: .HuggingFace(kind, "$key${place.key}")
+        original: "https://huggingface.co/$route"
+        share_path: "/hf/$route"
+    }
+    let anchor = hub_anchor(url)
+    if handle(anchor, 200, "_-.") {
+        if (try Lines.parse(anchor)) is .Ok(lines) {
+            append(mut link, "#$anchor", anchor)
+            if tail.at(0) == "blob" { link.lines = .Some(lines) }
+        } else {
+            append(mut link, "#$anchor", "section=$anchor")
         }
-        "viewer" => {
-            require(kind is .Dataset)?
-            route.push("/viewer")
+    }
+    link
+}
+
+priv struct HubPlace { route: str = "", key: str = "" }
+
+priv fn hub_place(kind: Hub, tail: Url) -> HubPlace fails { NotFound } {
+    let (action, revision, rest) = (tail.at(0), tail.at(1), tail.skip(2))
+    match action {
+        "" if tail.path.is_empty() => HubPlace {},
+        "discussions" if tail.len() == 1 => HubPlace { route: "/discussions" },
+        "discussions" if tail.len() == 2 => {
+            ordinal(revision, SERIAL_LIMIT)?
+            HubPlace { route: "/discussions/$revision", key: "/discussions/$revision" }
+        }
+        "viewer" if kind is .Dataset => {
+            let route = "/viewer"
             if tail.len() > 1 { route.push("/${repository_path(tail.skip(1).path)?}") }
-            if (try { number(query(url.params, "row")?, std.u64.MAX)? }) is .Ok(row) { search = "?row=$row" }
+            if (try { number(query(tail.params, "row")?, std.u64.MAX)? }) is .Ok(row) { route.push("?row=$row") }
+            HubPlace { route }
         }
         "blob" | "raw" | "resolve" | "tree" | "commit" => {
             require(hub_name(revision))?
@@ -91,28 +105,13 @@ priv fn hub(url: Url) -> Link fails { NotFound } {
                 "tree" => true,
                 _ => !rest.path.is_empty(),
             })?
-            if revision != "main" { key.push("/tree/$revision") }
-            route.push("/$action/$revision")
+            let route = "/$action/$revision"
             if !rest.path.is_empty() { route.push("/${repository_path(rest.path)?}") }
-            if action == "resolve" && (query(url.params, "download") ?? "") == "true" { search = "?download=true" }
+            if action == "resolve" && (query(tail.params, "download") ?? "") == "true" { route.push("?download=true") }
+            HubPlace { route, key: if revision == "main" { "" } else { "/tree/$revision" } }
         }
         _ => fail NotFound {},
     }
-    let link = Link {
-        post: .HuggingFace(kind, key)
-        original: "https://huggingface.co/$route$search"
-        share_path: "/hf/$route$search"
-    }
-    let anchor = hub_anchor(url)
-    if handle(anchor, 200, "_-.") {
-        if (try Lines.parse(anchor)) is .Ok(lines) {
-            append(mut link, "#$anchor", anchor)
-            if action == "blob" { link.lines = .Some(lines) }
-        } else {
-            append(mut link, "#$anchor", "section=$anchor")
-        }
-    }
-    link
 }
 
 priv fn hub_anchor(url: Url) -> str {
