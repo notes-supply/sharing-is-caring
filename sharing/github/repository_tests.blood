@@ -55,11 +55,11 @@ test "Blood gets its share of the languages that GitHub reports" {
 
 test "copied, generated and example files do not count, unless the project says so" {
     let files: Vec<(str, u64)> = [
-        ("app/main.blood", 100), ("app/table.blood", 900), ("pkg/svg/a.blood", 900), ("docs/a.blood", 900), ("run.sh", 100),
+        ("app/main.blood", 100), ("app/table.blood", 900), ("pkg/svg/a.blood", 900), ("docs/a.blood", 900), ("run.sh", 50),
     ]
     let marks = "# Ours\n*.png binary\napp/table.blood linguist-generated=true\npkg/** linguist-vendored\n"
-    assert shares(files, marks, [("Shell", 1000)]) == "Blood 50%, Shell 50%"
-    assert shares(files, "$marks/docs/* -linguist-documentation", [("Shell", 1000)]) == "Blood 90.9%, Shell 9.1%"
+    assert shares(files, marks, [("Shell", 1000)]) == "Blood 66.7%, Shell 33.3%"
+    assert shares(files, "$marks/docs/* -linguist-documentation", [("Shell", 1000)]) == "Blood 95.2%, Shell 4.8%"
 }
 
 test "Blood that a project files under another language gets its own name back" {
