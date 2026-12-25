@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { site, sleep, stalled } from './site.mjs'
+import { fixture, site, sleep, stalled } from './site.mjs'
 
 const code = 'CmUv48DLvxd'
 const page = `<html><head>
@@ -8,6 +8,19 @@ const page = `<html><head>
 <meta property="og:description" content="Text">
 <meta property="og:image" content="https://scontent.cdninstagram.com/a.jpg"></head></html>`
 const embed = url => url.pathname.endsWith('/embed/captioned/')
+
+test('a repository card draws within the stack', async t => {
+  const pages = JSON.parse(fixture('github.json'))
+  const faces = ['1', '2', '9919', '583231', '810438', '1024025'].map(name => fixture('avatars/' + name))
+  const { read, memory } = await site(t, { web: ({ host, pathname, search }) =>
+    new Response(host === 'avatars.githubusercontent.com' ? faces.push(faces.shift()) && faces[0] : pages[host + pathname + search] ?? 'Unknown') })
+  await read('/x/20', {})
+  await memory()
+  const { status, headers } = await read('/card/v6/gh/rust-lang/rust.png')
+  const [{ stack, used }] = await memory()
+  assert.deepEqual([status, headers.get('content-type')], [200, 'image/png'])
+  assert.ok(used > 0.4 * stack && used < 0.75 * stack, used + ' of ' + stack)
+})
 
 test('an error answer counts as soon as its status is known', async t => {
   for (const first of [() => stalled(429), () => new Response(new Uint8Array(3 << 20), { status: 404 })]) {
