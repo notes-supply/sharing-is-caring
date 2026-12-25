@@ -118,16 +118,20 @@ priv fn attend(at: std.sys.SocketAddr, site: Site, stale: std.sync.Channel<links
             provide { http.SseHub.None, web.Upstream.Http, x.Posts.Unavailable, Visits(site.origin, stale) } { pool.run() }
         }
         let closing = fork {
-            let _ = try stop.recv()
-            handle.shutdown()
+            if (try stop.recv()).is_err() { handle.shutdown() }
         }
         defer { stop.close(); closing.join_ok(); pool.close(); lookups.join_ok() }
         serve(move door, pool, site)?
     }
 }
 
+priv fn gave_up(why: str) -> bool needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("A listener stopped: $why")
+    false
+}
+
 priv fn run() needs { std.sys.Host, std.tasks.Tasks, http.HostLookup }
-    fails { Stop, std.sys.IoError, http.RouteConflict, cache.Error, http.WorkerLimitExceeded }
+    fails { Stop, std.sys.IoError, cache.Error }
 {
     let raw = setting("PUBLIC_ORIGIN", "")
     let origin = if raw == "" { "" } else {
@@ -142,6 +146,8 @@ priv fn run() needs { std.sys.Host, std.tasks.Tasks, http.HostLookup }
     defer signals.close() ?? ()
     std.sys.Net.close(listen(at, false)?)?
     let count = std.num.clamp(std.tasks.Tasks.width() / 4, 1, MOST_DOORS)
+    let most = std.num.max(http.WorkerPool.max_workers() / count, 1)
+    let workers = std.num.min(std.num.max(LOOKUPS / count, FEWEST_WORKERS), most)
     let stale: std.sync.Channel<links.Post> = std.sync.Channel.new(LOOKUPS)
     defer stale.release()
     let stop: std.sync.Channel<()> = std.sync.Channel.new(1)
@@ -152,7 +158,11 @@ priv fn run() needs { std.sys.Host, std.tasks.Tasks, http.HostLookup }
             let refreshes = fork { provide { web.Upstream.Http, x.Posts.Unavailable } { refresh(stale) } }
             let doors = fork {
                 std.tasks.par_map([i for i in 0..count]) { _ =>
-                    try { attend(at, site, stale, stop, std.num.max(LOOKUPS / count, FEWEST_WORKERS))?; true } catch { _ => false }
+                    try { attend(at, site, stale, stop, workers)?; true } catch {
+                        std.sys.IoError { kind, .. } => gave_up("$kind"),
+                        http.WorkerLimitExceeded { .. } => gave_up("too many workers"),
+                        why => gave_up("$why"),
+                    }
                 }
             }
             while !stop.is_closed() && (try std.sys.Signals.wait(signals, .Some(SECOND))) is .Ok(.None) {}
@@ -165,7 +175,7 @@ priv fn run() needs { std.sys.Host, std.tasks.Tasks, http.HostLookup }
     }
 }
 
-pub fn main() -> u8 fails { http.RouteConflict, cache.Error, http.WorkerLimitExceeded } {
+pub fn main() -> u8 fails { cache.Error } {
     provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup } {
         try { run()?; 0 } catch {
             Stop { why } => { std.sys.Stdio.eprintln(why); 1 },
