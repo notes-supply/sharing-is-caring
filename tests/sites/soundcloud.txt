@@ -66,7 +66,7 @@ web soundcloud.com/oembed
 web soundcloud.com/dj/song
     <script>window.__sc_hydration = [{"hydratable":"sound","data":{"sharing":"public","permalink_url":"https://soundcloud.com/dj/song","genre":"@here","label_name":"Label [test]","likes_count":1}}];</script>
 message /sc/dj/song
-    1 like\nhttps://soundcloud.com/dj/song
+    1 like\nhttps://soundcloud.com/dj/song\n(end)
     !@
     !<
     !discord.gg
@@ -141,7 +141,7 @@ discord /sc/aya/sets/midnight
 # a translation of a track without a caption is its title, under the original
 web soundcloud.com/oembed
     {"title": "Summer day by Forss", "author_name": "Forss", "description": "Promo https://example.com"}
-web translate.googleapis.com/translate_a/single
+web translate.googleapis.com/translate_a/single ?q=Summer+day
     [[["Sommardag"]]]
 discord /sv/sc/forss/summer-day
     ~Summer day … Sommardag

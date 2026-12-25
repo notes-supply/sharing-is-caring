@@ -13,6 +13,8 @@ priv struct Page {
     address: str = ""
     query: str = ""
     header: str = ""
+    sent: str = ""
+    optional: bool = false
     once: bool = false
     endless: bool = false
     reply: web.Reply = web.Reply { status: 200 }
@@ -63,6 +65,8 @@ priv fn page(head: str, text: str) -> Page fails { std.Malformed } {
             _ => {
                 if word.starts_with("?") {
                     page.query = "${word[1..]}"
+                } else if word.starts_with("sent:") {
+                    page.sent = links.query(word.replace("sent:", "sent="), "sent") ?? ""
                 } else if word.contains(":") {
                     page.header = "$word"
                 } else if word.starts_with("image/") {
@@ -101,11 +105,12 @@ priv fn saved(rest: str) -> Vec<Page> needs { std.sys.Fs } fails { std.Malformed
         pages.push(Page {
             address: "$address"
             query: "$query"
+            optional: true
             header: if is_part { "X-Requested-With:XMLHttpRequest" } else if is_data { "Accept:application/json" } else { "" }
             reply: web.Reply { status: 200, body: std.bytes.of_str(if from == "" { body } else { body.replace(from, to) }) }
         })
     }
-    pages.push(Page { address: "*", reply: web.Reply { status: 404 } })
+    pages.push(Page { address: "*", optional: true, reply: web.Reply { status: 404 } })
     pages
 }
 

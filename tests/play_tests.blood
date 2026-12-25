@@ -45,7 +45,7 @@ priv fn look(reader: str, input: str) -> Seen needs { Stage } fails { Wrong } {
     expect(kept == "no-store", "a preview is kept as $kept")?
     seen.text = match reader {
         "preview" => submitted(seen.text)?,
-        "message" => json.text(std.json.Cursor.new(seen.text), ["discord_message"]) ?? "",
+        "message" => "${json.text(std.json.Cursor.new(seen.text), ["discord_message"]) ?? ""}\n(end)",
         "card" => card(crawled(seen.text, reader)?, mut seen.body)?,
         _ => crawled(seen.text, reader)?,
     }
@@ -206,6 +206,7 @@ test "every site" {
                             Wrong { why } => trouble.push("${file.name}: ${case.title}\n  ${block.head}\n  $why"),
                         }
                     }
+                    for address in Desk.unused() { trouble.push("${file.name}: ${case.title}\n  nobody asked $address") }
                 }
             }
         }

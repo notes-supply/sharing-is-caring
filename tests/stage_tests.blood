@@ -10,12 +10,21 @@ pub shareable service Desk {
     fn case() -> Case;
     fn hear(address: str) -> u64;
     fn times(address: str) -> u64;
+    fn use(page: u64);
+    fn unused() -> Vec<str>;
 }
 
 pub layer Desk.With(case: Case): Desk {
     let heard: std.sync.Mutex<Vec<str>> = std.sync.Mutex.new([])
 
+    let used: std.sync.Mutex<Vec<u64>> = std.sync.Mutex.new([])
+
     fn case() -> Case { case.clone() }
+    fn use(page: u64) { used.with { mut all => all.push(page) } }
+    fn unused() -> Vec<str> {
+        let all = used.with { mut all => all.clone() }
+        [case.pages[i].address.clone() for i in 0..case.pages.len() if !case.pages[i].optional && !all.contains(i)]
+    }
     fn hear(address: str) -> u64 {
         heard.with { mut all =>
             all.push("$address")
@@ -60,13 +69,14 @@ priv fn send(get: web.Get) -> web.Reply needs { Desk } fails { web.Refused } {
     let (address, query) = words.cut(get.url["https://".len()..], "?")
     let sent = if get.header is .Some(pair) { "${pair.0}:${pair.1}" } else { "" }
     let before = Desk.hear(address)
-    let silent = Page { reply: web.Reply { status: 503 } }
-    let page = for page in Desk.case().pages {
-        let is_there = if (try page.address.strip_suffix("*")) is .Ok(start) { address.starts_with(start) } else { address == page.address }
-        let is_asked = page.query == "" || "&$query&".contains("&${page.query}&")
-        if is_there && is_asked && (page.header == "" || page.header == sent) && !(page.once && before > 0) { break page.clone() }
+    let pages = Desk.case().pages
+    let page = for i in 0..pages.len() {
+        if !(pages[i].once && before > 0) && answers(pages[i], address, query, sent, get.body) {
+            Desk.use(i)
+            break pages[i].clone()
+        }
     } else {
-        silent
+        Page { reply: web.Reply { status: 503 } }
     }
     let transfer = web.Transfer.new(get)
     if transfer.begin(page.reply.status, page.reply.headers.clone()) && !transfer.push(page.reply.body)? && page.endless {
@@ -76,4 +86,13 @@ priv fn send(get: web.Get) -> web.Reply needs { Desk } fails { web.Refused } {
         .Done(reply) => reply,
         .Moved(next) => send(next)?,
     }
+}
+
+priv fn answers(page: Page, address: str, query: str, header: str, body: str) -> bool {
+    let is_there = if (try page.address.strip_suffix("*")) is .Ok(start) { address.starts_with(start) } else { address == page.address }
+    is_there && (page.header == "" || page.header == header) && body.contains(page.sent)
+        && page.query.split("&").all({ pair =>
+            let key = words.cut(pair, "=").0
+            (links.query(query, key) ?? "") == (links.query(page.query, key) ?? "")
+        })
 }

@@ -116,6 +116,8 @@ test('requests that never finish take no previews from others', async t => {
   await sleep(500)
   assert.equal((await read('/p/' + code)).status, 200)
   assert.equal((await read('/link', {}, { method: 'POST', body: 'https://youtu.be/jNQXAC9IVRw' })).body.toString(), '/jNQXAC9IVRw')
+  const shared = await read('/receive', {}, { method: 'POST', body: 'url=https://a.test&text=' + 'x'.repeat(200_000) })
+  assert.deepEqual([shared.status, shared.headers.get('location')], [303, '/#share=https%3A%2F%2Fa.test'])
   assert.ok((await Promise.all(stuck)).every(({ status }) => status === 503))
 })
 

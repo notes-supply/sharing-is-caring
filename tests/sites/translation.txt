@@ -1,7 +1,7 @@
 # two languages keep their order, the links, the names and the media
-web translate.googleapis.com/translate_a/single ?tl=sv
+web translate.googleapis.com/translate_a/single ?tl=sv&q=Hi+[0]+[1]
     [[["Hej "], ["[0] [1]"]], null, "en"]
-web translate.googleapis.com/translate_a/single ?tl=es
+web translate.googleapis.com/translate_a/single ?tl=es&q=Hi+[0]+[1]
     [[["Hola "], ["[0] [1]"]], null, "en"]
 tweet
     {
