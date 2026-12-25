@@ -84,6 +84,23 @@ test "only the logo sits below the alt badge" {
     }
 }
 
+test "a young repository gets a card as large as an old one" {
+    let old = repository([("Rust", 1000)])
+    old.activity.bars = Vec.filled(52, 50)
+    let young = content.Repository { commits: .Some(1) }
+    young.activity = content.Activity { bars: Vec.filled(52, 0), span: .Some(content.Span { first: 0, last: 0 }) }
+    let sizes = [draw_repository(.Gallery, .None, repo, Avatars {}).height for repo in [old, young]]
+    assert sizes[0] == sizes[1]
+}
+
+test "a graph names the days it shows" {
+    assert period(.None) == "Commits over the past year"
+    let day: i64 = 86_400
+    assert period(.Some(content.Span { first: 0, last: day - 1 })) == "Commits on 1 Jan 1970"
+    assert period(.Some(content.Span { first: 0, last: 40 * day })) == "Commits from 1 Jan to 10 Feb 1970"
+    assert period(.Some(content.Span { first: 0, last: 366 * day })) == "Commits from 1 Jan 1970 to 2 Jan 1971"
+}
+
 test "the strip keeps every language share" {
     let shares: [i64; 5] = [500, 250, 100, 90, 60]
     let languages: Vec<(str, u16)> = [("Rust", 500), ("C", 250), ("Go", 100), ("R", 90), ("D", 60)]
