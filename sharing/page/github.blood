@@ -3,6 +3,8 @@ namespace page.github
 priv const MOST_BUTTONS: u64 = 4
 priv const BESIDE_AVATAR: u64 = 400
 priv const MOST_LANGUAGES: u64 = 3
+priv const SHORT_BYTES: u64 = 480
+priv const SHORT_LINES: u64 = 6
 
 priv struct Sheet {
     kind: links.GitHub
@@ -120,11 +122,13 @@ priv fn tabs(home: str, counts: [(Option<u64>, str, str)], capped: u64 = std.u64
 priv fn labels(tabs: [(str, str)]) -> str { words.dotted([label.clone() for (label, _) in tabs]) }
 
 priv fn Sheet.component(s: Sheet) -> Option<str> {
-    let wanted = std.num.min(words.json_len(s.story.text), 600)
+    let story = s.story.clone()
+    if s.details.comment.is_none() { story.text = words.excerpt(story.text, SHORT_BYTES, SHORT_LINES) }
+    let wanted = std.num.min(words.json_len(story.text), 600)
     for budget in [900u64, 450, 150] {
         let bare = s.draw("…", budget)
         if bare.len() + wanted > page.MAX_BYTES { continue }
-        let text = page.Captions.new(s.story).fit(page.MAX_BYTES - bare.len(), s.link.original) ?? ""
+        let text = page.Captions.new(story).fit(page.MAX_BYTES - bare.len(), s.link.original) ?? ""
         return .Some(s.draw(text, budget))
     }
     .None

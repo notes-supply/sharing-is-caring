@@ -6,14 +6,18 @@ priv fn seen(input: str, story: content.Story, details: content.GitHub) -> str f
     render(reading, content.Preview { story: story.clone(), extra: .GitHub(details.clone()) }, details)
 }
 
-test "a long description fills the message and ends with a link" {
+test "a long comment fills the message, any other text stays short" {
     let story = content.Story { title: "Fix it", handle: .Some("@ada"), text: "a*b_<c> ".repeat(500) }
     let details = content.GitHub { repo: "a/b", context: "Pull request #1", state: .Some(.Open) }
+    let short = seen("/gh/a/b/pr/1", story, details)?
+    assert short.contains("a\\\\*b\\\\_\\\\\\u003cc\\\\>…")
+    assert short.len() < 2_500
+    assert short.contains("/card/v6/discord/gh/a/b/pr/1.png?r=")
+    details.comment = .Some(.Reply)
     let shown = seen("/gh/a/b/pr/1", story, details)?
     assert shown.len() <= page.MAX_BYTES
     assert shown.len() > page.MAX_BYTES - 200
     assert shown.contains("… [Read full post](https://github.com/a/b/pull/1)")
-    assert shown.contains("/card/v6/discord/gh/a/b/pr/1.png?r=")
 }
 
 test "a title the card cannot draw is written out" {
