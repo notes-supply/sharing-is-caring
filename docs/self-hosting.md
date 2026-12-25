@@ -58,10 +58,10 @@ base=http://127.0.0.1:8080
 curl -fsS "$base/healthz"
 curl -i "$base/x/20"
 curl -fsS -A 'Discordbot/2.0' "$base/x/20"
-curl -fsS --data-raw 'https://youtu.be/jNQXAC9IVRw?si=discard&t=5' "$base/link"
+curl -fsS -d 'https://youtu.be/jNQXAC9IVRw?si=discard&t=5' "$base/api/link"
 ```
 
-Expect `ok`, an HTTP 307 redirect to X, HTML containing `discord:component-embed`, and the path `/jNQXAC9IVRw?t=5`. If X withholds the post, the crawler also gets a redirect. On Cloudflare, `/healthz` checks only static file delivery.
+Expect `ok`, an HTTP 307 redirect to X, HTML containing `discord:component-embed`, and your address followed by `/jNQXAC9IVRw?t=5`. If X withholds the post, the crawler also gets a redirect. On Cloudflare, `/healthz` checks only static file delivery.
 
 ## Test local changes
 

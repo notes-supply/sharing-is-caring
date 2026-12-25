@@ -82,14 +82,12 @@ GitHub [does not know Blood yet](https://github.com/github-linguist/linguist/pul
 ## API
 
 ```sh
-curl -fsS https://sharing.sh/link \
-  -H 'Content-Type: text/plain' \
-  --data-binary 'https://youtu.be/jNQXAC9IVRw?si=abc&t=5s'
+curl https://sharing.sh/api/link -d 'https://youtu.be/jNQXAC9IVRw?si=abc&t=5s'
 ```
 
-The response is `/jNQXAC9IVRw?t=5`. Prepend `https://sharing.sh` to get the full URL. No API key required.
+You get `https://sharing.sh/jNQXAC9IVRw?t=5` back. No key required. `/api/preview` returns the post behind a link as JSON: text, author, media and counts, and stars and languages for GitHub.
 
-[More examples](https://sharing.sh/index.md) · [OpenAPI](https://sharing.sh/openapi.json)
+[Try it in your browser](https://sharing.sh/developers) · [Guide](https://sharing.sh/index.md) · [OpenAPI](https://sharing.sh/openapi.json)
 
 Rust apps can parse links offline with [sharing-links](https://github.com/notes-supply/sharing-links).
 
