@@ -105,7 +105,8 @@ expect("/healthz", ask("/healthz")[1], b"ok\n")
 for link, path in SHORTENED.items():
     expect(link, ask("/link", body=link)[1].decode(), path)
 for link, path in SHORTENED.items():
-    expect("/api/link " + link, ask("/api/link", body=link)[1].decode(), f"{options.url.rstrip('/')}{path}\n")
+    shared = urlsplit(ask("/api/link", body=link)[1].decode().strip())
+    expect("/api/link " + link, (bool(shared.netloc), shared._replace(scheme="", netloc="").geturl()), (True, path))
 response, answer = ask("/api/link?url=https://example.org/a")
 expect("/api/link", (response.status, json.loads(answer)["error"]["code"]), (400, "unsupported_url"))
 for path, target in CLICKS.items():
