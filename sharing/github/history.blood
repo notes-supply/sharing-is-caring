@@ -2,7 +2,7 @@ namespace github.repository
 
 priv const HISTORY_MS: u64 = 1_500
 priv const HISTORY_BYTES: u64 = 1024 * 1024
-priv const HISTORY_DEPTH: u64 = 500
+priv const MOST_COMMITS: u64 = 500
 priv const LONGEST_COMMIT: u64 = 256 * 1024
 priv const MOST_TEXT: u64 = 6 * 1024 * 1024
 priv const BARS: u64 = 52
@@ -11,7 +11,7 @@ priv const LATEST: i64 = 4_102_444_800
 
 // https://git-scm.com/docs/pack-protocol
 priv fn history(repo: str, tip: str) -> web.Get {
-    let wanted = "${packet("want $tip filter\n")}${packet("deepen $HISTORY_DEPTH\n")}${packet("filter tree:0\n")}"
+    let wanted = "${packet("want $tip filter\n")}${packet("deepen $MOST_COMMITS\n")}${packet("filter tree:0\n")}"
     web.Get {
         url: "https://github.com/$repo.git/git-upload-pack"
         header: .Some(("Content-Type", "application/x-git-upload-pack-request"))
@@ -25,7 +25,9 @@ priv fn packet(line: str) -> str { "${std.text.fmt_hex_u64(line.len() + 4, 4)}$l
 
 priv fn activity(reply: Result<web.Reply, web.Refused>) -> Option<content.Activity> {
     let times = if reply is .Ok(found) { commit_times(found.body) } else { [] }
-    if times.is_empty() { .None } else { .Some(spread(times)) }
+    if times.is_empty() { return .None }
+    times.sort()
+    .Some(spread(times[times.len().saturating_sub(MOST_COMMITS)..].to_vec()))
 }
 
 // https://git-scm.com/docs/gitformat-pack

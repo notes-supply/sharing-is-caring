@@ -9,6 +9,7 @@ priv const GRAPH: f64 = 268.0
 priv const BARS: f64 = 164.0
 priv const BAR_GAP: f64 = 6.0
 priv const SHARES: f64 = 20.0
+priv const NO_BARS: [u8; 52] = [0; 52]
 
 pub struct Cover {
     priv owner: str
@@ -54,20 +55,21 @@ priv fn Canvas.covered(mut c: Canvas, cover: Cover, repo: content.Repository, ph
     c.block(PAD, 280.0, cover.text)
 }
 
-priv fn period(span: Option<content.Span>) -> str {
-    let .Some(days) = span else { return "Commits over the past year" }
+priv fn period(activity: content.Activity) -> str {
+    if activity.bars.is_empty() { return "No commit graph from GitHub" }
+    let .Some(days) = activity.span else { return "Commits over the past year" }
     let (first, last) = (words.date(days.first), words.date(days.last))
     let year = " ${words.after_last(last, " ")}"
     if first == last { "Commits on $last" } else { "Commits from ${first.strip_suffix(year) ?? first} to $last" }
 }
 
 priv fn Canvas.graph(mut c: Canvas, top: f64, repo: content.Repository) {
-    let _ = c.text(PAD, top + 24.0, sans(36.0, LIGHT), period(repo.activity.span))
+    let _ = c.text(PAD, top + 24.0, sans(36.0, LIGHT), period(repo.activity))
     let is_counted = repo.highlights().any { shown => shown.0 == content.Metric.Commits }
     if repo.commits is .Some(n) && !is_counted {
         let _ = c.text_before(c.right, top + 24.0, sans(36.0, GREY), "${words.compact(n)} in total")
     }
-    let bars = repo.activity.bars
+    let bars: [u8] = if repo.activity.bars.is_empty() { NO_BARS } else { repo.activity.bars }
     let step = (c.right - PAD + BAR_GAP) / bars.len().to_f64()
     let floor = top + GRAPH - 36.0
     for i in 0..bars.len() {
@@ -115,7 +117,7 @@ priv fn Canvas.languages(mut c: Canvas, left: f64, y: f64, languages: Vec<conten
 
 priv fn draw_repository(layout: Layout, cover: Option<Cover>, repo: content.Repository, avatars: Avatars) -> Canvas {
     let top = if cover is .Some(h) { if h.text.lines.is_empty() { 262.0 } else { 278.0 + h.text.height() } } else { 0.0 }
-    let has_graph = cover.is_none() && !repo.activity.bars.is_empty()
+    let has_graph = cover.is_none()
     let below = top + STATS + (if has_graph { GRAPH } else { 0.0 })
     let c = Canvas.new(layout, below + SHARES + layout.footer(), bright(repo.color() ?? MINT))
     if cover is .Some(h) { c.covered(h, repo, avatars.owner) }

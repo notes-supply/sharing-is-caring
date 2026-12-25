@@ -59,6 +59,12 @@ test "commits that unpack to too much text are not all kept" {
     assert commit_times(pack(objects)).len() == 30
 }
 
+test "only the latest commits count when merged branches bring more" {
+    let objects = [object(1, "", std.bytes.of_str(commit("${100 + i * 7 % 600}"))) for i in 0..600u64]
+    let found = activity(.Ok(web.Reply { body: pack(objects) })) ?? content.Activity {}
+    assert found.span == .Some(content.Span { first: 200, last: 699 })
+}
+
 test "the bars run from the first commit to the last" {
     let found = spread([1_000, 1_010, 1_020, 1_103, 1_103, 1_103])
     assert found.span == .Some(content.Span { first: 1_000, last: 1_103 })
