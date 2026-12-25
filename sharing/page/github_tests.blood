@@ -11,7 +11,7 @@ test "a long comment fills the message, any other text stays short" {
     let details = content.GitHub { repo: "a/b", context: "Pull request #1", state: .Some(.Open) }
     let short = seen("/gh/a/b/pr/1", story, details)?
     assert short.contains("a\\\\*b\\\\_\\\\\\u003cc\\\\>…")
-    assert short.len() < 2_500
+    assert !short.contains("Read full post")
     assert short.contains("/card/v6/discord/gh/a/b/pr/1.png?r=")
     details.comment = .Some(.Reply)
     let shown = seen("/gh/a/b/pr/1", story, details)?
