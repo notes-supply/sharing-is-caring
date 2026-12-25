@@ -4,6 +4,7 @@ priv const HISTORY_MS: u64 = 1_500
 priv const HISTORY_BYTES: u64 = 1024 * 1024
 priv const HISTORY_DEPTH: u64 = 500
 priv const LONGEST_COMMIT: u64 = 256 * 1024
+priv const MOST_TEXT: u64 = 6 * 1024 * 1024
 priv const BARS: u64 = 52
 priv const DELTA: u8 = 7
 priv const LATEST: i64 = 4_102_444_800
@@ -34,9 +35,12 @@ priv fn commit_times(answer: [u8]) -> Vec<i64> {
     let r = std.bytes.Reader.new(pack)
     let commits: Map<str, Vec<u8>> = Map.new()
     let times: Vec<i64> = []
+    let room = MOST_TEXT
     if r.skip(12).is_none() { return times }
     while next_object(pack, mut r) is .Some((base, found)) {
         let text = if base == "" { found.clone() } else { patched((commits.get_view(base) ?? continue).view_of(), found) ?? continue }
+        if text.len() > room { break }
+        room -= text.len()
         if committed(text) is .Some(time) { times.push(time) }
         commits.insert(name(text), move text)
     }

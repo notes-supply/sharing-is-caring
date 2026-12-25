@@ -5,7 +5,7 @@ priv fn commit(time: str) -> str {
 }
 
 priv fn object(kind: u8, base: str, text: [u8]) -> Vec<u8> {
-    let out: Vec<u8> = [128 | kind << 4 | (text.len() & 15).to_u8(), (text.len() >> 4).to_u8()]
+    let out: Vec<u8> = [128 | kind << 4, 0]
     out.push_bytes(std.enc.hex_decode_vec(base) ?? [])
     out.push_bytes(std.compress.deflate.deflate_zlib(text))
     out
@@ -49,6 +49,14 @@ test "damaged answers give the commits before the damage" {
     let whole = pack([good.clone(), good.clone()])
     assert commit_times(whole[..whole.len() - 40]) == [100]
     for text in ["", "ERR gone", "PACK"] { assert commit_times(std.bytes.of_str(text)).is_empty() }
+}
+
+test "commits that unpack to too much text are not all kept" {
+    let text = commit("100")
+    text.push("a".repeat(200 * 1024))
+    let large = object(1, "", std.bytes.of_str(text))
+    let objects = [large.clone() for _ in 0..40u64]
+    assert commit_times(pack(objects)).len() == 30
 }
 
 test "the bars run from the first commit to the last" {
