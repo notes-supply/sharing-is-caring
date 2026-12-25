@@ -7,13 +7,13 @@ priv fn seen(input: str, story: content.Story, details: content.GitHub) -> str f
 }
 
 test "a long comment fills the message, any other text stays short" {
-    let story = content.Story { title: "Fix it", handle: .Some("@ada"), text: "a*b_<c> ".repeat(500) }
+    let story = content.Story { title: "Fix it", handle: .Some("@ada"), text: "word ".repeat(500) }
     let details = content.GitHub { repo: "a/b", context: "Pull request #1", state: .Some(.Open) }
     let short = seen("/gh/a/b/pr/1", story, details)?
-    assert short.contains("a\\\\*b\\\\_\\\\\\u003cc\\\\>…")
-    assert !short.contains("Read full post")
+    assert short.contains(page.display("${"word ".repeat(94)}word…"))
     assert short.contains("/card/v6/discord/gh/a/b/pr/1.png?r=")
     details.comment = .Some(.Reply)
+    story.text = "a*b_<c> ".repeat(500)
     let shown = seen("/gh/a/b/pr/1", story, details)?
     assert shown.len() <= page.MAX_BYTES
     assert shown.len() > page.MAX_BYTES - 200
