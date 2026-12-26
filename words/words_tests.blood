@@ -27,6 +27,14 @@ test "a sentence that is cut off ends in one mark" {
     assert excerpt("One · Two three", 10) == "One…"
 }
 
+test "the gist of a post is one line with short addresses" {
+    assert gist("Look:\n\n- one\n- two", 99) == "Look: - one - two"
+    assert gist("See https://www.a.test/b (or me@a.test)", 99) == "See a.test/b (or me@a.test)"
+    assert gist("https://a.test/${"b".repeat(90)} end", 99) == "a.test/${"b".repeat(22)}… end"
+    assert gist("One two three", 10) == "One two…"
+    assert gist("", 9) == ""
+}
+
 test "every number of seconds is a date" {
     assert date(std.i64.MAX).ends_with(" 2147483647")
     assert date(std.i64.MIN).ends_with(" -2147483648")

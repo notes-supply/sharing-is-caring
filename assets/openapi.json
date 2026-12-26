@@ -814,6 +814,9 @@
                   }
                 }
               },
+              "replying_to": {
+                "$ref": "#/components/schemas/Post"
+              },
               "quoted": {
                 "$ref": "#/components/schemas/Post"
               },

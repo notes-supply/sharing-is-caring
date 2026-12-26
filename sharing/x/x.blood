@@ -54,6 +54,13 @@ priv fn from_pages(id: str, is_quoted: bool) -> content.Preview needs { web.Upst
         fail .Invalid
     }
     let shortened = follow("${story.text} ${embed.text}", id)
+    let reply_to: Option<content.Quote> = .None
+    let names = words.split(story.text.strip_suffix(embed.text) ?? "")
+    if !is_quoted && embed.text != "" && !names.is_empty() && names[0].starts_with("@") {
+        let handle = words.after_last(names[0], "@")
+        reply_to = .Some(content.Quote { url: "$SITE$handle", story: content.Story.by(.None, handle) })
+        story.text = embed.text.clone()
+    }
     if story.media.is_empty() && !shortened.attached.is_empty() {
         story.media.push(content.Media { image: "https://jf.x.com/images/media-preview/$id" })
     }
@@ -63,12 +70,12 @@ priv fn from_pages(id: str, is_quoted: bool) -> content.Preview needs { web.Upst
         let found = try from_pages(quoted, true)
         other = .Some(Related { link: link.clone(), repost: false, shown: found.is_ok() })
         if move found is .Ok(quote) {
-            extra = .Quoted(content.Quote { url: link.original, story: quote.story, repost: false })
+            extra = .Quoted(content.Quote { url: link.original, story: quote.story })
         }
     }
     story.text = caption(story.text, shortened, other)
     story.language = embed.language
-    content.Preview { story, extra }
+    content.Preview { story, reply_to, extra }
 }
 
 priv fn last_post(shortened: Shortened) -> Option<links.Link> {

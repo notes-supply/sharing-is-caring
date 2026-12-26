@@ -6,6 +6,7 @@ priv const STALE_S: u64 = 3_600
 @derive(bind.Pack, std.Json)
 pub struct Preview {
     pub story: Story
+    pub reply_to: Option<Quote> = .None
     pub extra: Extra = .Nothing
     pub keep_s: u64 = 300
     pub is_partial: bool = false
@@ -63,7 +64,7 @@ pub struct Counts {
 pub struct Quote {
     pub url: str
     pub story: Story
-    pub repost: bool
+    pub repost: bool = false
 }
 
 @derive(bind.Pack)

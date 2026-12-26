@@ -275,3 +275,78 @@ web x.com/i/status/20 -> 307 /sam/status/21
 discord /x/21
     \nHi
 discord /x/20 -> https://x.com/i/status/20
+
+# a reply shows the post it answers above it and drops the name it starts with
+tweet
+    {
+      "id_str": "20", "user": {"name": "Sam", "screen_name": "sam"}, "text": "@jared_t Not object oriented, just C",
+      "display_text_range": [9, 36], "favorite_count": 12064,
+      "in_reply_to_screen_name": "jared_t", "in_reply_to_status_id_str": "19",
+      "parent": {
+        "id_str": "19", "user": {"name": "Jared Tate ©️", "screen_name": "jared_t"},
+        "text": "My man. C++ *for* the win.\n\nRead https://www.example.org/a/very/long_path/that_never_ends",
+        "quoted_tweet": {"id_str": "18", "user": {"name": "Sam", "screen_name": "sam"}, "text": "We use C++"}
+      }
+    }
+discord /x/20
+    ~>>> -# Replying to **[Jared Tate](https://x.com/jared_t/status/19) ©️**  @jared\\_t\n-# My man. C++ \\*for\\* the win. Read example.org/a/very/long\\_path/…\n## [Sam]
+    -# @sam · X\nNot object oriented, just C\n-# 12.1K likes
+    og:title Sam (@sam)
+    og:description Not object oriented, just C\n\nReplying to @jared_t: My man. C++ *for* the win. Read example.org/a/very/long_path/…\n\n12,064 likes
+slack /x/20
+    og:title Not object oriented, just C
+    og:site_name Sam (@sam) · X
+    og:description Replying to @jared_t: My man. C++ *for* the win. Read example.org/a/very/long_path/…\n\n12.1K likes
+
+# the picture a reply is about sits next to it
+tweet
+    {
+      "id_str": "20", "user": {"name": "Sam", "screen_name": "sam"}, "text": "@kit lol", "display_text_range": [5, 8],
+      "in_reply_to_screen_name": "kit", "in_reply_to_status_id_str": "19",
+      "parent": {
+        "id_str": "19", "user": {"name": "Kit", "screen_name": "kit"}, "text": "https://t.co/pic",
+        "mediaDetails": [{"media_url_https": "https://pbs.twimg.com/cat.jpg", "url": "https://t.co/pic"}]
+      }
+    }
+discord /x/20
+    -# Replying to **[Kit](https://x.com/kit/status/19)**  @kit\n[https://pbs.twimg.com/cat.jpg]\n## [Sam](https://x.com/sam/status/20)\n-# @sam · X\nlol
+    !og:image
+
+# a sensitive picture stays out of the replies to it
+tweet
+    {
+      "id_str": "20", "user": {"name": "Sam", "screen_name": "sam"}, "text": "@kit lol", "display_text_range": [5, 8],
+      "in_reply_to_screen_name": "kit", "in_reply_to_status_id_str": "19",
+      "parent": {
+        "id_str": "19", "user": {"name": "Kit", "screen_name": "kit"}, "text": "Look https://t.co/unknown", "possibly_sensitive": true,
+        "mediaDetails": [{"media_url_https": "https://pbs.twimg.com/cat.jpg"}]
+      }
+    }
+discord /x/20
+    -# Replying to **[Kit](https://x.com/kit/status/19)**  @kit\n-# Look\n## [Sam]
+    !cat.jpg
+    !t.co
+
+# a reply to a deleted or private post still says who it answers
+tweet
+    {
+      "id_str": "20", "user": {"name": "Sam", "screen_name": "sam"}, "text": "@kit @lee Same", "display_text_range": [10, 14],
+      "in_reply_to_screen_name": "kit", "in_reply_to_status_id_str": "19",
+      "parent": {"id_str": "19", "user": {"screen_name": "kit", "protected": true}, "text": "Secret"}
+    }
+discord /x/20
+    ~-# Replying to **[@kit](https://x.com/kit/status/19)**\n## [Sam](https://x.com/sam/status/20)\n-# @sam · X\nSame
+    !Secret
+    og:description Same\n\nReplying to @kit
+
+# the next post of a thread points back to the one before
+tweet
+    {
+      "id_str": "20", "user": {"name": "Sam", "screen_name": "sam"}, "text": "@lee is right", "display_text_range": [0, 13],
+      "in_reply_to_screen_name": "sam", "in_reply_to_status_id_str": "19",
+      "parent": {"id_str": "19", "user": {"name": "Sam", "screen_name": "sam"}, "text": "First"}
+    }
+discord /x/20
+    ~>>> -# Earlier in this **[thread](https://x.com/sam/status/19)**\n-# First\n## [Sam]
+    \n@lee is right
+    og:description @lee is right\n\nEarlier in this thread: First

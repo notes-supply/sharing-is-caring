@@ -6,12 +6,27 @@ priv const GIF_SITES: [str; 3] = ["media.tenor.com", "static.klipy.com", "t.gifs
 pub fn fetch(actor: str, key: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let post = "at://$actor/app.bsky.feed.post/$key"
     let api = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread"
-    let thread = web.text(web.Get { url: "$api?uri=$post&depth=0&parentHeight=0" })?
-    content.Preview { story: story(thread) ?? fail .Missing }
+    let thread = web.text(web.Get { url: "$api?uri=$post&depth=0&parentHeight=1" })?
+    preview(thread) ?? fail .Missing
 }
 
-pub fn story(thread: str) -> Option<content.Story> {
-    let post = json.at(std.json.Cursor.new(thread), ["thread", "post"])?
+pub fn preview(raw: str) -> Option<content.Preview> {
+    let thread = json.at(std.json.Cursor.new(raw), ["thread"])?
+    let post = json.at(thread, ["post"])?
+    .Some(content.Preview { story: story(post)?, reply_to: answered(thread, post) })
+}
+
+priv fn answered(thread: std.json.Cursor, post: std.json.Cursor) -> Option<content.Quote> {
+    let url = address(json.text(post, ["record", "reply", "parent", "uri"])?)?
+    let shown = content.Story { title: "" }
+    if json.at(thread, ["parent", "post"]) is .Some(parent) {
+        shown = story(parent) ?? shown
+        if !json.items(parent, ["labels"], 1).is_empty() { shown.media.clear() }
+    }
+    .Some(content.Quote { url, story: shown })
+}
+
+priv fn story(post: std.json.Cursor) -> Option<content.Story> {
     let embed = json.at(post, ["embed", "media"]) ?? json.at(post, ["embed"]) ?? std.json.Cursor.new("{}")
     let external = json.at(embed, ["external"]) ?? std.json.Cursor.new("{}")
     let media: Vec<content.Media> = []
@@ -89,7 +104,10 @@ priv fn target(facet: std.json.Cursor) -> Option<str> {
 }
 
 priv fn quoted(record: std.json.Cursor) -> Option<str> {
-    let uri = json.text(record, ["embed", "record", "uri"]) ?? json.text(record, ["embed", "record", "record", "uri"])?
+    address(json.text(record, ["embed", "record", "uri"]) ?? json.text(record, ["embed", "record", "record", "uri"])?)
+}
+
+priv fn address(uri: str) -> Option<str> {
     let path = uri.strip_prefix("at://") ?? return .None
     let link = links.Link.parse("/b/${path.replace("/app.bsky.feed.post/", "/")}") ?? return .None
     .Some(link.original)

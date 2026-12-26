@@ -9,6 +9,7 @@ pub const MAX_MEDIA: u64 = 10
 pub struct Post {
     pub link: links.Link
     pub story: content.Story
+    pub reply_to: Option<content.Quote>
     pub extra: content.Extra
     pub media: Vec<content.Media>
     pub versions: Vec<(links.Language, str)>
@@ -27,6 +28,7 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
         caption: page.Captions.new(story, if is_player { [] } else { versions.clone() })
         accent: accent(link.post)
         story: story.clone()
+        reply_to: preview.reply_to.clone()
         extra: preview.extra.clone()
         versions
         link
@@ -69,7 +71,23 @@ priv fn after_title(text: str, title: str) -> str {
     if rest == "" || rest.starts_with("\n\n") { words.trimmed(rest) } else { text.clone() }
 }
 
+pub fn is_own_thread(story: content.Story, parent: content.Quote) -> bool { author(story) == author(parent.story) }
+
+pub fn context(story: content.Story, reply_to: Option<content.Quote>, budget: u64) -> str {
+    let .Some(parent) = reply_to else { return "" }
+    let who = words.excerpt(words.first([author(parent.story), "another post"]), 72, 1)
+    let label = if is_own_thread(story, parent) { "Earlier in this thread" } else { "Replying to $who" }
+    let said = words.gist(parent.story.text, budget.saturating_sub(label.len() + 2))
+    if said == "" { label } else { "$label: $said" }
+}
+
 priv fn Post.text(post: Post, budget: u64) -> str {
+    let above = context(post.story, post.reply_to, budget / 3)
+    let own = post.own_text(if above == "" { budget } else { budget.saturating_sub(above.len() + 2) })
+    words.joined([own, above], "\n\n")
+}
+
+priv fn Post.own_text(post: Post, budget: u64) -> str {
     let (label, aside) = match post.extra {
         .Quoted(quote) => ("${words.excerpt(author(quote.story), 72, 1)}: ", page.Captions.new(quote.story)),
         .Music(music) => ("", page.Captions.new(content.Story { title: "", text: about(music, post.link) })),

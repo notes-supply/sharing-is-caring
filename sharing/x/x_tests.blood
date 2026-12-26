@@ -142,6 +142,48 @@ test "short links on a public page become a picture, a quote or their address" {
     }
 }
 
+test "only the names a reply is sent to are left out" {
+    let reply = ",\"in_reply_to_screen_name\":\"kit\",\"in_reply_to_status_id_str\":\"19\""
+    for (range, text, expected) in [
+        ("[5,9]", "@kit @lee &lt;3", "@lee <3")
+        ("[10,14]", "@kit @lee &lt;3", "<3")
+        ("[0,9]", "@kit", "@kit")
+        ("[3,9]", "🌊🌊 @kit", "🌊🌊 @kit")
+        ("[4,9]", "Hi, @kit", "Hi, @kit")
+        ("[99,120]", "@kit Hi", "@kit Hi")
+        ("[]", "@kit Hi", "@kit Hi")
+    ] {
+        let found = shown(tweet("$reply,\"display_text_range\":$range", text))?
+        assert found.story.text == expected
+        assert found.reply_to is .Some(parent) && parent.url == "https://x.com/kit/status/19" && parent.story.title == "@kit"
+    }
+    let post = shown(tweet(",\"display_text_range\":[5,8]", "@kit Hi"))?
+    assert post.story.text == "@kit Hi"
+    assert post.reply_to is .None
+}
+
+priv layer web.Upstream.Replies: web.Upstream {
+    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> { [replied(get.url) for get in gets] }
+}
+
+priv fn replied(url: str) -> Result<web.Reply, web.Refused> {
+    let body = if url.starts_with("https://x.com/") {
+        "<meta property=\"og:url\" content=\"https://x.com/sam/status/20\"/><meta property=\"og:description\" content=\"@kit @lee Same\"/>"
+    } else {
+        "{\"url\":\"https://x.com/sam/status/20\",\"author_name\":\"Sam\",\"html\":\"<p lang=\\\"en\\\">Same</p>\"}"
+    }
+    .Ok(web.Reply { status: 200, body: std.bytes.of_str(body) })
+}
+
+test "a public page tells who a reply is sent to" {
+    provide { web.Upstream.Replies } {
+        let found = from_pages("20", false)?
+        assert found.story.text == "Same"
+        assert found.reply_to is .Some(parent) && parent.url == "https://x.com/kit" && parent.story.title == "@kit"
+        assert from_pages("20", true)?.story.text == "@kit @lee Same"
+    }
+}
+
 test "the length of a video comes from its header" {
     let short = b"\x00\x00\x00\x6cmvhd\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x02\x00\x00\x03\xe8\x00\x00\x0c\x30"
     assert length(short) == .Some(312)
