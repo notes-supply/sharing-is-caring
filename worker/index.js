@@ -45,8 +45,11 @@ export default {
       waitUntil: task => ctx.waitUntil(task),
       film: (...scene) => film(env, ...scene),
       post: (id, signal) => {
-        const ask = async () => env.POSTS.getByName(id).fetch('https://post/' + id, { signal })
-        return ask().catch(ask)
+        const ask = async () => env.POSTS.getByName(id + ' ' + env.VERSION?.id).fetch('https://post/' + id, { signal })
+        return ask().catch(ask).catch(error => {
+          console.error('No answer from the X object', String(error))
+          throw error
+        })
       }
     }
     try {
