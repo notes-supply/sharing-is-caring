@@ -57,6 +57,23 @@ test "a list keeps its order and the links we do not know" {
     }
 }
 
+test "a reply comes with the post it answers" {
+    let tweet = """
+        {"id_str":"20","user":{"name":"Jack","screen_name":"jack"},"text":"@kit Hi","display_text_range":[5,7],
+        "in_reply_to_screen_name":"kit","in_reply_to_status_id_str":"19",
+        "parent":{"id_str":"19","user":{"name":"Kit","screen_name":"kit"},"text":"Hello?","favorite_count":3}}
+        """
+    provide { Desk.With(Case { tweet }), Fakes } {
+        let found = ask("preview?url=$LONG")
+        assert field(found, ["text"]) == "Hi"
+        assert field(found, ["replying_to", "url"]) == "https://x.com/kit/status/19"
+        assert field(found, ["replying_to", "byline"]) == "@kit"
+        assert field(found, ["replying_to", "text"]) == "Hello?"
+        assert json.count(std.json.Cursor.new(found.body), ["replying_to", "counts", "likes"]) == .Some(3)
+        assert ask("preview?url=$LONG", .None, "text/plain").text() == "Jack · @jack\n\nHi\n\nReplying to @kit: Hello?\n\n$SHORT\n"
+    }
+}
+
 test "every mistake says what went wrong and what to try" {
     let known = provide { std.sys.SystemFs } { std.sys.Fs.read_text("assets/openapi.json")? }
     provide { Desk.With(Case {}), Fakes } {

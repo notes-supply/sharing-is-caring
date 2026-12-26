@@ -4,11 +4,13 @@ priv const TITLE_BYTES: u64 = 70
 priv const DESCRIPTION_BYTES: u64 = 350
 priv const SLACK_TITLE_BYTES: u64 = 180
 priv const SLACK_DESCRIPTION_BYTES: u64 = 900
+priv const SHORTEST_CONTEXT: u64 = 20
 pub const MAX_MEDIA: u64 = 10
 
 pub struct Post {
     pub link: links.Link
     pub story: content.Story
+    pub reply_to: Option<content.Quote>
     pub extra: content.Extra
     pub media: Vec<content.Media>
     pub versions: Vec<(links.Language, str)>
@@ -27,6 +29,7 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
         caption: page.Captions.new(story, if is_player { [] } else { versions.clone() })
         accent: accent(link.post)
         story: story.clone()
+        reply_to: preview.reply_to.clone()
         extra: preview.extra.clone()
         versions
         link
@@ -38,8 +41,11 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
     let length = if is_slack { page.slack.video_length(media) } else { "" }
     let stats = words.dotted([length, page.counts_line(post.link.post, story.counts, is_slack)])
     let budget = if is_slack { SLACK_DESCRIPTION_BYTES } else { DESCRIPTION_BYTES }
-    let text = post.text(budget.saturating_sub(stats.len() + 2))
-    let (title, site) = post.headline(r.crawler, text)
+    let room = budget.saturating_sub(stats.len() + 2)
+    let above = context(post.story, post.reply_to, room / 3)
+    let own = post.text(if above == "" { room } else { room.saturating_sub(above.len() + 2) })
+    let text = words.joined([own.clone(), above], "\n\n")
+    let (title, site) = post.headline(r.crawler, own)
     let is_cut = is_slack && title.char_count() > page.slack.LINE_CHARS
     let document = page.Document {
         site
@@ -67,6 +73,17 @@ priv fn selected(link: links.Link, story: content.Story) -> Vec<content.Media> {
 priv fn after_title(text: str, title: str) -> str {
     let rest = text.strip_prefix(title) ?? return text.clone()
     if rest == "" || rest.starts_with("\n\n") { words.trimmed(rest) } else { text.clone() }
+}
+
+pub fn is_own_thread(story: content.Story, parent: content.Quote) -> bool { author(story) == author(parent.story) }
+
+pub fn context(story: content.Story, reply_to: Option<content.Quote>, budget: u64) -> str {
+    let .Some(parent) = reply_to else { return "" }
+    let who = words.excerpt(words.first([author(parent.story), "another post"]), 72, 1)
+    let label = if is_own_thread(story, parent) { "Earlier in this thread" } else { "Replying to $who" }
+    let room = budget.saturating_sub(label.len() + 2)
+    let said = if room < SHORTEST_CONTEXT { "" } else { words.gist(parent.story.text, room) }
+    if said == "" { label } else { "$label: $said" }
 }
 
 priv fn Post.text(post: Post, budget: u64) -> str {

@@ -17,3 +17,40 @@ slack /b/a.test/xyz
     og:title Hello
     og:site_name @a.test · Bluesky
     12.3K likes · 0 replies · 1 repost
+
+# a reply shows the post it answers, without pictures that carry a label
+web public.api.bsky.app/xrpc/app.bsky.feed.getPostThread ?parentHeight=1
+    {
+      "thread": {
+        "post": {
+          "author": {"handle": "a.test", "displayName": "Ana"},
+          "record": {"text": "Hi, Jim!", "reply": {"parent": {"uri": "at://did:plc:jim/app.bsky.feed.post/abc"}}}
+        },
+        "parent": {
+          "post": {
+            "author": {"handle": "jim.test", "displayName": "Jim"}, "record": {"text": "How long do strikes last?"},
+            "labels": [{"val": "graphic-media"}],
+            "embed": {"images": [{"fullsize": "https://cdn.bsky.app/pic", "alt": ""}]}
+          }
+        }
+      }
+    }
+discord /b/a.test/xyz
+    ~>>> -# Replying to **[Jim](https://bsky.app/profile/did:plc:jim/post/abc)**  @jim.test\n-# How long do strikes last?\n## [Ana](https://bsky.app/profile/a.test/post/xyz)
+    \nHi, Jim!
+    !cdn.bsky.app
+
+# a reply to a deleted post says so without a name
+web public.api.bsky.app/xrpc/app.bsky.feed.getPostThread
+    {
+      "thread": {
+        "post": {
+          "author": {"handle": "a.test"},
+          "record": {"text": "Hello", "reply": {"parent": {"uri": "at://did:plc:jim/app.bsky.feed.post/abc"}}}
+        },
+        "parent": {"$type": "app.bsky.feed.defs#notFoundPost", "notFound": true}
+      }
+    }
+discord /b/a.test/xyz
+    ~-# Replying to **[another post](https://bsky.app/profile/did:plc:jim/post/abc)**\n## [@a.test]
+    og:description Hello\n\nReplying to another post

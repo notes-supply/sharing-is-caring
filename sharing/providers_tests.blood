@@ -66,7 +66,8 @@ test "Reddit posts are named after the subreddit of the matching link" {
 }
 
 priv fn bluesky_story(record: str, embed: str) -> content.Story fails { NotFound } {
-    bluesky.story("{\"thread\":{\"post\":{\"author\":{\"handle\":\"a.test\"},\"record\":$record,\"embed\":$embed,\"likeCount\":0}}}") ?? fail NotFound {}
+    let thread = "{\"thread\":{\"post\":{\"author\":{\"handle\":\"a.test\"},\"record\":$record,\"embed\":$embed,\"likeCount\":0}}}"
+    (bluesky.preview(thread) ?? fail NotFound {}).story
 }
 
 test "Bluesky links are written out by byte offset and appear once" {
@@ -156,10 +157,10 @@ test "a shared chat shows its last answer to the first question" {
 
 test "a GIF on Bluesky is the moving picture, without its address in the text" {
     let post = "{\"thread\":{\"post\":{\"author\":{\"handle\":\"a.test\"},\"record\":{\"text\":\"Yes\"},\"embed\":{\"external\":{\"uri\":\"https://URL\",\"thumb\":\"https://cdn.bsky.app/t\",\"description\":\"Alt: a cat\"}}}}}"
-    let gif = bluesky.story(post.replace("URL", "media.tenor.com/abcAAAAC/cat.gif?hh=280&ww=498")) ?? fail NotFound {}
+    let gif = (bluesky.preview(post.replace("URL", "media.tenor.com/abcAAAAC/cat.gif?hh=280&ww=498")) ?? fail NotFound {}).story
     assert gif.text == "Yes"
     assert gif.media == [content.Media { image: "https://media.tenor.com/abcAAAAC/cat.gif?hh=280&ww=498", loops: true, alt: "a cat" }]
-    let card = bluesky.story(post.replace("URL", "a.test/cat.gif")) ?? fail NotFound {}
+    let card = (bluesky.preview(post.replace("URL", "a.test/cat.gif")) ?? fail NotFound {}).story
     assert card.text == "Yes\n\nhttps://a.test/cat.gif"
     assert card.media[0].image == "https://cdn.bsky.app/t"
 }

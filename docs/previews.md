@@ -4,14 +4,18 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 
 | Source | Example path | What Discord shows |
 | --- | --- | --- |
-| X | `/x/jack/20` | Post text, quotes, photos, videos and link cards |
+| X | `/x/jack/20` | Post text, the post it replies to, quotes, photos, videos and link cards |
 | Instagram | `/p/CmUv48DLvxd?i=2` | The caption and the second slide of a carousel |
 | Instagram Reels | `/r/Dg4LBFxBQFx` | A video if Instagram supplies one, otherwise a thumbnail |
 | TikTok | `/tt/scout2015/6718335390845095173` | The caption, public counts and a still from the video, or the photos in a photo post |
 | YouTube | `/jNQXAC9IVRw?t=65` | The YouTube player at 1:05 if the video allows embedding |
 | SoundCloud | `/sc/excision/robokitty?t=83` | Artwork, artist, duration, credits and public counts. The link opens at 1:23. |
 | Reddit | `/rd/1b82ahh/comment/ktqi0g4` | Discussion title, subreddit and comment author when available. Open the link to read the comment. |
-| Bluesky | `/b/bsky.app/3n4dna47nzk2g` | Post text, photos, link cards and video thumbnails |
+| Bluesky | `/b/bsky.app/3n4dna47nzk2g` | Post text, the post it replies to, photos, link cards and video thumbnails |
+
+A reply on X or Bluesky shows the start of the post it answers above it, with its first picture next to it. Discord gets up to 200 bytes of that post. Other chat apps get it as a line below the text, as long as their description has room. Pictures that the site marks as sensitive are left out. The names X puts in front of a reply are dropped, because the line above says who it goes to. In a thread by one author the line reads **Earlier in this thread**.
+
+Sometimes the other post is not available: it was deleted, it is private, or only X's public pages could be read, as on a standalone server. X then still tells who the reply goes to. Bluesky does not, so the preview says **another post**.
 
 When X includes a quoted post or repost, Discord shows its author, text and media below the post you shared. Each author links to their own post. Counts belong to the post you shared. A second nested quote or an unavailable post stays a link when X supplies its ID.
 
@@ -103,7 +107,7 @@ Choose **Translate preview** before copying a link, or put one or two [language 
 
 Only previews with language codes use Google Translate. If X or Bluesky lists one language and it matches the request, the server skips the translation request for that language. For example, an English post shared with `/en,es/` only needs a Spanish translation.
 
-For each translation the server masks links, @mentions and hashtags and sends up to 2,000 bytes of the public caption, answer excerpt or title for automatic language detection. Quoted posts keep their original wording. Long posts share the available space between languages. Opening the link still takes you straight to the original.
+For each translation the server masks links, @mentions and hashtags and sends up to 2,000 bytes of the public caption, answer excerpt or title for automatic language detection. Quoted posts and the post a reply answers keep their original wording. Long posts share the available space between languages. Opening the link still takes you straight to the original.
 
 The keyless Google endpoint can rate-limit requests. If one translation fails, the preview shows the other. If neither succeeds, it shows the original.
 
@@ -131,7 +135,7 @@ Telegram often fails to play Instagram videos from a preview page, so its crawle
 
 ## Where the data comes from
 
-- **X** supplies the post, quoted text, media links and available counts through its [embedded post widget](https://docs.x.com/x-for-websites/embedded-posts/overview). X may provide only an excerpt of a long post or quote. When the widget is slow or fails, [X’s oEmbed response](https://docs.x.com/x-for-websites/oembed-api) and the public X page supply the text, one picture, a quoted post and the number of replies. The server asks the widget again right after answering and shows the shorter preview for at most a minute. [Standalone servers](self-hosting.md#settings) use only the pages.
+- **X** supplies the post, the post it replies to, quoted text, media links and available counts through its [embedded post widget](https://docs.x.com/x-for-websites/embedded-posts/overview). X may provide only an excerpt of a long post or quote. When the widget is slow or fails, [X’s oEmbed response](https://docs.x.com/x-for-websites/oembed-api) and the public X page supply the text, one picture, a quoted post, the number of replies and the name a reply goes to. The server asks the widget again right after answering and shows the shorter preview for at most a minute. [Standalone servers](self-hosting.md#settings) use only the pages.
 - **Instagram** supplies captions, media and counts through its public embed. If that fails, the server checks the post's Open Graph tags.
 - **TikTok** supplies captions, photos, the video cover and counts in its public post page. TikTok only serves video files to its own player, so chat apps show a still and the link opens the video. If TikTok withholds a post or blocks the server, sharing.sh redirects to the original.
 - **YouTube** supplies the title and thumbnail through oEmbed. The server also checks the watch page for a description, likes and views. If that takes longer than 1.8 seconds, the player still works without counts.

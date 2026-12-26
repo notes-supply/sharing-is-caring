@@ -1,5 +1,7 @@
 namespace sharing
 
+priv const CONTEXT_BYTES: u64 = 400
+
 priv fn previewed(v: Visit, call: Call, mut stale: Option<links.Post>) -> Answer needs { Outside } fails { Trouble } {
     if call.is_list { fail trouble(400, "one_at_a_time", "Ask for one preview at a time.", "/api/link takes a list.") }
     let link = link_of(v, call.urls[0], call.languages)?
@@ -11,12 +13,14 @@ priv fn previewed(v: Visit, call: Call, mut stale: Option<links.Post>) -> Answer
     let story = preview.story
     let found = if call.is_text {
         let name = words.joined([story.title.clone(), story.handle.clone() ?? ""], " · ")
-        plain(200, "${words.joined([name, story.text.clone(), url], "\n\n")}\n")
+        let context = page.social.context(story, preview.reply_to, CONTEXT_BYTES)
+        plain(200, "${words.joined([name, story.text.clone(), context, url], "\n\n")}\n")
     } else {
         let out = describe(v, link)
         story.write(mut out)
         out.text("image", portrait(v, link, preview))
         if !translations.is_empty() { out.list("translations", versions(link, translations)) }
+        if preview.reply_to is .Some(parent) { out.put("replying_to", .Some(another(parent))) }
         extras(mut out, preview.extra)
         let dressed = x.dress(link, preview.clone(), .Preview, v.origin)
         let chat = page.render(page.Reading { link, origin: v.origin.clone(), crawler: .Preview, translations }, dressed)
@@ -78,14 +82,16 @@ priv fn versions(link: links.Link, texts: Vec<Option<str>>) -> Vec<str> {
     shown
 }
 
+priv fn another(quote: content.Quote) -> str {
+    let out = json.Object.new()
+    out.text("url", quote.url)
+    quote.story.write(mut out)
+    out.done()
+}
+
 priv fn extras(mut out: json.Object, extra: content.Extra) {
     match extra {
-        .Quoted(quote) => {
-            let inner = json.Object.new()
-            inner.text("url", quote.url)
-            quote.story.write(mut inner)
-            out.put(if quote.repost { "reposted" } else { "quoted" }, .Some(inner.done()))
-        }
+        .Quoted(quote) => out.put(if quote.repost { "reposted" } else { "quoted" }, .Some(another(quote))),
         .GitHub(details) => github_facts(mut out, details),
         .Hub(hub) => out.put("hub", .Some(std.json.encode(hub))),
         .Music(music) => out.put("music", .Some(std.json.encode(music))),

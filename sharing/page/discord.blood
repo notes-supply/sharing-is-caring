@@ -4,19 +4,25 @@ priv const LONG_ALT: u64 = 1_024
 priv const SHORT_ALT: u64 = 40
 priv const LONG_AVATAR: u64 = 350
 priv const READABLE: u64 = 512
+priv const LONG_CONTEXT: u64 = 200
+priv const SHORT_CONTEXT: u64 = 100
 
 @derive(Copy)
-priv struct Plan { alt: u64, items: u64, short_urls: bool, avatar: bool }
+priv struct Plan { alt: u64, items: u64, short_urls: bool, avatar: bool, context: u64 }
 
 priv fn Plan.trim(mut plan: Plan) -> bool {
     if !plan.short_urls {
         plan.short_urls = true
+    } else if plan.context > SHORT_CONTEXT {
+        plan.context = SHORT_CONTEXT
     } else if plan.alt > SHORT_ALT {
         plan.alt = SHORT_ALT
     } else if plan.avatar {
         plan.avatar = false
     } else if plan.alt > 0 {
         plan.alt = 0
+    } else if plan.context > 0 {
+        plan.context = 0
     } else if plan.items > 1 {
         plan.items -= 1
     } else {
@@ -26,15 +32,15 @@ priv fn Plan.trim(mut plan: Plan) -> bool {
 }
 
 pub fn component(post: page.social.Post, origin: str) -> Option<str> {
-    let nothing = content.Quote { url: "", story: content.Story { title: "" }, repost: false }
+    let nothing = content.Quote { url: "", story: content.Story { title: "" } }
     let quote = if post.extra is .Quoted(quote) { quote.clone() } else { nothing }
     let quoted = page.Captions.new(quote.story)
     let quote_size = if quoted.truncated { page.MAX_BYTES } else { words.json_len(quoted.full()) }
     let size = if post.caption.truncated { page.MAX_BYTES } else { quote_size + words.json_len(post.caption.full()) }
     let avatar = post.story.avatar.clone() ?? ""
     let has_many = post.media.len() > 1
-    let plan = Plan { alt: LONG_ALT, items: page.social.MAX_MEDIA, short_urls: has_many, avatar: avatar != "" }
-    let bare = Plan { alt: 0, short_urls: true, avatar: false, ..plan }
+    let plan = Plan { alt: LONG_ALT, items: page.social.MAX_MEDIA, short_urls: has_many, avatar: avatar != "", context: LONG_CONTEXT }
+    let bare = Plan { alt: 0, short_urls: true, avatar: false, context: 0, ..plan }
     let wanted = size
     if spent(post, origin, bare) + size > page.MAX_BYTES {
         plan = Plan { alt: SHORT_ALT, short_urls: true, avatar: plan.avatar && avatar.len() <= LONG_AVATAR, ..plan }
@@ -66,6 +72,11 @@ priv fn draw(post: page.social.Post, origin: str, plan: Plan, text: str, inner: 
         parts = [page.beside(parts, url)]
         parts.append_move(move below)
     }
+    if post.reply_to is .Some(parent) {
+        let below = move parts
+        parts = [above(story, parent, plan.context)]
+        parts.append_move(move below)
+    }
     if !post.media.is_empty() { parts.push(gallery(link, post.media, origin, plan)) }
     if link.media_index.is_none() && plan.items < story.media.len() {
         page.show(mut parts, "[View all ${story.media.len()} items](${link.original})")
@@ -83,6 +94,21 @@ priv fn draw(post: page.social.Post, origin: str, plan: Plan, text: str, inner: 
     }
     page.show(mut parts, stats)
     page.component(parts, post.accent)
+}
+
+priv fn above(story: content.Story, parent: content.Quote, bytes: u64) -> str {
+    let (name, by) = byline(parent.story, parent.url, "Post")
+    let label = if page.social.is_own_thread(story, parent) {
+        "Earlier in this **[thread](${parent.url})**"
+    } else if name == "" {
+        "Replying to **[another post](${parent.url})**"
+    } else {
+        words.joined(["Replying to **$name**", by], "  ")
+    }
+    let said = if bytes == 0 { "" } else { words.markdown(words.gist(parent.story.text, bytes)) }
+    let shown = page.display(if said == "" { page.small(label) } else { ">>> ${page.small(label)}\n${page.small(said)}" })
+    let picture = parent.story.media.get_view(0) ?? return shown
+    if bytes == 0 { shown } else { page.beside([shown], picture.image) }
 }
 
 priv fn gallery(link: links.Link, media: [content.Media], origin: str, plan: Plan) -> str {

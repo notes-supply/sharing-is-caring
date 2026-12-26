@@ -27,7 +27,31 @@ pub fn parse(raw: str, id: str, full: str = "", shortened: Shortened = Shortened
         }
         outer = .Some(found)
     }
-    .Some(content.Preview { story: show(tweet, outer, full, shortened)?, extra })
+    let reply_to = answered(tweet)
+    let names = if reply_to.is_some() { leading_names(tweet) } else { "" }
+    .Some(content.Preview { story: show(tweet, outer, full, shortened, names)?, reply_to, extra })
+}
+
+priv fn answered(tweet: std.json.Cursor) -> Option<content.Quote> {
+    let handle = json.text(tweet, ["in_reply_to_screen_name"])?
+    let id = json.text(tweet, ["in_reply_to_status_id_str"])?
+    let link = post_at("$SITE$handle/status/$id")?
+    let story = content.Story.by(.None, handle)
+    if json.at(tweet, ["parent"]) is .Some(parent) && json.text(parent, ["id_str"]) == .Some(id) {
+        story = show(parent, .None, "", Shortened {}) ?? story
+        story.text = without_last_links(story.text)
+        if json.flag(parent, ["possibly_sensitive"]) ?? false { story.media.clear() }
+    }
+    .Some(content.Quote { url: link.original.clone(), story })
+}
+
+priv fn leading_names(tweet: std.json.Cursor) -> str {
+    let raw = json.text(tweet, ["text"]) ?? ""
+    let range = json.items(tweet, ["display_text_range"], 1)
+    let start = if range.is_empty() { 0 } else { json.count(range[0], []) ?? 0 }
+    if start > raw.len() || !raw.is_char_boundary(start) { return "" }
+    let names: view str = raw[..start]
+    if words.split(names).any({ name => !name.starts_with("@") }) { "" } else { "$names" }
 }
 
 priv fn related(tweet: std.json.Cursor, id: str) -> Option<(std.json.Cursor, Related)> {
@@ -43,7 +67,7 @@ priv fn nested(tweet: std.json.Cursor, key: str, parent: str) -> Option<(std.jso
     if id == parent { .None } else { .Some((post, Related { link, repost: key != "quoted_tweet" })) }
 }
 
-priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed: Shortened) -> Option<content.Story> {
+priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed: Shortened, names: str = "") -> Option<content.Story> {
     let handle = json.text(tweet, ["user", "screen_name"])?
     let own = post_at("$SITE$handle/status/${json.text(tweet, ["id_str"])?}")?
     if !is_by_author(own) || is_protected(tweet) { return .None }
@@ -55,7 +79,7 @@ priv fn show(tweet: std.json.Cursor, other: Option<Related>, full: str, followed
     }
     let card = json.text(tweet, ["card", "url"]) ?? ""
     if web.is_url(card) { shortened.known.push((card.clone(), shortened.expand(card))) }
-    let text = caption(raw, shortened, other)
+    let text = caption(raw.strip_prefix(names) ?? raw, shortened, other)
     let replies = if json.at(tweet, ["reply_count"]).is_some() { "reply_count" } else { "conversation_count" }
     let is_quoting = other is .Some(o) && o.shown
     if !is_quoting && text == "" && media.is_empty() { return .None }

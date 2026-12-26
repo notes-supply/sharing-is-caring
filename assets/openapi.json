@@ -784,6 +784,23 @@
           }
         }
       },
+      "OtherPost": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Post"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "description": "The post on its own site. If X only names who a reply goes to, their profile."
+              }
+            }
+          }
+        ]
+      },
       "Preview": {
         "allOf": [
           {
@@ -814,11 +831,14 @@
                   }
                 }
               },
+              "replying_to": {
+                "$ref": "#/components/schemas/OtherPost"
+              },
               "quoted": {
-                "$ref": "#/components/schemas/Post"
+                "$ref": "#/components/schemas/OtherPost"
               },
               "reposted": {
-                "$ref": "#/components/schemas/Post"
+                "$ref": "#/components/schemas/OtherPost"
               },
               "github": {
                 "type": "object",
