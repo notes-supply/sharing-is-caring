@@ -9,7 +9,7 @@ Run one of these commands in the repository root.
 | Runtime | Command |
 | --- | --- |
 | Docker Compose | `docker compose up -d --build` |
-| [Blood](https://github.com/anomalyco/blood) 0.0.23 and Clang | `sh build.sh && blood build server.main --opt z --lto full -o build/server && ./build/server` |
+| The latest [Blood](https://github.com/anomalyco/blood/releases/latest) and Clang | `sh build.sh && blood build server.main --opt z --lto full -o build/server && ./build/server` |
 
 Blood builds for x86-64-v3 processors (most since 2013) and 64-bit Arm. Its TLS client is young and has not been audited. It only reads public pages here.
 

@@ -1,9 +1,10 @@
 FROM docker.io/library/debian:trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates clang curl git lld python3
-ARG BLOOD=0.0.23
 WORKDIR /blood
-RUN archive="blood-$BLOOD-linux-$(uname -m | sed s/aarch64/arm64/).tar.gz" \
-    && curl -fsSL --remote-name-all "https://github.com/anomalyco/blood/releases/download/v$BLOOD/{$archive,SHA256SUMS.txt}" \
+RUN releases=https://github.com/anomalyco/blood/releases/latest/download \
+    && curl -fsSLO "$releases/SHA256SUMS.txt" \
+    && archive=$(grep -o "blood-.*-linux-$(uname -m | sed s/aarch64/arm64/).tar.gz" SHA256SUMS.txt) \
+    && curl -fsSLO "$releases/$archive" \
     && sha256sum --ignore-missing --strict -c SHA256SUMS.txt \
     && tar -xzf "$archive" \
     && rm "$archive"

@@ -26,13 +26,16 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - name: Install Blood
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          archive=blood-0.0.23-linux-x86_64.tar.gz
-          curl --retry 3 -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.23/$archive" -o "$RUNNER_TEMP/$archive"
-          echo "22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a  $RUNNER_TEMP/$archive" | sha256sum --check
           mkdir "$RUNNER_TEMP/blood"
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/blood"
-          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP/blood"
+          gh release download --repo anomalyco/blood --pattern "*-linux-x86_64.tar.gz" --pattern SHA256SUMS.txt
+          sha256sum --ignore-missing --strict --check SHA256SUMS.txt
+          tar -xzf blood-*.tar.gz
+          ./blood --version
+          echo "$PWD" >> "$GITHUB_PATH"
           echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm run build
