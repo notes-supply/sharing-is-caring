@@ -101,6 +101,13 @@ test "what a reply answers gets shorter before the reply does" {
     }
 }
 
+test "a line about the other post has words from it or only its author" {
+    let asked = content.Quote { url: "https://x.com/kit/status/19", story: story("K".repeat(72), "What do you think?") }
+    let label = "Replying to ${"K".repeat(72)}"
+    for budget in [0u64, 86, 100] { assert context(story("Sam", "Hi"), .Some(asked.clone()), budget) == label }
+    assert context(story("Sam", "Hi"), .Some(asked.clone()), 110) == "$label: What do you think?"
+}
+
 test "names with markup or emoji never break the author link" {
     for (name, handle, expected) in [
         ("@_first__last_", "", "[@_first__last_](URL)\n-# Bluesky"),

@@ -13,7 +13,9 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 | Reddit | `/rd/1b82ahh/comment/ktqi0g4` | Discussion title, subreddit and comment author when available. Open the link to read the comment. |
 | Bluesky | `/b/bsky.app/3n4dna47nzk2g` | Post text, the post it replies to, photos, link cards and video thumbnails |
 
-A reply on X or Bluesky shows the start of the post it answers above it, up to 200 bytes, with its first picture next to it. Pictures that the site marks as sensitive are left out. The names X puts in front of a reply are dropped, because the line above says who it goes to. In a thread by one author the line reads **Earlier in this thread**. If the post was deleted or is private, X still tells who wrote it and Bluesky does not. Other chat apps get the same line below the text.
+A reply on X or Bluesky shows the start of the post it answers above it, with its first picture next to it. Discord gets up to 200 bytes of that post. Other chat apps get it as a line below the text, as long as their description has room. Pictures that the site marks as sensitive are left out. The names X puts in front of a reply are dropped, because the line above says who it goes to. In a thread by one author the line reads **Earlier in this thread**.
+
+Sometimes the other post is not available: it was deleted, it is private, or only X's public pages could be read, as on a standalone server. X then still tells who the reply goes to. Bluesky does not, so the preview says **another post**.
 
 When X includes a quoted post or repost, Discord shows its author, text and media below the post you shared. Each author links to their own post. Counts belong to the post you shared. A second nested quote or an unavailable post stays a link when X supplies its ID.
 

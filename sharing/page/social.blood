@@ -4,6 +4,7 @@ priv const TITLE_BYTES: u64 = 70
 priv const DESCRIPTION_BYTES: u64 = 350
 priv const SLACK_TITLE_BYTES: u64 = 180
 priv const SLACK_DESCRIPTION_BYTES: u64 = 900
+priv const SHORTEST_CONTEXT: u64 = 20
 pub const MAX_MEDIA: u64 = 10
 
 pub struct Post {
@@ -77,7 +78,8 @@ pub fn context(story: content.Story, reply_to: Option<content.Quote>, budget: u6
     let .Some(parent) = reply_to else { return "" }
     let who = words.excerpt(words.first([author(parent.story), "another post"]), 72, 1)
     let label = if is_own_thread(story, parent) { "Earlier in this thread" } else { "Replying to $who" }
-    let said = words.gist(parent.story.text, budget.saturating_sub(label.len() + 2))
+    let room = budget.saturating_sub(label.len() + 2)
+    let said = if room < SHORTEST_CONTEXT { "" } else { words.gist(parent.story.text, room) }
     if said == "" { label } else { "$label: $said" }
 }
 
