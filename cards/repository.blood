@@ -19,7 +19,7 @@ pub fn caption(text: str) -> Option<str> {
     for ch in text.chars() {
         if Face.Light.glyph(ch).is_some() || std.text.is_whitespace(ch) {
             shown.push_scalar(ch)
-        } else if words.is_letter(ch) {
+        } else if std.text.is_alphanumeric(ch) {
             return .None
         }
     }
@@ -67,7 +67,8 @@ priv fn Canvas.name(mut c: Canvas, title: str) -> f64 {
         let _ = c.text(c.text(MARGIN, NAME, light(px, INK), "$owner/"), NAME, sans(px, INK), name)
         return NAME
     }
-    let _ = c.text(MARGIN, NAME, light(62.0, INK), "$owner/")
+    let size = for px in [62.0f64, 54.0, 46.0, 38.0] { if light(px, INK).width("$owner/") <= TEXT_WIDTH { break px } } else { 26.0 }
+    let _ = c.text(MARGIN, NAME, light(size, INK), "$owner/")
     let shown = fitted(name, INK, TEXT_WIDTH, [(62.0, 1), (54.0, 1), (46.0, 2)])
     c.block(MARGIN, NAME + 72.0, shown)
     NAME + 72.0 + shown.height() - shown.step()

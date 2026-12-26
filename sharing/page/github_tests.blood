@@ -60,6 +60,8 @@ test "a repository looks like GitHub’s own embed, with buttons for its tabs" {
     assert shown.contains("**[a/b]($base)**")
     assert !shown.contains("\\\\*does")
     let foreign = seen("/gh/a/b", content.Story { title: "a/b", text: "新聞 *reader*" }, details)?
+    let linked = seen("/gh/a/b", content.Story { title: "a/b", text: "Read https://example.org/docs" }, details)?
+    assert linked.contains("Read \\u003chttps://example.org/docs>")
     assert foreign.contains("新聞 \\\\*reader\\\\*")
     assert shown.contains(page.buttons([
         ("2 releases", "$base/releases"), ("1 issue", "$base/issues"), ("4 PRs", "$base/pulls"),

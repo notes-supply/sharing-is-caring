@@ -154,7 +154,7 @@ priv fn Sheet.draw(s: Sheet, text: str, budget: u64) -> str {
         let license = if s.details.repository is .Some(repo) { repo.license.clone() ?? "" } else { "" }
         page.show(mut parts, page.small(words.dotted([words.first([s.details.context.clone(), "GitHub"]), words.markdown(license)])))
         page.show(mut parts, "**${link(s.story.title, s.link.original)}**")
-        if cards.caption(s.story.text) is .None { page.show(mut parts, text) }
+        if cards.caption(s.story.text) is .None || words.has_link(s.story.text) { page.show(mut parts, text) }
         parts.push(picture)
     } else {
         let is_short = text.len() <= BESIDE_AVATAR

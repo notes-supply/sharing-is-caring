@@ -86,6 +86,15 @@ test "nothing but the language strip sits below the alt badge" {
     }
 }
 
+test "a long name never runs into the picture of its owner" {
+    for title in ["the-very-long-organization-name-here/r", "${"w".repeat(39)}/${"m".repeat(100)}", "a/${"long-".repeat(20)}"] {
+        let c = card(repository([]), title)
+        for y in 0..272u64 {
+            for x in (MARGIN + TEXT_WIDTH).to_u64() + 4..c.paper.width { assert pixel(c, x, y) == packed(SHEET) }
+        }
+    }
+}
+
 test "the strip keeps every language share" {
     let shares: [i64; 5] = [500, 250, 100, 90, 60]
     let languages: Vec<(str, u16)> = [("Rust", 500), ("C", 250), ("Go", 100), ("R", 90), ("D", 60)]
@@ -100,7 +109,7 @@ test "the strip keeps every language share" {
 test "a card says what its letters can say" {
     assert caption("🩸 Short links ✨ for chats ❤️") == .Some("Short links for chats")
     assert caption("Привет, café") == .Some("Привет, café")
-    assert caption("新聞 reader") is .None
+    for text in ["新聞 reader", "𠀀 reader", "𝐀𝐁𝐂 library"] { assert caption(text) is .None }
     assert caption("") == .Some("")
 }
 
