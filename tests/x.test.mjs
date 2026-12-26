@@ -48,8 +48,9 @@ test('an update of the X object does not lose the post', async t => {
 
 test('a release never waits for the X objects of the one before', async t => {
   const old = source => source.replace('Object.assign(this, { ctx, env,', "if (!ctx.id.name.endsWith(' ' + env.VERSION.id)) throw Error('Still the old code')\n    $&")
-  const { read, calls } = await site(t, { browser: post('openai'), patch: { 'post.js': old } })
+  const { read, calls } = await site(t, { browser: post('openai'), web: pages, patch: { 'post.js': old } })
   assert.match((await read('/x/' + openai)).body.toString(), /\.mp4/)
+  await sleep(300)
   assert.equal(calls.filter(call => call === 'chromium').length, 1)
 })
 
