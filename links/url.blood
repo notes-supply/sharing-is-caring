@@ -35,15 +35,14 @@ pub fn Url.offset(url: Url, count: u64) -> u64 {
     offset
 }
 
-pub fn Url.host(move url: Url) -> (str, Url) {
-    let (host, port, path) = match (lower(url.at(0)), url.at(1)) {
-        ("https:", "") => (url.at(2), ":443", url.skip(3)),
-        ("http:", "") => (url.at(2), ":80", url.skip(3)),
-        _ => (url.at(0), ":443", url.skip(1)),
+pub fn Url.host(url: Url) -> (str, Url) {
+    let (place, port): (u64, str) = match (lower(url.at(0)), url.at(1)) {
+        ("https:", "") => (2, ":443"),
+        ("http:", "") => (2, ":80"),
+        _ => (0, ":443"),
     }
-    let end = host.len() - (if host.ends_with(port) { port.len() } else { 0 })
-    let name = lower(host[..end])
-    (name, path)
+    let host = lower(url.at(place))
+    (host.strip_suffix(port) ?? host, url.skip(place + 1))
 }
 
 priv fn require(ok: bool) fails { NotFound } {
