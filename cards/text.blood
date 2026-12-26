@@ -18,6 +18,7 @@ pub fn light(px: f64, ink: u32) -> Style { Style { face: .Light, px, ink } }
 pub fn mono(px: f64, ink: u32) -> Style { Style { face: .Mono, px, ink } }
 
 pub fn Face.glyph(face: Face, ch: u32) -> Option<u64> {
+    if ch > 0xffff { return .None }
     let key = face.tag().to_u32() << 16 | ch
     (try GLYPHS[..].binary_search_by { glyph => glyph.0.cmp(key) }).ok()
 }

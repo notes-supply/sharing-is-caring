@@ -109,7 +109,8 @@ test "the strip keeps every language share" {
 test "a card says what its letters can say" {
     assert caption("🩸 Short links ✨ for chats ❤️") == .Some("Short links for chats")
     assert caption("Привет, café") == .Some("Привет, café")
-    for text in ["新聞 reader", "𠀀 reader", "𝐀𝐁𝐂 library"] { assert caption(text) is .None }
+    for text in ["新聞 reader", "𠀀 reader", "𠁁𠁂𠁃", "𝐀𝐁𝐂 library"] { assert caption(text) is .None }
+    for face in [Face.Sans, Face.Mono, Face.Light] { assert !face.supports("𐁁") && !face.supports("𠁁") }
     assert caption("") == .Some("")
 }
 
