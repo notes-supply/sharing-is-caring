@@ -41,8 +41,11 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
     let length = if is_slack { page.slack.video_length(media) } else { "" }
     let stats = words.dotted([length, page.counts_line(post.link.post, story.counts, is_slack)])
     let budget = if is_slack { SLACK_DESCRIPTION_BYTES } else { DESCRIPTION_BYTES }
-    let text = post.text(budget.saturating_sub(stats.len() + 2))
-    let (title, site) = post.headline(r.crawler, text)
+    let room = budget.saturating_sub(stats.len() + 2)
+    let above = context(post.story, post.reply_to, room / 3)
+    let own = post.text(if above == "" { room } else { room.saturating_sub(above.len() + 2) })
+    let text = words.joined([own.clone(), above], "\n\n")
+    let (title, site) = post.headline(r.crawler, own)
     let is_cut = is_slack && title.char_count() > page.slack.LINE_CHARS
     let document = page.Document {
         site
@@ -84,12 +87,6 @@ pub fn context(story: content.Story, reply_to: Option<content.Quote>, budget: u6
 }
 
 priv fn Post.text(post: Post, budget: u64) -> str {
-    let above = context(post.story, post.reply_to, budget / 3)
-    let own = post.own_text(if above == "" { budget } else { budget.saturating_sub(above.len() + 2) })
-    words.joined([own, above], "\n\n")
-}
-
-priv fn Post.own_text(post: Post, budget: u64) -> str {
     let (label, aside) = match post.extra {
         .Quoted(quote) => ("${words.excerpt(author(quote.story), 72, 1)}: ", page.Captions.new(quote.story)),
         .Music(music) => ("", page.Captions.new(content.Story { title: "", text: about(music, post.link) })),
