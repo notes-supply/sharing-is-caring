@@ -48,6 +48,16 @@ https://sharing.sh/x.com/jack/status/20?s=19
 
 With this shortcut, `?s=19` is still visible in your message. The preview and redirect leave it out. Use the short link above to remove it before you send.
 
+## In Discord
+
+[Add the bot](https://sharing.sh/discord) to your account or your server.
+
+- `/share` posts a short link with its preview, with a note above it if you like.
+- `/short` gives you the short link without posting it.
+- **Fix links** posts short versions of up to five links in someone’s message. Right-click the message, or hold it on a phone, and choose **Apps**.
+
+`/share` and `/short` can translate the preview. The bot can’t read your chats. Discord sends it what you type into a command or the message you pick, along with details such as who asked and your language.
+
 ## How it works
 
 Each link contains enough information to open the post without a database lookup. In `/x/jack/20`, keeping `jack` saves a redirect at X.
@@ -65,7 +75,7 @@ When a chat app asks for a preview, the server fetches the caption, media links 
 - **In the chat**, the cards are drawn in Blood too, down to the letters and the PNG file.
 - **On your own machine**, it all builds into one native program of 3.8 MB. It idles in 10 MB of memory and answers about 550,000 clicks per second on a [32-thread desktop](docs/self-hosting.md#how-fast-it-is).
 
-JavaScript is left only where a browser or Cloudflare needs it: to react to clicks on the web page and in the extension, and to start the module on Cloudflare.
+JavaScript is left only where a browser or Cloudflare needs it: to react to clicks on the web page and in the extension, and to start the module and check Discord’s signature on Cloudflare.
 
 Click **Written in Blood** at the bottom of [sharing.sh](https://sharing.sh/) to see it bleed, or paste `sharing.sh/blood` into a chat.
 
