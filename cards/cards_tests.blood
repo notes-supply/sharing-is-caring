@@ -87,7 +87,7 @@ test "nothing but the language strip sits below the alt badge" {
 }
 
 test "a long name never runs into the picture of its owner" {
-    for title in ["the-very-long-organization-name-here/r", "${"w".repeat(39)}/${"m".repeat(100)}", "a/${"long-".repeat(20)}"] {
+    for title in ["the-very-long-organization-name-here/r", "${"w".repeat(39)}/${"m".repeat(100)}", "${"W".repeat(39)}/r", "a/${"long-".repeat(20)}"] {
         let c = card(repository([]), title)
         for y in 0..272u64 {
             for x in (MARGIN + TEXT_WIDTH).to_u64() + 4..c.paper.width { assert pixel(c, x, y) == packed(SHEET) }

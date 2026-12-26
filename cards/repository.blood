@@ -14,7 +14,9 @@ priv const STRIP: f64 = 24.0
 
 priv struct Fact { icon: Icon = .Star, language: Option<content.Language> = .None, value: str, label: str }
 
-pub fn caption(text: str) -> Option<str> {
+priv struct Title { px: f64, head: str, tail: str = "", below: Option<Block> = .None }
+
+priv fn caption(text: str) -> Option<str> {
     let shown = ""
     for ch in text.chars() {
         if Face.Light.glyph(ch).is_some() || std.text.is_whitespace(ch) {
@@ -60,18 +62,35 @@ priv fn Canvas.facts(mut c: Canvas, facts: Vec<Fact>, end: f64) {
     }
 }
 
-priv fn Canvas.name(mut c: Canvas, title: str) -> f64 {
+priv fn Title.of(title: str) -> Title {
     let (owner, name) = words.cut(title, "/")
+    let head = "$owner/"
     for px in [78.0f64, 70.0, 62.0] {
-        if light(px, INK).width("$owner/") + sans(px, INK).width(name) > TEXT_WIDTH { continue }
-        let _ = c.text(c.text(MARGIN, NAME, light(px, INK), "$owner/"), NAME, sans(px, INK), name)
-        return NAME
+        if light(px, INK).width(head) + sans(px, INK).width(name) <= TEXT_WIDTH { return Title { px, head, tail: name } }
     }
-    let size = for px in [62.0f64, 54.0, 46.0, 38.0] { if light(px, INK).width("$owner/") <= TEXT_WIDTH { break px } } else { 26.0 }
-    let _ = c.text(MARGIN, NAME, light(size, INK), "$owner/")
-    let shown = fitted(name, INK, TEXT_WIDTH, [(62.0, 1), (54.0, 1), (46.0, 2)])
-    c.block(MARGIN, NAME + 72.0, shown)
-    NAME + 72.0 + shown.height() - shown.step()
+    let px = for px in [62.0f64, 54.0, 46.0, 38.0] { if light(px, INK).width(head) <= TEXT_WIDTH { break px } } else { 26.0 }
+    let below = fitted(name, INK, TEXT_WIDTH, [(62.0, 1), (54.0, 1), (46.0, 2)])
+    Title { px, head: light(px, INK).fit(head, TEXT_WIDTH, false), below: .Some(below) }
+}
+
+priv fn Title.end(title: Title) -> f64 {
+    if title.below is .Some(name) { NAME + 72.0 + name.height() - name.step() } else { NAME }
+}
+
+priv fn Canvas.title(mut c: Canvas, title: Title) {
+    let x = c.text(MARGIN, NAME, light(title.px, INK), title.head)
+    let _ = c.text(x, NAME, sans(title.px, INK), title.tail)
+    if title.below is .Some(name) { c.block(MARGIN, NAME + 72.0, name) }
+}
+
+priv fn description(title: Title, text: str) -> Block {
+    let style = light(36.0, SOFT)
+    let shown = caption(text) ?? return Block { style, lines: [], whole: false }
+    wrap(pieces(shown, style, TEXT_WIDTH), style, TEXT_WIDTH, if title.end() > 212.0 { 1 } else { 3 })
+}
+
+pub fn tells_all(story: content.Story) -> bool {
+    !words.has_link(story.text) && description(Title.of(story.title), story.text).whole
 }
 
 priv fn Canvas.strip(mut c: Canvas, languages: Vec<content.Language>) {
@@ -90,11 +109,9 @@ priv fn draw_repository(story: content.Story, repo: content.Repository, owner: [
     let c = Canvas.new(.Full, HEIGHT, INK)
     c.rect(0.0, 0.0, WIDTH, HEIGHT, SHEET)
     c.portrait(WIDTH - MARGIN - FACE.to_f64(), 72.0, owner, FACE, 28.0, SHEET)
-    let below = c.name(story.title) + 88.0
-    if caption(story.text) is .Some(text) {
-        let style = light(36.0, SOFT)
-        c.block(MARGIN, below, wrap(pieces(text, style, TEXT_WIDTH), style, TEXT_WIDTH, if below > 300.0 { 1 } else { 3 }))
-    }
+    let title = Title.of(story.title)
+    c.title(title)
+    c.block(MARGIN, title.end() + 88.0, description(title, story.text))
     c.facts(facts(repo), WIDTH - MARGIN - 76.0)
     c.icon(WIDTH - MARGIN - 52.0, FACTS + 20.0, 52.0, LOGO, .Github)
     c.strip(repo.languages)

@@ -43,7 +43,7 @@ When editing a file link in chat, insert `sharing.sh/` after `https://` and chan
 
 A repository gets a card like GitHub’s own: name, description, the owner’s picture and a strip of its languages. Ours also counts commits, names the most-used language and knows Blood. Discord, Slack and the other apps show the same picture, and its description lists the facts for screen readers. Discord’s phone app puts an **ALT** button over the lower left corner, so nothing is written there.
 
-The card leaves out emoji. If a description uses letters that the card’s font can’t draw, Discord shows it as text above the picture.
+The card leaves out emoji. Discord also shows a description as text above the picture if it has a link, is too long for the card or uses letters that the card’s font can’t draw.
 
 Buttons under a GitHub or Hugging Face preview open its parts, such as releases, open issues, pull requests or the README’s chapter on how to get started. A repository has three at most, so they fit in one row. Discord allows 512 characters in a button’s address, so longer links have none.
 
