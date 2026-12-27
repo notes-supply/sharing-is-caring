@@ -120,11 +120,12 @@ priv fn searched(asked: str, name: str, near: Option<content.Stop>) -> Option<co
 
 priv fn is_same(hit: std.json.Cursor, asked: str, name: str) -> bool {
     let wanted = spelled(asked)
-    let number = lowered(hit, "housenumber")
+    let (number, street) = (lowered(hit, "housenumber"), spelled(lowered(hit, "street")))
     let has_number = number != "" && wanted.contains(number)
-    let street = spelled(lowered(hit, "street"))
-    if has_number { for i in 0..wanted.len() { if is_called(wanted[i..std.num.min(wanted.len(), i + street.len())], street) { return true } } }
-    is_called(spelled(name), spelled(lowered(hit, "name"))) && (number == "" || has_number || !has_digit(words.cut(asked, ",").1))
+    let is_on_street = false
+    for i in 0..wanted.len() { if is_called(wanted[i..std.num.min(wanted.len(), i + street.len())], street) { is_on_street = true } }
+    if has_number && is_on_street { return true }
+    is_called(spelled(name), spelled(lowered(hit, "name"))) && (!has_digit(words.cut(asked, ",").1) || is_on_street && number == "")
 }
 
 priv fn spelled(text: str) -> Vec<str> {
