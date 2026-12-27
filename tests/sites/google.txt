@@ -41,6 +41,8 @@ preview,discord /google/{{400*%3C}}
     \\<\\<\\<
 preview https://www.google.com/maps/place/Stockholm/@59.32,17.84,11z
     destination=Stockholm)
+preview https://www.google.com/maps/search/Coffee/@59.32,17.84,11z/data=!4m2!3m1!1s0x1:0x2
+    destination=Coffee)
 asks 0
 
 # a lookup that Google refuses does not send anyone to an unknown page

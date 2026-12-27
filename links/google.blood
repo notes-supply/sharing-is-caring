@@ -10,7 +10,6 @@ priv const ROUTE: [str; 9] = [
     "origin", "origin_place_id", "destination", "destination_place_id", "waypoints", "waypoint_place_ids", "travelmode",
     "avoid", "dir_action",
 ]
-priv const TRAVEL: [str; 4] = ["driving", "bicycling", "walking", "transit"]
 priv const VIEW: [str; 10] = ["map_action", "center", "zoom", "basemap", "layer", "pano", "viewpoint", "heading", "pitch", "fov"]
 
 priv fn is_google(host: view str) -> bool {
@@ -126,6 +125,7 @@ priv fn google_map(url: Url) -> Link fails { NotFound } {
         }
         _ => fail NotFound {},
     }
+    require(path.len() + GOOGLE.len() <= LIMIT)?
     Link { post: .Google(.Map, path.clone()), original: "$GOOGLE$path", share_path: path }
 }
 
@@ -136,7 +136,8 @@ priv fn official(place: str, params: view str, names: [str]) -> str fails { NotF
         let value = query(params, name) ?? ""
         if value == "" { continue }
         let parts: Vec<str> = []
-        for part in value.split("|") { parts.push(if part == "" { "" } else { named(part)? }) }
+        let is_list = name is "waypoints" | "waypoint_place_ids" | "avoid"
+        for part in value.split(if is_list { "|" } else { "\n" }) { parts.push(if part == "" { "" } else { named(part)? }) }
         path.push("&$name=${std.text.join(parts, "%7C")}")
     }
     require(path.len() > bare)?
@@ -182,12 +183,18 @@ priv fn directions(url: Url) -> str fails { NotFound } {
 priv fn route_between(move stops: Vec<str>, mode: str) -> str fails { NotFound } {
     while !stops.is_empty() && stops[stops.len() - 1] == "" { stops.truncate(stops.len() - 1) }
     require(!stops.is_empty() && stops.len() <= MOST_STOPS)?
-    let way = std.num.parse_u64(mode) ?? 9
+    let way = match mode {
+        "0" => "driving",
+        "1" => "bicycling",
+        "2" => "walking",
+        "3" => "transit",
+        "9" => "two-wheeler",
+        _ => "",
+    }
     if stops.len() == 1 {
-        let travel = if way < TRAVEL.len() { "&travelmode=${TRAVEL[way]}" } else { "" }
-        return "/maps/dir/?api=1&origin=${named(stops[0])?}$travel"
+        return "/maps/dir/?api=1&origin=${named(stops[0])?}${if way == "" { "" } else { "&travelmode=$way" }}"
     }
     let names: Vec<str> = []
     for stop in stops { names.push(if stop == "" { "" } else { named(stop)? }) }
-    "/maps/dir/${std.text.join(names, "/")}${if way < TRAVEL.len() { "/data=!4m2!4m1!3e$way" } else { "" }}"
+    "/maps/dir/${std.text.join(names, "/")}${if way == "" { "" } else { "/data=!4m2!4m1!3e$mode" }}"
 }

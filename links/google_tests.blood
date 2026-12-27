@@ -46,6 +46,10 @@ test "directions keep their stops and way of travel" {
     opens("https://www.google.com/maps/dir/?api=1&destination=QVB&destination_place_id=ChIJ_a-1&travelmode=two-wheeler&utm_source=x", "$dir/?api=1&destination=QVB&destination_place_id=ChIJ_a-1&travelmode=two-wheeler")?
     opens("https://www.google.com/maps/dir/Malm%C3%B6//@55.6,13.1,12z", "$dir/?api=1&origin=Malm%C3%B6")?
     opens("https://www.google.com/maps/dir/Lund//@55.6,13.1,12z/data=!4m2!4m1!3e2", "$dir/?api=1&origin=Lund&travelmode=walking")?
+    opens("https://www.google.com/maps/dir/A/B/data=!4m2!4m1!3e9", "$dir/A/B/data=!4m2!4m1!3e9")?
+    opens("https://www.google.com/maps/dir/?api=1&origin=Cafe+%7C+Bistro&destination=B", "$dir/?api=1&origin=Cafe+%7C+Bistro&destination=B")?
+    let far = "%E6%9D%B1".repeat(115)
+    assert (try Link.parse("google.com/maps/dir/?api=1&waypoints=$far%7C$far%7C$far%7C$far")).is_err()
     let stop = "a".repeat(300)
     opens("https://www.google.com/maps/dir/?api=1&destination=B&waypoints=$stop%7C$stop&avoid=tolls%7Cferries&dir_action=navigate", "$dir/?api=1&destination=B&waypoints=$stop%7C$stop&avoid=tolls%7Cferries&dir_action=navigate")?
     opens("https://maps.google.com/maps?saddr=A&daddr=B", "$dir/A/B")?

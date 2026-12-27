@@ -81,7 +81,7 @@ priv fn map(key: str, url: str) -> Sheet {
         return Sheet { title, facts, buttons: if near == "" { [open] } else { [open, ("Apple Maps", "$APPLE$near")] } }
     }
     let known = links.query(params, "query_place_id") ?? ""
-    let goal = if known != "" { "${words.encoded(name)}&destination_place_id=${words.encoded(known)}" } else if path.contains("/data=") && place != "" { place } else { words.encoded(name) }
+    let goal = if known != "" { "${words.encoded(name)}&destination_place_id=${words.encoded(known)}" } else if kind == "place" && path.contains("/data=") && place != "" { place } else { words.encoded(name) }
     let apple = words.joined(["q=${words.encoded(name)}", near], "&")
     Sheet { title: name, facts, buttons: [open, ("Directions", "$DIRECTIONS$goal"), ("Apple Maps", "$APPLE$apple")] }
 }
