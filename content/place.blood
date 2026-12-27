@@ -1,0 +1,26 @@
+namespace content
+
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Place {
+    pub stops: Vec<Stop> = []
+    pub zoom_tenths: u64 = 155
+    pub link: str = ""
+}
+
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Stop { pub name: str, pub lat_e6: i64, pub lng_e6: i64 }
+
+pub fn Stop.at(name: str, lat: f64, lng: f64) -> Stop {
+    Stop { name: "$name", lat_e6: (lat * 1_000_000.0).round().to_i64(), lng_e6: (lng * 1_000_000.0).round().to_i64() }
+}
+
+pub fn Stop.lat(stop: Stop) -> f64 { stop.lat_e6.to_f64() / 1_000_000.0 }
+
+pub fn Stop.lng(stop: Stop) -> f64 { stop.lng_e6.to_f64() / 1_000_000.0 }
+
+pub fn Stop.km_to(stop: Stop, other: Stop) -> f64 {
+    let turn = std.f64.PI / 180.0
+    let (up, along) = (std.f64.sin((other.lat() - stop.lat()) * turn / 2.0), std.f64.sin((other.lng() - stop.lng()) * turn / 2.0))
+    let share = up * up + std.f64.cos(stop.lat() * turn) * std.f64.cos(other.lat() * turn) * along * along
+    12_742.0 * std.f64.atan2(share.sqrt(), (1.0 - share).max(0.0).sqrt())
+}

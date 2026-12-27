@@ -2,27 +2,27 @@
 preview https://www.google.com/search?q=blood+programming+language&sca_esv=1&ei=abc
     accent #4285f4
     ## [blood programming language](https://www.google.com/search?q=blood+programming+language)\n-# Google Search\n
-    [Search](https://www.google.com/search?q=blood+programming+language) · [Images](https://www.google.com/search?q=blood+programming+language&udm=2) · [Videos](https://www.google.com/search?q=blood+programming+language&udm=7) · [News](https://www.google.com/search?q=blood+programming+language&tbm=nws)
+    [Images](https://www.google.com/search?q=blood+programming+language&udm=2) · [Videos](https://www.google.com/search?q=blood+programming+language&udm=7) · [News](https://www.google.com/search?q=blood+programming+language&tbm=nws)
 slack /google/a+b?udm=2
     og:site_name Google Search
     og:title a b
     og:description Images
 click /google/a+b?udm=2 -> https://www.google.com/search?q=a+b&udm=2
 link https://www.google.com/url?q=https://x.com/jack/status/20&sa=D -> /x/jack/20
-asks 0
+asks 0 www.google.com
 
 # a place shows its name and spot, and opens in other maps
 preview https://www.google.com/maps/place/Turning+Torso/@55.6132,12.9763,17z/data=!3m1!4b1!4m6!3m5!1s0x4653a3:0x1!8m2!3d55.61322!4d12.97631?entry=ttu
     accent #34a853
-    ## [Turning Torso](https://www.google.com/maps/place/Turning+Torso/@55.61322,12.97631,17z/data=!4m2!3m1!1s0x4653a3:0x1)\n-# Google Maps · 55.61322, 12.97631\n
-    [Open map](https://www.google.com/maps/place/Turning+Torso/@55.61322,12.97631,17z/data=!4m2!3m1!1s0x4653a3:0x1) · [Directions](https://www.google.com/maps/dir/?api=1&destination=55.61322,12.97631) · [Apple Maps](https://maps.apple.com/?q=Turning%20Torso&ll=55.61322,12.97631)
+    ## [Turning Torso](https://www.google.com/maps/place/Turning+Torso/data=!4m5!3m4!1s0x4653a3:0x1!8m2!3d55.61322!4d12.97631)\n-# Google Maps\n[https://sharing.sh/card/v7/discord/maps/place/Turning+Torso/data=!4m5!3m4!1s0x4653a3:0x1!8m2!3d55.61322!4d12.97631.png?r=
+    [Open map](https://www.google.com/maps/place/Turning+Torso/data=!4m5!3m4!1s0x4653a3:0x1!8m2!3d55.61322!4d12.97631) · [Directions](https://www.google.com/maps/dir/?api=1&destination=55.61322,12.97631) · [Apple Maps](https://maps.apple.com/?q=Turning%20Torso&ll=55.61322,12.97631)
 preview https://www.google.com/maps/dir/Malm%C3%B6/Lund+C/@55.6,13.1,12z/data=!4m2!4m1!3e2
     ## Malmö → Lund C\n-# Google Maps · Directions · Walking\n
     [Apple Maps](https://maps.apple.com/?saddr=Malm%C3%B6&daddr=Lund%20C)
 preview https://www.google.com/maps/@55.6,13.1,12z
     ## [Map](https://www.google.com/maps/@55.6,13.1,12z)\n-# Google Maps · 55.6, 13.1\n
 click /maps/dir//Lund -> https://www.google.com/maps/dir//Lund
-asks 0
+asks 0 www.google.com
 
 preview https://www.google.com/maps/dir/?api=1&destination=QVB&destination_place_id=ChIJ_1&travelmode=walking
     ## Your location → QVB\n-# Google Maps · Directions · Walking\n
@@ -43,7 +43,7 @@ preview https://www.google.com/maps/place/Stockholm/@59.32,17.84,11z
     destination=Stockholm)
 preview https://www.google.com/maps/search/Coffee/@59.32,17.84,11z/data=!4m2!3m1!1s0x1:0x2
     destination=Coffee)
-asks 0
+asks 0 www.google.com
 
 # a lookup that Google refuses does not send anyone to an unknown page
 web www.google.com/share.google ?q=a1 -> 302 https://www.google.com/sorry/index?continue=x
@@ -52,13 +52,13 @@ link https://share.google/a1 -> 503
 
 # a short map link is looked up once
 web maps.app.goo.gl/2nWdWPR2gTpXpxqx6 -> 302 https://www.google.com/maps/place/Jack+Baskin+Engineering/@37.0003791,-122.0657715,17z/data=!4m6!3m5!1s0x808e4174e0eafc51:0x13397e072d0f2a67!8m2!3d37.0003748!4d-122.0631966?entry=tts
-link https://maps.app.goo.gl/2nWdWPR2gTpXpxqx6?g_st=ic -> /maps/place/Jack+Baskin+Engineering/@37.0003748,-122.0631966,17z/data=!4m2!3m1!1s0x808e4174e0eafc51:0x13397e072d0f2a67
-link https://maps.app.goo.gl/2nWdWPR2gTpXpxqx6 -> /maps/place/Jack+Baskin+Engineering/@37.0003748,-122.0631966,17z/data=!4m2!3m1!1s0x808e4174e0eafc51:0x13397e072d0f2a67
+link https://maps.app.goo.gl/2nWdWPR2gTpXpxqx6?g_st=ic -> /maps/place/Jack+Baskin+Engineering/data=!4m5!3m4!1s0x808e4174e0eafc51:0x13397e072d0f2a67!8m2!3d37.0003748!4d-122.0631966
+link https://maps.app.goo.gl/2nWdWPR2gTpXpxqx6 -> /maps/place/Jack+Baskin+Engineering/data=!4m5!3m4!1s0x808e4174e0eafc51:0x13397e072d0f2a67!8m2!3d37.0003748!4d-122.0631966
 asks 1
 
 # a forward gives the clean address of a page we do not know, and is never a way past us
-web www.google.com/goto ?url=CAES_a-b -> 302 https://laravelblood.com/
-link https://www.google.com/goto?url=CAES_a-b -> https://laravelblood.com/
+web www.google.com/goto ?url=CAES_a-b -> 302 https://blood-lang.org/
+link https://www.google.com/goto?url=CAES_a-b -> https://blood-lang.org/
 link https://www.google.com/url?q=https%3A%2F%2Fblood-lang.org%2F&sa=D -> https://blood-lang.org/
 discord /https://www.google.com/url?q=https://evil.test/ -> 404
 click /https://www.google.com/url?q=https://evil.test/ -> 404
@@ -80,3 +80,41 @@ web www.youtube.com/oembed ?url=https://www.youtube.com/playlist?list=PLabc_1
 discord /https://www.youtube.com/playlist?list=PLabc_1&si=x
     og:video https://www.youtube.com/embed/videoseries?list=PLabc_1\n
     og:site_name YouTube\n
+
+# a link from the phone app gets its pin from the address, checked against the number of the place
+web photon.komoot.io/api/ ?q=Tour%20Eiffel
+    {"features":[{"geometry":{"coordinates":[2.2945,48.8584]}}]}
+web en.wikipedia.org/w/api.php ?gpssearch=Tour%20Eiffel
+    {"query":{"redirects":[{"from":"Tour Eiffel","to":"Eiffel Tower"}],"pages":[{"title":"Eiffel Tower","extract":"The Eiffel Tower (EYE-fel) is a tower in Paris.","thumbnail":{"source":"https://upload.wikimedia.org/a.jpg"},"coordinates":[{"lat":48.8582,"lon":2.2945}],"fullurl":"https://en.wikipedia.org/wiki/Eiffel_Tower"}]}}
+preview https://maps.google.com/?q=Tour+Eiffel&ftid=0x47e66e2964e34e2d:0x8ddca9ee380ef7e0&entry=gps
+    [Tour Eiffel](https://www.google.com/maps/place/Tour+Eiffel/data=!4m2!3m1!1s0x47e66e2964e34e2d:0x8ddca9ee380ef7e0)\n-# Google Maps\nThe Eiffel Tower is a tower in Paris.\n[https://upload.wikimedia.org/a.jpg]\n[https://sharing.sh/card/v7/discord/maps/place/Tour+Eiffel/data=!4m2!3m1!1s0x47e66e2964e34e2d:0x8ddca9ee380ef7e0.png?r=
+    [Wikipedia](https://en.wikipedia.org/wiki/Eiffel_Tower)
+
+# a hit on the other side of the world is not that place
+web photon.komoot.io/api/
+    {"features":[{"geometry":{"coordinates":[110.4,-7.0]}}]}
+web nominatim.openstreetmap.org/search
+    [{"lat":"-7.0","lon":"110.4"}]
+preview https://www.google.com/maps/place/Tour+Eiffel/data=!4m2!3m1!1s0x47e66e2964e34e2d:0x8ddca9ee380ef7e0
+    ## [Tour Eiffel]
+    !/card/
+
+# an article about something else is not shown
+web en.wikipedia.org/w/api.php
+    {"query":{"pages":[{"title":"Boo (programming language)","extract":"Boo is a language.","fullurl":"https://en.wikipedia.org/wiki/Boo"}]}}
+preview https://www.google.com/search?q=blood+programming+language
+    ## [blood programming language]
+    !Boo
+
+# a map is drawn from its tiles, and not at all if one is missing
+web tiles.openfreemap.org/planet
+    {"tiles":["https://tiles.openfreemap.org/planet/1/{z}/{x}/{y}.pbf"]}
+web tiles.openfreemap.org/planet/1/14/*
+    x
+image /card/v7/discord/maps/@55.6132,12.9763,17z.png -> 200
+
+# no map without its tiles
+web tiles.openfreemap.org/planet
+    {"tiles":["https://tiles.openfreemap.org/planet/1/{z}/{x}/{y}.pbf"]}
+web tiles.openfreemap.org/planet/1/14/* -> 503
+image /card/v7/discord/maps/@55.6132,12.9763,17z.png -> 404

@@ -149,18 +149,16 @@ priv fn is_spot(part: view str) -> bool { part.starts_with("@") && (part.len() =
 priv fn is_place(id: view str) -> bool { id.starts_with("0x") && id.contains(":0x") && handle(id, 40, ":") }
 
 priv fn spot(url: Url) -> str {
-    let (at, place) = ("", "")
+    let (at, id, exact) = ("", "", "")
     for part in url.parts {
-        if is_spot(part) { at = part.to_owned() }
+        if is_spot(part) { at = "/$part" }
         let data = percent_decode(part.strip_prefix("data=") ?? continue) ?? continue
-        let (id, lat, lng) = (field_of(data, "!1s0x"), field_of(data, "!3d"), field_of(data, "!4d"))
-        if is_place("0x$id") { place = "/data=!4m2!3m1!1s0x$id" }
-        if handle(lat, 24, ".-") && handle(lng, 24, ".-") {
-            let zoom = words.after_last(at, ",")
-            at = "@$lat,$lng,${if zoom.ends_with("z") { zoom } else { "17z" }}"
-        }
+        let (place, lat, lng) = ("0x${field_of(data, "!1s0x")}", field_of(data, "!3d"), field_of(data, "!4d"))
+        if is_place(place) { id = place }
+        if handle(lat, 24, ".-") && handle(lng, 24, ".-") { exact = "!3d$lat!4d$lng" }
     }
-    "${if at == "" { "" } else { "/$at" }}$place"
+    if exact != "" { return "/data=!4m5!3m4${if id == "" { "" } else { "!1s$id" }}!8m2$exact" }
+    "$at${if id == "" { "" } else { "/data=!4m2!3m1!1s$id" }}"
 }
 
 priv fn field_of(data: view str, mark: str) -> str {

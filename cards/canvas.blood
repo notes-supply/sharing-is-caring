@@ -66,6 +66,10 @@ priv fn Canvas.fill(mut c: Canvas, at: svg.Transform, ink: u32) {
     svg.raster_fill_solid(mut c.paper, c.tools.path, at, .NonZero, packed(ink), mut c.tools.raster_sc)
 }
 
+pub fn Canvas.shape(mut c: Canvas, path: svg.PathBuf, ink: u32) {
+    svg.raster_fill_solid(mut c.paper, path, svg.tf_identity(), .NonZero, packed(ink), mut c.tools.raster_sc)
+}
+
 pub fn Canvas.path(mut c: Canvas, path: str, x: f64, y: f64, scale: f64, ink: u32) {
     svg.parse_path_d(path, svg.Span { start: 0, end: path.len() }, mut c.tools.path)
     c.fill(svg.Transform { a: scale, b: 0.0, c: 0.0, d: scale, e: x, f: y }, ink)
@@ -99,6 +103,19 @@ pub fn Canvas.text(mut c: Canvas, x: f64, center: f64, style: Style, s: str) -> 
         pen += GLYPHS[i].1.to_f64() * scale
     }
     pen
+}
+
+pub fn Canvas.tilted(mut c: Canvas, x: f64, y: f64, turn: f64, style: Style, s: str) {
+    let scale = style.px / 1000.0
+    let (sin, cos) = std.f64.sin_cos(turn)
+    let pen = -style.width(s) / 2.0
+    let drop = style.px * 0.36
+    for ch in s.chars() {
+        let i = style.face.glyph(ch) ?? continue
+        trace(mut c.tools.path, i)
+        c.fill(svg.Transform { a: scale * cos, b: scale * sin, c: -scale * sin, d: scale * cos, e: x + pen * cos - drop * sin, f: y + pen * sin + drop * cos }, style.ink)
+        pen += GLYPHS[i].1.to_f64() * scale
+    }
 }
 
 pub fn Canvas.image(mut c: Canvas, x: f64, y: f64, drawn: image.Image) {

@@ -18,7 +18,7 @@ priv fn resolved(input: str, target: str) -> str fails { NotFound } {
 
 test "a Google link leads anywhere, except to Google’s own walls" {
     let goto = "https://www.google.com/goto?url=CAES"
-    assert resolved(goto, "https://laravelblood.com/")? == "https://laravelblood.com/"
+    assert resolved(goto, "https://blood-lang.org/")? == "https://blood-lang.org/"
     assert resolved("maps.app.goo.gl/a1", "https://www.google.com/maps/reviews/data=!4m8?entry=tts&skid=1")? == "https://www.google.com/maps/reviews/data=!4m8"
     assert resolved("share.google/a1", "https://www.google.com/maps/d/viewer?mid=1abc")? == "https://www.google.com/maps/d/viewer?mid=1abc"
     assert resolved(goto, "https://x.com/jack/status/20?s=1")? == "/x/jack/20"

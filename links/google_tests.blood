@@ -20,7 +20,7 @@ test "a search keeps its words and tab, and loses the rest" {
 
 test "a place keeps its name, its spot and the number Google knows it by" {
     let maps = "https://www.google.com/maps"
-    opens("https://www.google.com/maps/place/Jack+Baskin+Engineering/@37.0003791,-122.0657715,17z/data=!3m2!4b1!5s0x808e417502d57005:0x8580897e73d60a70!4m6!3m5!1s0x808e4174e0eafc51:0x13397e072d0f2a67!8m2!3d37.0003748!4d-122.0631966!16zL20vMGJwMG1k?entry=tts&g_ep=EgoyMDI0", "$maps/place/Jack+Baskin+Engineering/@37.0003748,-122.0631966,17z/data=!4m2!3m1!1s0x808e4174e0eafc51:0x13397e072d0f2a67")?
+    opens("https://www.google.com/maps/place/Jack+Baskin+Engineering/@37.0003791,-122.0657715,17z/data=!3m2!4b1!5s0x808e417502d57005:0x8580897e73d60a70!4m6!3m5!1s0x808e4174e0eafc51:0x13397e072d0f2a67!8m2!3d37.0003748!4d-122.0631966!16zL20vMGJwMG1k?entry=tts&g_ep=EgoyMDI0", "$maps/place/Jack+Baskin+Engineering/data=!4m5!3m4!1s0x808e4174e0eafc51:0x13397e072d0f2a67!8m2!3d37.0003748!4d-122.0631966")?
     opens("https://www.google.com/maps/place/Rev.+E.J.+Motau+st,+Kudube/data=!4m2!3m1!1s0x1ebfc06ee282e2a9:0x843802deff256922!18m1!1e1?utm_source=mstt_1", "$maps/place/Rev.+E.J.+Motau+st,+Kudube/data=!4m2!3m1!1s0x1ebfc06ee282e2a9:0x843802deff256922")?
     opens("https://www.google.com/maps/search/16.064556,+108.231402?entry=tts", "$maps/search/16.064556,+108.231402")?
     opens("https://maps.google.com/?q=Turning+Torso,Malm%C3%B6", "$maps/search/Turning+Torso,Malm%C3%B6")?

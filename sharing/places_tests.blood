@@ -1,0 +1,23 @@
+namespace places
+
+test "the number of a place tells roughly where it is" {
+    let known: Vec<(str, f64, f64)> = [("0x808e4174e0eafc51", 37.000_374_8, -122.063_196_6), ("0x46dbcfd35b1e6ad3", 53.9, 27.56), ("0x3403f2f004433deb", 22.6, 114.0)]
+    for (id, lat, lng) in known {
+        let near = hinted("/maps/place/A/data=!4m2!3m1!1s$id:0x1") ?? fail std.NotFound {}
+        assert near.km_to(content.Stop.at("", lat, lng)) < NEAR_KM
+    }
+    for bad in ["/maps/place/A", "/maps/place/A/data=!1s0x:0x1", "/maps/place/A/data=!1s0xzz:0x1", "/maps/place/A/data=!1s0xffffffffffffffff:0x1"] {
+        assert hinted(bad) is .None
+    }
+}
+
+test "a text loses its pronunciation, not its facts" {
+    assert plainer("The Eiffel Tower (  EYE-fəl; French: Tour Eiffel [tuʁ (x)] ) is a tower.") == "The Eiffel Tower is a tower."
+    assert plainer("Open (never closed") == "Open (never closed"
+    assert plainer("No brackets") == "No brackets"
+}
+
+test "positions are read only when they are two sane numbers" {
+    assert numbers("55.6, 12.9") == .Some((55.6, 12.9))
+    for bad in ["", "55.6", "Lund, Sweden", "95,10", "10,190", "1,2,3"] { assert numbers(bad) is .None }
+}

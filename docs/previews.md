@@ -10,8 +10,8 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 | TikTok | `/tt/scout2015/6718335390845095173` | The caption, public counts and a still from the video, or the photos in a photo post |
 | YouTube | `/jNQXAC9IVRw?t=65` | The YouTube player at 1:05 if the video allows embedding |
 | YouTube Music | `/ytm/lYBUbBu4W08` | The same player. The link opens YouTube Music. Albums and playlists work too. |
-| Google Search | `/google/blood+language?udm=2` | The words, the tab, and buttons for images, videos and news |
-| Google Maps | `/maps/place/Turning+Torso` | The name and position of a place, or the stops of a route, with buttons for directions and Apple Maps |
+| Google Search | `/google/eiffel+tower` | The words, what Wikipedia says about them, and buttons for images, videos and news |
+| Google Maps | `/maps/dir/Malm%C3%B6/Lund` | A map with a pin and the name, or both ends of a route and the distance, with buttons for directions and Apple Maps |
 | SoundCloud | `/sc/excision/robokitty?t=83` | Artwork, artist, duration, credits and public counts. The link opens at 1:23. |
 | Reddit | `/rd/1b82ahh/comment/ktqi0g4` | Discussion title, subreddit and comment author when available. Open the link to read the comment. |
 | Bluesky | `/b/bsky.app/3n4dna47nzk2g` | Post text, the post it replies to, photos, link cards and video thumbnails |
@@ -24,7 +24,11 @@ When X includes a quoted post or repost, Discord shows its author, text and medi
 
 ## Google
 
-Google answers our server with a robot check for searches and maps. So those previews come from the link alone: nothing is fetched, and there are no ratings, photos or opening hours. A search keeps its words and its tab. A map keeps the name, the position and Google’s own number for the place, so it opens the right one. Directions keep their stops and the way of travel.
+Google answers our server with a robot check for searches and maps. So the previews never ask Google and have no ratings or opening hours. A search keeps its words and its tab. A map keeps the name, the position and Google’s own number for the place, so it opens the right one. Directions keep their stops and the way of travel.
+
+The server draws the map itself, from [OpenStreetMap](https://www.openstreetmap.org/copyright) data that [OpenFreeMap](https://openfreemap.org/) hands out for free and without limits. Links from the phone app have only a name and Google’s number. The server then looks the name up in [Photon](https://photon.komoot.io/) or [Nominatim](https://nominatim.org/). The number contains [roughly where the place is](http://s2geometry.io/devguide/s2cell_hierarchy), so a hit more than 15 km away is thrown out. Without a sure position there is no map. For directions it looks up both ends and draws a straight line, because it does not know the route.
+
+If [Wikipedia](https://www.mediawiki.org/wiki/API:Main_page) has an article with exactly the name of the place or the words of the search, its first sentences and picture come along. A place’s article must also lie within 3 km of the pin.
 
 `google.com/url`, `google.com/amp` and `google.com/imgres` carry the real address, so the shortener takes it out by itself. For `google.com/goto`, `share.google`, `maps.app.goo.gl` and `goo.gl/maps` the server asks Google once and remembers the answer for a day. If the page behind a link is on a site we know, you get its usual sharing.sh link. Otherwise you get its own clean address, never a sharing.sh link, because that would let anyone hide a page behind our name.
 

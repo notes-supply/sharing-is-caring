@@ -68,7 +68,8 @@ priv fn piece(media: content.Media) -> str {
 priv fn portrait(v: Visit, link: links.Link, preview: content.Preview) -> str {
     let media = preview.story.media
     if !media.is_empty() { return media[0].image.clone() }
-    if !cards.can_draw(link, preview) { return "" }
+    let has_map = preview.extra is .Place(place) && !place.stops.is_empty()
+    if !has_map && !cards.can_draw(link, preview) { return "" }
     card_link.address(.Full, v.origin, link, preview) ?? ""
 }
 
