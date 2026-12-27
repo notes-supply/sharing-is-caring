@@ -53,7 +53,7 @@ priv fn look(reader: str, input: str) -> Seen needs { Stage } fails { Wrong } {
 }
 
 priv fn is_app_link(input: str) -> bool {
-    ["on.soundcloud.com", "/s/", "vm.tiktok.com", "vt.tiktok.com", "tiktok.com/t/"].any({ part => input.contains(part) })
+    ["on.soundcloud.com", "/s/", "vm.tiktok.com", "vt.tiktok.com", "tiktok.com/t/", "share.google"].any({ part => input.contains(part) })
 }
 
 priv fn crawled(html: str, reader: str) -> str fails { Wrong } {

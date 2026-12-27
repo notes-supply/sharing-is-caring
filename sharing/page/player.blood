@@ -31,14 +31,15 @@ priv fn translated(original: str, versions: Vec<(links.Language, str)>, budget: 
 
 pub fn tags(link: links.Link, extra: content.Extra) -> str {
     let .YouTube(id) = link.post else { return "" }
+    let is_list = id.starts_with("list=")
     let options: Vec<str> = []
     if link.start_seconds is .Some(seconds) { options.push("start=$seconds") }
     for option in link.share_path.replace("?", "&").split("&") {
+        if is_list { break }
         if option.starts_with("list=") { options.push("listType=playlist&$option") }
         if option.starts_with("index=") { options.push(option.clone()) }
     }
     let query = std.text.join(options, "&")
-    let is_list = id.starts_with("list=")
     let url = "https://www.youtube.com/embed/${if is_list { "videoseries?" } else { "" }}$id${if query == "" { "" } else { "?" }}$query"
     let size = if extra is .Player(size) { size } else { content.Size { width: 640, height: 360 } }
     let out = ""

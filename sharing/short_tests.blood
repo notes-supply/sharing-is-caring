@@ -20,6 +20,7 @@ test "a Google link leads anywhere, except to Google’s own walls" {
     let goto = "https://www.google.com/goto?url=CAES"
     assert resolved(goto, "https://laravelblood.com/")? == "https://laravelblood.com/"
     assert resolved("maps.app.goo.gl/a1", "https://www.google.com/maps/reviews/data=!4m8?entry=tts&skid=1")? == "https://www.google.com/maps/reviews/data=!4m8"
+    assert resolved("share.google/a1", "https://www.google.com/maps/d/viewer?mid=1abc")? == "https://www.google.com/maps/d/viewer?mid=1abc"
     assert resolved(goto, "https://x.com/jack/status/20?s=1")? == "/x/jack/20"
     assert resolved("maps.app.goo.gl/a1", "https://www.google.com/maps/place/Torso/data=!4m2!3m1!1s0x1:0x2?entry=tts")? == "/maps/place/Torso/data=!4m2!3m1!1s0x1:0x2"
     assert resolved(goto, "https://www.google.com/sorry/index?continue=x")? == "Refused.Status { code: 429 }"

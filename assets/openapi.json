@@ -447,12 +447,12 @@
         },
         "responses": {
           "200": {
-            "description": "Prepend the server origin to the returned path to get the complete share link.",
+            "description": "Prepend the server origin to a path to get the complete share link. A Google link that leads to a site we do not know gives the full address of that page instead.",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string",
-                  "pattern": "^/[^/]"
+                  "pattern": "^(/[^/]|https?://)"
                 },
                 "example": "/jNQXAC9IVRw?t=65"
               }
@@ -618,7 +618,7 @@
           "url": {
             "type": "string",
             "format": "uri",
-            "description": "The short link to share.",
+            "description": "The short link to share, or the clean address of a page we have no preview for.",
             "examples": [
               "https://sharing.sh/x/jack/20"
             ]

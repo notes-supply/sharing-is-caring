@@ -1,6 +1,6 @@
 # Links and previews
 
-The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`](https://sharing.sh/index.md) returns just the path. Prefix it with `https://sharing.sh`.
+The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`](https://sharing.sh/index.md) returns just the path. Prefix it with `https://sharing.sh`, unless it is a full address, which [some Google links](#google) give.
 
 | Source | Example path | What Discord shows |
 | --- | --- | --- |

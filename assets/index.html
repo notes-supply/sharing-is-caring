@@ -423,6 +423,7 @@
     const languages = () => [...new Set([first.value, second.value])].filter(Boolean).join()
     let before = ''
     let known = Promise.resolve()
+    let address = ''
 
     second.append(...[...first.options].slice(1).map(option => option.cloneNode(true)))
     if (!('commandForElement' in HTMLButtonElement.prototype)) {
@@ -469,12 +470,14 @@
     async function shortLink() {
       const raw = field.value
       if (!form.reportValidity()) return
+      if (raw && raw === address) return address
       try {
         await known
         const path = await shorten(raw.trim(), site, languages() || '-')
         if (field.value !== raw) return
         if (!path) return report('Use a supported public link.', true)
         field.value = whole(site, path)
+        if (!path.startsWith('/')) address = path
         await update()
         return path
       } catch {

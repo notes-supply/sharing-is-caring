@@ -10,7 +10,8 @@ pub struct Short {
 
 pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
     let (text, languages) = parse_input(input)?
-    let address = without_slash(text)
+    let inside = unwrapped(text) ?? text.to_owned()
+    let address = without_slash(inside)
     let parts = split(path_of(address), '/')
     let (host, url) = Url.new(address, parts).host()
     let name = without_www(host)

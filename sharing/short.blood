@@ -10,8 +10,7 @@ pub enum Found { Known(links.Link), Address(str) }
 
 priv fn seek(input: str) -> Found needs { web.Upstream, web.Cache } fails { web.Refused } {
     if (try links.Link.parse(input)) is .Ok(link) { return .Known(link.clone()) }
-    if (try links.unwrapped(input)) is .Ok(address) { return .Address(address.clone()) }
-    resolve(links.Short.parse(input) ?? fail .Missing)?
+    resolve(links.Short.parse(input) ?? return .Address(links.unwrapped(input) ?? fail .Missing))?
 }
 
 priv fn resolve(short: links.Short) -> Found needs { web.Upstream, web.Cache } fails { web.Refused } {
@@ -36,7 +35,7 @@ priv fn destination(short: links.Short) -> str needs { web.Upstream } fails { we
     }
     let is_page = web.is_url(address) && !is_wall(target.host) && (try links.Short.parse(address)).is_err()
     if short.site != "Google" || !is_page { fail .Missing }
-    if address.starts_with(MAPS) { words.cut(address, "?").0 } else { address }
+    if address.starts_with(MAPS) && address.contains("/data=") { words.cut(address, "?").0 } else { address }
 }
 
 priv fn is_wall(host: str) -> bool { host is "consent.google.com" | "accounts.google.com" }

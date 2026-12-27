@@ -73,6 +73,13 @@ test('the builder picks lines and languages, copies and shows a preview', async 
   await run(type('https://example.org/a', 'insertFromPaste'))
   await run('document.querySelector("form").requestSubmit()')
   await shows(said, 'Use a supported public link.')
+
+  await run(type('https://www.google.com/url?q=https://example.org/a&sa=D', 'insertFromPaste'))
+  await run(click('#preview'))
+  await shows(field, 'https://example.org/a')
+  await run(click('[aria-label="Close preview"]'))
+  await run('document.querySelector("form").requestSubmit()')
+  await until(() => run(`${said}.startsWith('We have no preview') || ${said}.startsWith('Copy the selected')`))
   assert.ok(!site.asked.includes('/link'))
 })
 

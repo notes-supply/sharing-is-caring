@@ -27,8 +27,7 @@ pub fn Field.read(raw: view str, wish: Wish) -> Field from {} fails { NotFound }
             lines: link.lines
         }
     }
-    if (try unwrapped(text)) is .Ok(address) { return Field { path: address.clone(), kind: "repository" } }
-    let short = Short.parse(text)?
+    let short = Short.parse(text) ?? return Field { path: unwrapped(text)?, kind: "repository" }
     short.languages = chosen
     Field { ask: short.input(), languages: codes(short.languages) }
 }

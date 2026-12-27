@@ -48,7 +48,9 @@ pub fn without_preview(v: Visit) -> Answer {
 
 priv fn original(v: Visit) -> str fails { std.NotFound } {
     if (try links.Link.parse(v.path)) is .Ok(link) { return link.into_destination(v.agent) }
-    links.Short.parse(v.path)?.url
+    let short = links.Short.parse(v.path)?
+    if short.url.starts_with("https://www.google.com/") { fail std.NotFound {} }
+    short.url
 }
 
 pub fn answer(v: Visit) -> Answer needs { Outside } {
@@ -88,7 +90,7 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
         .Known(link) => link.clone(),
         .Address(address) => {
             if route == "/link" { return plain(200, address) }
-            return if !posted && (try original(v)).is_ok() { without_preview(v) } else { plain(404, "Unsupported post URL.") }
+            return plain(404, "Unsupported post URL.")
         }
     }
     if route == "/link" { return plain(200, link.share_path) }
