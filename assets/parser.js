@@ -34,6 +34,8 @@ export async function read(text, site = '', languages = '', lines = '') {
   return { path, ask, kind, languages: own, from, to }
 }
 
+export const whole = (site, path) => path.startsWith('/') ? site + path : path
+
 export async function shorten(text, site = '', languages) {
   const { path, ask } = await read(text, site, languages).catch(() => ({ ask: text.replace(site + '/', '/') }))
   if (path || !ask) return path

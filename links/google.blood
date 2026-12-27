@@ -1,0 +1,200 @@
+namespace links
+
+@derive(Copy, Eq, Hash, Show)
+pub enum Google { Search, Map }
+
+priv const GOOGLE: str = "https://www.google.com"
+priv const NAME_LIMIT: u64 = 400
+priv const MOST_STOPS: u64 = 10
+priv const ROUTE: [str; 9] = [
+    "origin", "origin_place_id", "destination", "destination_place_id", "waypoints", "waypoint_place_ids", "travelmode",
+    "avoid", "dir_action",
+]
+priv const VIEW: [str; 10] = ["map_action", "center", "zoom", "basemap", "layer", "pano", "viewpoint", "heading", "pitch", "fov"]
+
+priv fn is_google(host: view str) -> bool {
+    let ending = host.strip_prefix("google.") ?? return false
+    let (first, second) = cut(ending, '.')
+    if second.is_empty() { first == "com" || first.len() == 2 } else { first is "co" | "com" && second.len() == 2 }
+}
+
+priv fn google(host: view str, url: Url) -> Link fails { NotFound } {
+    if (try host.strip_prefix("maps.")) is .Ok(base) {
+        require(is_google(base))?
+        return google_map(if url.at(0) == "maps" { url.skip(1) } else { url })?
+    }
+    if (try forwarded(url)) is .Ok(target) {
+        require(!is_forward(target))?
+        return route(target)?
+    }
+    match (url.len(), url.at(0)) {
+        (1, "search") => google_search(url.params)?,
+        (_, "maps") => google_map(url.skip(1))?,
+        _ => fail NotFound {},
+    }
+}
+
+priv fn forwarded(url: Url) -> str fails { NotFound } {
+    let target = match (url.len(), url.at(0)) {
+        (1, "url") => {
+            let named = query(url.params, "url") ?? ""
+            if named.contains("://") { named } else { query(url.params, "q")? }
+        }
+        (1, "imgres") => query(url.params, "imgrefurl")?,
+        (_, "amp") if url.at(1) == "s" => {
+            let kept = [pair.to_owned() for pair in split(url.params, '&') if !pair.is_empty() && !pair.starts_with("amp_") && !pair.starts_with("usqp=")]
+            "https://${url.skip(2).path}${if kept.is_empty() { "" } else { "?" }}${std.text.join(kept, "&")}"
+        }
+        _ => fail NotFound {},
+    }
+    let bytes: [u8] = target
+    let is_plain = target.len() <= LIMIT && bytes.all({ b => b > ' ' && b < 127 && b != '\\' && b != '"' && b != '<' && b != '>' })
+    let (scheme, rest) = words.cut(target, "://")
+    let host = cut(cut(cut(rest, '/').0, '?').0, '#').0
+    require(is_plain && lower(scheme) is "https" | "http" && host.contains(".") && !host.contains("@"))?
+    target
+}
+
+priv fn is_forward(input: view str) -> bool {
+    let parts = split(path_of(input), '/')
+    let (host, url) = Url.new(input, parts).host()
+    is_google(without_www(host)) && (try forwarded(url)).is_ok()
+}
+
+pub fn unwrapped(input: view str) -> str from {} fails { NotFound } {
+    let address = without_slash(parse_input(input)?.0)
+    let parts = split(path_of(address), '/')
+    let (host, url) = Url.new(address, parts).host()
+    require(is_google(without_www(host)))?
+    let target = forwarded(url)?
+    require(!is_forward(target))?
+    target
+}
+
+priv fn google_search(params: view str) -> Link fails { NotFound } {
+    let text = named(query(params, "q")?)?
+    let tab = ""
+    for name in ["udm", "tbm"] {
+        let value = query(params, name) ?? ""
+        if tab == "" && handle(value, 5, "") { tab = "$name=$value" }
+    }
+    Link {
+        post: .Google(.Search, if tab == "" { text.clone() } else { "$text&$tab" })
+        original: "$GOOGLE/search?q=$text${if tab == "" { "" } else { "&$tab" }}"
+        share_path: "/google/$text${if tab == "" { "" } else { "?$tab" }}"
+    }
+}
+
+priv fn named(raw: str) -> str fails { NotFound } {
+    let text = words.on_one_line(raw)
+    require(!(text is "" | "." | "..") && text.len() <= NAME_LIMIT && !text.contains("\u{fffd}"))?
+    let out = ""
+    for part in split(text, ' ') {
+        if !out.is_empty() { out.push("+") }
+        out.push(percent_encode(part, ",.-_~"))
+    }
+    out
+}
+
+priv fn google_map(url: Url) -> Link fails { NotFound } {
+    let (kind, first, params) = (url.at(0), url.at(1), url.params)
+    let is_named = !first.is_empty() && !first.starts_with("@") && !first.starts_with("data=")
+    let is_official = url.len() == 1 && (try query(params, "api")) is .Ok("1")
+    let path = match kind {
+        "place" | "search" if is_named => "/maps/$kind/${named(form(first))?}${spot(url)}",
+        "search" => {
+            let has_id = (try query(params, "query_place_id")).is_ok()
+            if has_id { official("search/", params, ["query", "query_place_id"])? } else { "/maps/search/${named(query(params, "query")?)?}" }
+        }
+        "dir" if is_official => official("dir/", params, ROUTE)?,
+        "dir" => directions(url)?,
+        "@" if is_official => official("@", params, VIEW)?,
+        view if is_spot(view) => {
+            let data = url.at(1)
+            let is_kept = handle(data.strip_prefix("data=") ?? "", 300, "!-_.:%")
+            require(is_kept || view.len() > 1)?
+            "/maps/$view${if is_kept { "/$data" } else { "" }}"
+        }
+        "" => {
+            let id = query(params, "cid") ?? ""
+            let place = query(params, "ftid") ?? ""
+            let end = if is_place(place) { "/data=!4m2!3m1!1s$place" } else { "" }
+            if digits(id) && id.len() <= 20 { "/maps?cid=$id" }
+            else if (try query(params, "daddr")) is .Ok(goal) { route_between([query(params, "saddr") ?? "", goal], "")? }
+            else { "/maps/${if end == "" { "search" } else { "place" }}/${named(query(params, "q")?)?}$end" }
+        }
+        _ => fail NotFound {},
+    }
+    require(path.len() + GOOGLE.len() <= LIMIT)?
+    Link { post: .Google(.Map, path.clone()), original: "$GOOGLE$path", share_path: path }
+}
+
+priv fn official(place: str, params: view str, names: [str]) -> str fails { NotFound } {
+    let path = "/maps/$place?api=1"
+    let bare = path.len()
+    for name in names {
+        let value = query(params, name) ?? ""
+        if value == "" { continue }
+        let parts: Vec<str> = []
+        let is_list = name is "waypoints" | "waypoint_place_ids" | "avoid"
+        for part in value.split(if is_list { "|" } else { "\n" }) { parts.push(if part == "" { "" } else { named(part)? }) }
+        path.push("&$name=${std.text.join(parts, "%7C")}")
+    }
+    require(path.len() > bare)?
+    path
+}
+
+priv fn is_spot(part: view str) -> bool { part.starts_with("@") && (part.len() == 1 || handle(part[1..], 100, ".,-")) }
+
+priv fn is_place(id: view str) -> bool { id.starts_with("0x") && id.contains(":0x") && handle(id, 40, ":") }
+
+priv fn spot(url: Url) -> str {
+    let (at, place) = ("", "")
+    for part in url.parts {
+        if is_spot(part) { at = part.to_owned() }
+        let data = percent_decode(part.strip_prefix("data=") ?? continue) ?? continue
+        let (id, lat, lng) = (field_of(data, "!1s0x"), field_of(data, "!3d"), field_of(data, "!4d"))
+        if is_place("0x$id") { place = "/data=!4m2!3m1!1s0x$id" }
+        if handle(lat, 24, ".-") && handle(lng, 24, ".-") {
+            let zoom = words.after_last(at, ",")
+            at = "@$lat,$lng,${if zoom.ends_with("z") { zoom } else { "17z" }}"
+        }
+    }
+    "${if at == "" { "" } else { "/$at" }}$place"
+}
+
+priv fn field_of(data: view str, mark: str) -> str {
+    let start = (data.rfind(mark) ?? return "") + mark.len()
+    cut(data[start..], '!').0.to_owned()
+}
+
+priv fn directions(url: Url) -> str fails { NotFound } {
+    let (stops, mode): (Vec<str>, str) = ([], "")
+    for part in url.parts[std.num.min(1, url.parts.len())..] {
+        if (try part.strip_prefix("data=")) is .Ok(data) {
+            mode = field_of(data, "!3e")
+        } else if !part.starts_with("@") {
+            stops.push(form(part))
+        }
+    }
+    route_between(stops, mode)?
+}
+
+priv fn route_between(move stops: Vec<str>, mode: str) -> str fails { NotFound } {
+    while !stops.is_empty() && stops[stops.len() - 1] == "" { stops.truncate(stops.len() - 1) }
+    require(!stops.is_empty() && stops.len() <= MOST_STOPS)?
+    let way = match mode {
+        "0" => "driving",
+        "1" => "bicycling",
+        "2" => "walking",
+        "3" => "transit",
+        "9" => "two-wheeler",
+        _ => "",
+    }
+    if stops.len() == 1 {
+        return "/maps/dir/?api=1&origin=${named(stops[0])?}${if way == "" { "" } else { "&travelmode=$way" }}"
+    }
+    let names: Vec<str> = []
+    for stop in stops { names.push(if stop == "" { "" } else { named(stop)? }) }
+    "/maps/dir/${std.text.join(names, "/")}${if way == "" { "" } else { "/data=!4m2!4m1!3e$mode" }}"
+}

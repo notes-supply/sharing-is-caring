@@ -6,7 +6,7 @@ There are three ways to reach the original.
 2. **From the browser's cache.** Without the service worker, a browser can reuse a redirect for a day. The answer is private and varies by `User-Agent`.
 3. **From the server.** A first click pays for a connection and a round trip. The server parses the path and returns an empty 307. It never waits for a post, a translation or a database.
 
-Links from the Reddit, SoundCloud and TikTok apps are the exception. The server has to follow one redirect to learn where they go.
+Links from the Reddit, SoundCloud and TikTok apps, and Google’s own short links and forwards, are the exception. The server has to follow one redirect to learn where they go.
 
 The builder keeps the author in X links, because `x.com/jack/status/20` opens directly while `x.com/i/status/20` redirects once more. Phones go straight to the mobile address of a site that would send them there anyway, such as YouTube.
 

@@ -94,13 +94,18 @@ priv fn video_id(id: view str) -> bool {
     id.len() == 11 && handle(id, 11, "-_")
 }
 
-priv fn youtube(id: view str, url: Url) -> Link fails { NotFound } {
-    require(video_id(id))?
+priv const YOUTUBE: str = "https://www.youtube.com/"
+priv const MUSIC: str = "https://music.youtube.com/"
+
+priv fn youtube(id: view str, url: Url, home: str) -> Link fails { NotFound } {
+    let list = id.strip_prefix("list=") ?? ""
+    require(video_id(id) || handle(list, 128, "_-"))?
     let link = Link {
         post: .YouTube("$id")
-        original: "https://www.youtube.com/watch?v=$id"
-        share_path: "/$id"
+        original: "$home${if list == "" { "watch?v=" } else { "playlist?" }}$id"
+        share_path: "/${if home == MUSIC { "ytm/" } else if list == "" { "" } else { "playlist?" }}$id"
     }
+    if list != "" { return link }
     let start = query(url.params, "t") ?? query(url.params, "start") ?? url.fragment.strip_prefix("#t=") ?? ""
     if (try moment(start)) is .Ok(seconds) {
         link.start_seconds = .Some(seconds)
@@ -117,10 +122,11 @@ priv fn youtube(id: view str, url: Url) -> Link fails { NotFound } {
     link
 }
 
-priv fn youtube_path(url: Url) -> Link fails { NotFound } {
+priv fn youtube_path(url: Url, home: str) -> Link fails { NotFound } {
     match (url.len(), url.at(0)) {
-        (1, "watch") => youtube(query(url.params, "v")?, url)?,
-        (2, "shorts" | "live" | "embed") => youtube(url.at(1), url)?,
+        (1, "watch") => youtube(query(url.params, "v")?, url, home)?,
+        (1, "playlist") => youtube("list=${query(url.params, "list")?}", url, home)?,
+        (2, "shorts" | "live" | "embed") => youtube(url.at(1), url, home)?,
         _ => fail NotFound {},
     }
 }

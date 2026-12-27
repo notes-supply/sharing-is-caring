@@ -116,11 +116,12 @@ priv fn percent_decode(text: view str) -> str fails { NotFound } {
     decoded
 }
 
-priv fn percent_encode(text: view str) -> str {
+priv fn percent_encode(text: view str, kept: view str = "/-_.~@") -> str {
     let bytes: [u8] = text
+    let plain: [u8] = kept
     let encoded = std.bytes.Bytes.with_capacity(bytes.len())
     for b in bytes {
-        if std.text.is_ascii_alnum(b) || b == '/' || b == '-' || b == '_' || b == '.' || b == '~' || b == '@' {
+        if std.text.is_ascii_alnum(b) || plain.any({ p => p == b }) {
             encoded.push_byte(b)
         } else {
             encoded.push_byte('%')

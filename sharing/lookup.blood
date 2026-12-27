@@ -16,6 +16,7 @@ pub fn entry(move found: Result<content.Preview, web.Refused>) -> content.Entry 
 }
 
 priv fn lookup(post: links.Post, mut stale: Option<links.Post>) -> Option<content.Preview> needs { Outside } {
+    if post is .Google(kind, key) { return .Some(google(kind, key)) }
     let key = "$post"
     let entry = saved(key) ?? {
         let fresh = entry(move try fetch(post))
@@ -59,6 +60,12 @@ priv fn fetch(post: links.Post) -> content.Preview needs { web.Upstream, x.Posts
             .GitHub(kind, path) => github.fetch(kind, path)?,
             .HuggingFace(kind, key) => hub.fetch(kind, key)?,
             .Research(site, id) => research.fetch(site, id)?,
+            .Google(kind, key) => google(kind, key),
         }
     }
+}
+
+priv fn google(kind: links.Google, key: str) -> content.Preview {
+    let sheet = page.google.Sheet.of(kind, key, "")
+    content.Preview { story: content.Story { title: sheet.title.clone(), text: words.dotted(sheet.facts) }, keep_s: DAY_S }
 }

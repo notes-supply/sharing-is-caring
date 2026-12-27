@@ -1,0 +1,97 @@
+namespace links
+
+priv fn opens(input: str, original: str) fails { NotFound } {
+    let link = Link.parse(input)?
+    assert link.original == original
+    assert Link.parse(link.share_path)? == link
+    assert Link.parse(link.original)? == link
+}
+
+test "a search keeps its words and tab, and loses the rest" {
+    let google = "https://www.google.com/search?q="
+    opens("https://www.google.com/search?q=blood+programming%20language&sca_esv=1&ei=a&gs_lp=x&sclient=gws-wiz", "${google}blood+programming+language")?
+    opens("https://www.google.se/search?q=c%2B%2B+%26+a/b%3F%23&udm=2&hl=sv", "${google}c%2B%2B+%26+a%2Fb%3F%23&udm=2")?
+    opens("google.co.uk/search?tbm=nws&q=malm%C3%B6", "${google}malm%C3%B6&tbm=nws")?
+    assert Link.parse("google.com/search?q=a+b&udm=2")?.share_path == "/google/a+b?udm=2"
+    for bad in ["google.com/search", "google.com/search?q=+", "google.com/search?q=..", "google.com", "google.evil.com/search?q=a", "notgoogle.com/search?q=a", "google.com/accounts"] {
+        assert (try Link.parse(bad)).is_err()
+    }
+}
+
+test "a place keeps its name, its spot and the number Google knows it by" {
+    let maps = "https://www.google.com/maps"
+    opens("https://www.google.com/maps/place/Jack+Baskin+Engineering/@37.0003791,-122.0657715,17z/data=!3m2!4b1!5s0x808e417502d57005:0x8580897e73d60a70!4m6!3m5!1s0x808e4174e0eafc51:0x13397e072d0f2a67!8m2!3d37.0003748!4d-122.0631966!16zL20vMGJwMG1k?entry=tts&g_ep=EgoyMDI0", "$maps/place/Jack+Baskin+Engineering/@37.0003748,-122.0631966,17z/data=!4m2!3m1!1s0x808e4174e0eafc51:0x13397e072d0f2a67")?
+    opens("https://www.google.com/maps/place/Rev.+E.J.+Motau+st,+Kudube/data=!4m2!3m1!1s0x1ebfc06ee282e2a9:0x843802deff256922!18m1!1e1?utm_source=mstt_1", "$maps/place/Rev.+E.J.+Motau+st,+Kudube/data=!4m2!3m1!1s0x1ebfc06ee282e2a9:0x843802deff256922")?
+    opens("https://www.google.com/maps/search/16.064556,+108.231402?entry=tts", "$maps/search/16.064556,+108.231402")?
+    opens("https://maps.google.com/?q=Turning+Torso,Malm%C3%B6", "$maps/search/Turning+Torso,Malm%C3%B6")?
+    opens("https://maps.google.se/maps?q=Torso&ftid=0x1:0x2&entry=gps", "$maps/place/Torso/data=!4m2!3m1!1s0x1:0x2")?
+    opens("https://www.google.com/maps/search/?api=1&query=Torso&query_place_id=ChIJ-a_1", "$maps/search/?api=1&query=Torso&query_place_id=ChIJ-a_1")?
+    opens("https://www.google.com/maps?cid=123&hl=en", "$maps?cid=123")?
+    let street = "/@34.016004,-118.4983231,3a,75y,104.54h,84.86t/data=!3m6!1e1!3m4!1sD157bZWIKOlooeGTIKCjxg!2e0!7i13312!8i6656"
+    opens("https://www.google.com/maps$street?shorturl=1", "$maps$street")?
+    opens("https://www.google.com/maps/@/data=!3m1!4b1!4m3!11m2!2sSVDLyabNQmGlS9pmt1EALg!3e3?entry=tts", "$maps/@/data=!3m1!4b1!4m3!11m2!2sSVDLyabNQmGlS9pmt1EALg!3e3")?
+    opens("https://www.google.com/maps/place/A/data=!4m2!3m1!1s0x1%3A0x2", "$maps/place/A/data=!4m2!3m1!1s0x1:0x2")?
+    opens("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=48.857832,2.295226&heading=-45&utm=1", "$maps/@?api=1&map_action=pano&viewpoint=48.857832,2.295226&heading=-45")?
+    opens("https://www.google.com/maps/@?api=1&map_action=map&center=-33.712,150.312&zoom=12", "$maps/@?api=1&map_action=map&center=-33.712,150.312&zoom=12")?
+    for bad in ["google.com/maps/@", "google.com/maps", "google.com/maps/d/viewer?mid=1", "google.com/maps/place/@1,2,3z", "/maps/place/%FF", "maps.google.evil.com/?q=a"] {
+        assert (try Link.parse(bad)).is_err()
+    }
+}
+
+test "directions keep their stops and way of travel" {
+    let dir = "https://www.google.com/maps/dir"
+    opens("https://www.google.com/maps/dir/Malm%C3%B6/Lund+C/@55.6,13.1,12z/data=!3m1!4b1!4m13!4m12!1m5!1m1!1s0x1:0x2!3e2?entry=ttu", "$dir/Malm%C3%B6/Lund+C/data=!4m2!4m1!3e2")?
+    opens("https://www.google.com/maps/dir//Lund/", "$dir//Lund")?
+    opens("https://www.google.com/maps/dir/?api=1&origin=A&destination=B&waypoints=C%7CD&travelmode=transit", "$dir/?api=1&origin=A&destination=B&waypoints=C%7CD&travelmode=transit")?
+    opens("https://www.google.com/maps/dir/?api=1&destination=QVB&destination_place_id=ChIJ_a-1&travelmode=two-wheeler&utm_source=x", "$dir/?api=1&destination=QVB&destination_place_id=ChIJ_a-1&travelmode=two-wheeler")?
+    opens("https://www.google.com/maps/dir/Malm%C3%B6//@55.6,13.1,12z", "$dir/?api=1&origin=Malm%C3%B6")?
+    opens("https://www.google.com/maps/dir/Lund//@55.6,13.1,12z/data=!4m2!4m1!3e2", "$dir/?api=1&origin=Lund&travelmode=walking")?
+    opens("https://www.google.com/maps/dir/A/B/data=!4m2!4m1!3e9", "$dir/A/B/data=!4m2!4m1!3e9")?
+    opens("https://www.google.com/maps/dir/?api=1&origin=Cafe+%7C+Bistro&destination=B", "$dir/?api=1&origin=Cafe+%7C+Bistro&destination=B")?
+    let far = "%E6%9D%B1".repeat(115)
+    assert (try Link.parse("google.com/maps/dir/?api=1&waypoints=$far%7C$far%7C$far%7C$far")).is_err()
+    let stop = "a".repeat(300)
+    opens("https://www.google.com/maps/dir/?api=1&destination=B&waypoints=$stop%7C$stop&avoid=tolls%7Cferries&dir_action=navigate", "$dir/?api=1&destination=B&waypoints=$stop%7C$stop&avoid=tolls%7Cferries&dir_action=navigate")?
+    opens("https://maps.google.com/maps?saddr=A&daddr=B", "$dir/A/B")?
+}
+
+test "a forward leads to the page behind it" {
+    assert Link.parse("https://www.google.com/url?sa=t&q=https://x.com/jack/status/20&ust=1")?.share_path == "/x/jack/20"
+    assert Link.parse("https://www.google.com/url?sa=t&q=&esrc=s&url=https%3A%2F%2Fgithub.com%2Fa%2Fb&usg=x")?.share_path == "/gh/a/b"
+    assert unwrapped("https://www.google.com/url?q=blood+language&url=https%3A%2F%2Fa.test%2F")? == "https://a.test/"
+    assert unwrapped("https://www.google.com/amp/s/a.test/story.php?id=1&amp_js_v=a6&usqp=mq&page=2")? == "https://a.test/story.php?id=1&page=2"
+    assert Link.parse("https://www.google.com/imgres?imgurl=a&imgrefurl=https%3A%2F%2Fgithub.com%2Fa%2Fb")?.share_path == "/gh/a/b"
+    assert Link.parse("https://www.google.com/amp/s/github.com/a/b")?.share_path == "/gh/a/b"
+    assert unwrapped("https://www.google.com/url?q=https%3A%2F%2Fblood-lang.org%2Fdocs%3Fa%3D1&sa=D")? == "https://blood-lang.org/docs?a=1"
+    for bad in [
+        "https://www.google.com/url?q=javascript:alert(1)", "https://www.google.com/url?q=https://a.test/%0Ab", "https://www.google.com/url?q=//a.test", "https://www.google.com/url?q=https://paypal.com@evil.test/",
+        "https://www.google.com/url?q=https%3A%2F%2Fgoogle.com%2Furl%3Fq%3Dhttps%3A%2F%2Fa.test", "https://a.test/url?q=https://b.test", "https://www.google.com/url",
+    ] {
+        assert (try unwrapped(bad)).is_err() && (try Link.parse(bad)).is_err()
+    }
+}
+
+test "links that only Google can open are asked about once" {
+    for (input, asked) in [
+        ("https://www.google.com/goto?url=CAESVwHEIk-_s3m09=&x=1", "https://www.google.com/goto?url=CAESVwHEIk-_s3m09="),
+        ("https://maps.app.goo.gl/2nWdWPR2gTpXpxqx6?g_st=ic", "https://maps.app.goo.gl/2nWdWPR2gTpXpxqx6"),
+        ("https://goo.gl/maps/1D9XfGXQ4YA2", "https://goo.gl/maps/1D9XfGXQ4YA2"),
+        ("https://www.google.com/url?q=https://maps.app.goo.gl/2nWdWPR2gTpXpxqx6&sa=D", "https://maps.app.goo.gl/2nWdWPR2gTpXpxqx6"),
+        ("https://share.google/25BJB34CoH9QKFUaE", "https://www.google.com/share.google?q=25BJB34CoH9QKFUaE"),
+    ] {
+        let short = Short.parse(input)?
+        assert short.site == "Google"
+        assert short.url == asked
+    }
+    for bad in ["https://www.google.com/goto?url=a%2Fb", "https://share.google/a/b", "https://goo.gl/abc"] { assert (try Short.parse(bad)).is_err() }
+}
+
+test "YouTube Music stays YouTube Music" {
+    opens("https://music.youtube.com/watch?v=lYBUbBu4W08&si=abc&t=43", "https://music.youtube.com/watch?v=lYBUbBu4W08&t=43s")?
+    opens("https://music.youtube.com/playlist?list=OLAK5uy_k7w3N1K60Mn1cRzZz3t-4Z9zBSzmT-amc&si=x", "https://music.youtube.com/playlist?list=OLAK5uy_k7w3N1K60Mn1cRzZz3t-4Z9zBSzmT-amc")?
+    opens("https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI", "https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI")?
+    let link = Link.parse("https://music.youtube.com/watch?v=lYBUbBu4W08")?
+    assert link.share_path == "/ytm/lYBUbBu4W08"
+    assert link.site() == "YouTube Music"
+    assert link.into_destination("iPhone") == "https://music.youtube.com/watch?v=lYBUbBu4W08"
+}

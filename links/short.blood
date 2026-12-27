@@ -10,7 +10,8 @@ pub struct Short {
 
 pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
     let (text, languages) = parse_input(input)?
-    let address = without_slash(text)
+    let inside = unwrapped(text) ?? text.to_owned()
+    let address = without_slash(inside)
     let parts = split(path_of(address), '/')
     let (host, url) = Url.new(address, parts).host()
     let name = without_www(host)
@@ -21,6 +22,16 @@ pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
         ("tiktok.com" | "m.tiktok.com", 2, "t") if handle(last, 32, "") => ("TikTok", "www.tiktok.com/t/$last"),
         (_, 4, "r") if is_reddit(name) && url.at(2) == "s" && handle(second, 24, "_") && handle(last, 32, "-_") => {
             ("Reddit", "www.reddit.com/r/$second/s/$last")
+        }
+        ("maps.app.goo.gl" | "share.google", 1, _) if handle(last, 40, "-_") => {
+            ("Google", if name == "share.google" { "www.google.com/share.google?q=$last" } else { "$name/$last" })
+        }
+        ("goo.gl", 2, "maps") if handle(last, 40, "-_") => ("Google", "goo.gl/maps/$last"),
+        (_, 1, "goto" | "share.google") if is_google(name) => {
+            let key = if last == "goto" { "url" } else { "q" }
+            let token = query(url.params, key)?
+            require(handle(token, 2_000, "-_="))?
+            ("Google", "www.google.com/$last?$key=$token")
         }
         _ => fail NotFound {},
     }

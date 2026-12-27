@@ -3,7 +3,7 @@ namespace sharing
 priv const MOST_SENT: u64 = 64 * 1024
 priv const MOST_LINKS: u64 = 25
 priv const LINKS_MS: u64 = 8_000
-priv const SITES: str = "X, Instagram, TikTok, YouTube, Bluesky, Reddit, SoundCloud, GitHub, Hugging Face, arXiv and other papers, Internet Archive, Claude and ChatGPT"
+priv const SITES: str = "X, Instagram, TikTok, YouTube, Bluesky, Reddit, SoundCloud, Google, GitHub, Hugging Face, arXiv and other papers, Internet Archive, Claude and ChatGPT"
 priv const OPEN: [(str, str); 4] = [
     ("Access-Control-Allow-Origin", "*"),
     ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
@@ -16,7 +16,7 @@ priv struct Ask { url: Option<str> = .None, urls: Option<Vec<str>> = .None, lang
 
 priv struct Call { urls: Vec<str> = [], languages: Vec<str> = [], is_list: bool = false, is_text: bool = false }
 
-priv struct Trouble { status: u16, code: str, message: str, hint: str }
+priv struct Trouble { status: u16, code: str, message: str, hint: str, address: str = "" }
 
 priv fn trouble(status: u16, code: str, message: str, hint: str = "") -> Trouble {
     Trouble { status, code: "$code", message: "$message", hint: "$hint" }
@@ -117,8 +117,11 @@ priv fn link_of(v: Visit, raw: str, languages: Vec<str>) -> links.Link needs { O
     let input = if v.origin != "" && ours.starts_with("/") { ours } else { raw.clone() }
     if input.len() > links.LIMIT { fail trouble(413, "too_large", "A link can be at most ${links.LIMIT} bytes long.") }
     let wanted = if languages.is_empty() { input.clone() } else { "/${std.text.join(languages, ",")}/${input.strip_prefix("/") ?? input}" }
-    let found = try find(wanted)
-    if found is .Ok(link) { return link.clone() }
+    let found = try seek(wanted)
+    if found is .Ok(.Known(link)) { return link.clone() }
+    if found is .Ok(.Address(address)) {
+        fail Trouble { address: address.clone(), ..trouble(400, "no_preview", "We have no preview for the page behind that link.", "Its clean link is $address") }
+    }
     if !languages.is_empty() && (try links.Link.parse(input)).is_ok() {
         fail trouble(400, "languages", "That link can't be translated into ${std.text.join(languages, ", ")}.", "Send one or two codes from /languages.txt.")
     }
@@ -128,12 +131,21 @@ priv fn link_of(v: Visit, raw: str, languages: Vec<str>) -> links.Link needs { O
     fail trouble(400, "unsupported_url", "We can't share that link yet.", "We know $SITES.")
 }
 
+priv fn plainly(address: str) -> json.Object {
+    let out = json.Object.new()
+    out.text("url", address)
+    out.text("original", address)
+    if (try std.url.parse(address)) is .Ok(page) { out.text("site", page.host) }
+    out.list("languages", [])
+    out
+}
+
 priv fn describe(v: Visit, link: links.Link) -> json.Object {
     let url = "${v.origin}${link.share_path}"
     let out = json.Object.new()
     out.text("url", url)
     out.text("original", link.original)
-    out.text("site", link.post.site())
+    out.text("site", link.site())
     out.list("languages", [json.quoted(language.code) for language in link.languages])
     out
 }
@@ -145,7 +157,12 @@ priv fn linked(v: Visit, call: Call) -> Answer needs { Outside } fails { Trouble
 }
 
 priv fn one(v: Visit, call: Call) -> Answer needs { Outside } fails { Trouble } {
-    let link = link_of(v, call.urls[0], call.languages)?
+    let link = link_of(v, call.urls[0], call.languages) catch {
+        why => {
+            if why.address == "" { fail why }
+            return if call.is_text { plain(200, "${why.address}\n") } else { json_answer(200, plainly(why.address)) }
+        }
+    }
     if call.is_text { return plain(200, "${v.origin}${link.share_path}\n") }
     let out = describe(v, link)
     let next = ""
@@ -163,6 +180,11 @@ priv fn every(v: Visit, call: Call) -> Answer needs { Outside } {
                 items.push(describe(v, link).done())
             }
             .Err(why) => {
+                if why.address != "" {
+                    lines.push(why.address.clone())
+                    items.push(plainly(why.address).done())
+                    continue
+                }
                 lines.push(raw.clone())
                 let out = json.Object.new()
                 out.text("original", raw)

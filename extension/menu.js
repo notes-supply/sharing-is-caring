@@ -1,4 +1,4 @@
-import { shorten } from './parser.js'
+import { shorten, whole } from './parser.js'
 
 const site = 'https://sharing.sh'
 let queue = Promise.resolve()
@@ -23,9 +23,9 @@ async function share(link) {
   try {
     const path = await shorten(link, site)
     if (!path) return show('N/A', 'Unsupported link')
-    await copy(site + path)
+    await copy(whole(site, path))
     show('✓', 'Sharing link copied')
-    fetch(site + '/preview', { method: 'POST', body: path, credentials: 'omit' }).catch(() => {})
+    if (path.startsWith('/')) fetch(site + '/preview', { method: 'POST', body: path, credentials: 'omit' }).catch(() => {})
   } catch {
     show('!', 'Could not copy this link')
   }

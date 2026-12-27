@@ -48,7 +48,9 @@ pub fn without_preview(v: Visit) -> Answer {
 
 priv fn original(v: Visit) -> str fails { std.NotFound } {
     if (try links.Link.parse(v.path)) is .Ok(link) { return link.into_destination(v.agent) }
-    links.Short.parse(v.path)?.url
+    let short = links.Short.parse(v.path)?
+    if short.url.starts_with("https://www.google.com/") { fail std.NotFound {} }
+    short.url
 }
 
 pub fn answer(v: Visit) -> Answer needs { Outside } {
@@ -78,10 +80,17 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
     }
     if v.body.len() > links.LIMIT { return plain(413, "Invalid request body.") }
     let sent = std.text.from_utf8_slice(v.body) ?? return plain(400, "Invalid request body.")
-    let link = find(if posted { sent } else { v.path }) catch {
+    let found = seek(if posted { sent } else { v.path }) catch {
         why => {
             if why is .Missing { return plain(if posted { 400 } else { 404 }, "Unsupported post URL.") }
             return without_preview(v)
+        }
+    }
+    let link = match found {
+        .Known(link) => link.clone(),
+        .Address(address) => {
+            if route == "/link" { return plain(200, address) }
+            return plain(404, "Unsupported post URL.")
         }
     }
     if route == "/link" { return plain(200, link.share_path) }
@@ -101,10 +110,6 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
     let kind = if posted && !is_window { "application/json" } else { "text/html; charset=utf-8" }
     let headers: Vec<(str, str)> = [("Vary", if posted { "Accept" } else { "User-Agent" }), ("Cache-Control", "$FORGET"), ("Content-Type", kind)]
     Answer { status: 200, headers, body: std.bytes.of_str(shown) }
-}
-
-priv fn find(input: str) -> links.Link needs { web.Upstream, web.Cache } fails { web.Refused } {
-    links.Link.parse(input) ?? resolve(links.Short.parse(input) ?? fail .Missing)?
 }
 
 priv fn card(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outside } {

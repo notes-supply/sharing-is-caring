@@ -16,11 +16,12 @@ pub enum Post {
     Reddit(str)
     Research(Research, str)
     TikTok(str)
+    Google(Google, str)
 }
 
 pub fn Post.can_translate(post: Post) -> bool {
     match post {
-        .GitHub(_, _) => false,
+        .GitHub(_, _) | .Google(_, _) => false,
         .HuggingFace(hub, _) => hub is .Post | .Blog,
         _ => true,
     }
@@ -39,6 +40,8 @@ pub fn Post.site(post: Post) -> str {
         .Reddit(_) => "Reddit",
         .Research(research, _) => research.site(),
         .TikTok(_) => "TikTok",
+        .Google(.Search, _) => "Google Search",
+        .Google(.Map, _) => "Google Maps",
     }
 }
 
@@ -60,10 +63,14 @@ pub fn Link.parse(input: view str) -> Link from {} fails { NotFound } {
     link
 }
 
+pub fn Link.site(link: Link) -> str {
+    if link.original.starts_with(MUSIC) { "YouTube Music" } else { link.post.site() }
+}
+
 pub fn Link.into_destination(move link: Link, user_agent: view str) -> str from {} {
     let phone = ["Android", "iPhone", "iPod"].any { token => user_agent.contains(token) }
     let mobile = match link.post {
-        .YouTube(_) => phone || user_agent.contains("iPad"),
+        .YouTube(_) => !link.original.starts_with(MUSIC) && (phone || user_agent.contains("iPad")),
         .SoundCloud(_) => phone,
         _ => false,
     }
@@ -109,6 +116,10 @@ priv fn route(input: view str) -> Link fails { NotFound } {
         (3, "tt", user) if !is_route(user) => tiktok(user, "video", third)?,
         (4, "tt", user) if third == "photo" && !is_route(user) => tiktok(user, third, url.at(3))?,
         (3, user, "video" | "photo") if user.starts_with("@") => tiktok_path(url)?,
+        (2, "ytm", id) => youtube(id, url, MUSIC)?,
+        (2, "google", _) => google_search("q=$second&${url.params}")?,
+        (_, "maps", "place" | "search" | "dir") | (1, "maps", _) => google_map(url.skip(1))?,
+        (_, "maps", view) if view.starts_with("@") => google_map(url.skip(1))?,
         (_, "gh", _) => github(url.skip(1), true)?,
         (_, "gist", _) => gist(url.skip(1))?,
         (2, "x", id) => x("i", id, "")?,
@@ -131,8 +142,9 @@ priv fn route(input: view str) -> Link fails { NotFound } {
         (2, "rd", id) => reddit(id, "")?,
         (4, "rd", id) if third == "comment" => reddit(id, url.at(3))?,
         (2, "r", code) => instagram("reel", code, url.params)?,
-        (1, "watch", _) | (2, "shorts" | "live" | "embed", _) => youtube_path(url)?,
-        (1, id, _) if video_id(id) => youtube(id, url)?,
+        (1, "watch", _) | (2, "shorts" | "live" | "embed", _) => youtube_path(url, YOUTUBE)?,
+        (1, "playlist", _) => youtube_path(url, YOUTUBE)?,
+        (1, id, _) if video_id(id) => youtube(id, url, YOUTUBE)?,
         (4, "profile", actor) if third == "post" => bluesky(actor, url.at(3))?,
         (n, _, "status" | "statuses") if n > 2 => x_path(url)?,
         (4, "i", "web") if third == "status" => x_path(url)?,
@@ -158,11 +170,14 @@ priv fn platform(host: view str, url: Url) -> Link fails { NotFound } {
         ("x.com" | "twitter.com" | "mobile.twitter.com" | "mobile.x.com", _, _) => x_path(url)?,
         ("fixupx.com" | "fixvx.com" | "vxtwitter.com" | "fxtwitter.com", _, _) => x_path(url)?,
         ("instagram.com" | "ddinstagram.com" | "uuinstagram.com", _, _) => instagram_path(url)?,
-        ("youtu.be", 1, id) => youtube(id, url)?,
-        ("youtube.com" | "m.youtube.com" | "music.youtube.com" | "youtube-nocookie.com", _, _) => youtube_path(url)?,
+        ("youtu.be", 1, id) => youtube(id, url, YOUTUBE)?,
+        ("youtube.com" | "m.youtube.com" | "youtube-nocookie.com", _, _) => youtube_path(url, YOUTUBE)?,
+        ("music.youtube.com", _, _) => youtube_path(url, MUSIC)?,
         ("tiktok.com" | "m.tiktok.com", _, _) => tiktok_path(url)?,
         ("soundcloud.com" | "m.soundcloud.com", _, _) => soundcloud(url)?,
         ("redd.it", 1, id) => reddit(id, "")?,
+        _ if is_google(name) => google(name, url)?,
+        _ if name.starts_with("maps.google.") => google(name, url)?,
         _ if is_reddit(name) => reddit_path(url)?,
         ("bsky.app" | "fxbsky.app", 4, "profile") if third == "post" => bluesky(second, url.at(3))?,
         ("claude.ai", 2, "artifact") => shared(.Artifact, second)?,
