@@ -708,6 +708,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "age": {
+            "type": "string",
+            "description": "How long ago it was posted, such as `3 weeks ago`, when the source gives no exact date."
+          },
           "media": {
             "type": "array",
             "items": {

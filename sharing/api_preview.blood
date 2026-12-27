@@ -42,6 +42,7 @@ priv fn content.Story.write(story: content.Story, mut out: json.Object) {
     if story.published is .Some(seconds) {
         out.text("published", std.time.format_rfc3339(std.time.Timestamp { ns: seconds * 1_000_000_000 }))
     }
+    out.text("age", story.age)
     out.list("media", [piece(media) for media in story.media])
     let counts = json.Object.new()
     for (key, count) in [

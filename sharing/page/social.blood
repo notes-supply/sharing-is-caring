@@ -39,7 +39,7 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
         media = quote.story.media.clone()
     }
     let length = if is_slack { page.slack.video_length(media) } else { "" }
-    let stats = words.dotted([length, page.counts_line(post.link.post, story.counts, is_slack)])
+    let stats = words.dotted([length, page.counts_line(post.link.post, story.counts, is_slack), story.age.clone()])
     let budget = if is_slack { SLACK_DESCRIPTION_BYTES } else { DESCRIPTION_BYTES }
     let room = budget.saturating_sub(stats.len() + 2)
     let above = context(post.story, post.reply_to, room / 3)
@@ -136,7 +136,7 @@ priv fn accent(post: links.Post) -> u32 {
         .Shared(.Artifact, _) | .Shared(.PublishedArtifact, _) => 0xd97757,
         .Shared(_, _) => 0x10a37f,
         .X(_) => 0x1d9bf0,
-        .YouTube(_) => 0xff0033,
+        .YouTube(_) | .YouTubePost(_) => 0xff0033,
         .Instagram(_) => 0xe1306c,
         .Bluesky { .. } => 0x1185fe,
         .Reddit(_) => 0xff4500,

@@ -139,12 +139,12 @@ priv fn header(post: page.social.Post) -> str {
 }
 
 priv fn quote_block(quote: content.Quote, text: str) -> str {
-    let (name, by) = byline(quote.story, quote.url, "Post")
+    let (name, by) = byline(quote.story, quote.url, if quote.url.starts_with("https://www.youtube.com/") { "Watch" } else { "Post" })
     let author = words.dotted([words.joined([">>> **$name**", by], "  "), ago(quote.story)])
     words.joined([author, if quote.story.text == "" { "" } else { "$text" }], "\n")
 }
 
-priv fn ago(story: content.Story) -> str { if story.published is .Some(time) { "<t:$time:R>" } else { "" } }
+priv fn ago(story: content.Story) -> str { if story.published is .Some(time) { "<t:$time:R>" } else { story.age.clone() } }
 
 priv fn byline(story: content.Story, url: str, action: str) -> (str, str) {
     let title = words.excerpt(story.title, 200, 1)
