@@ -56,15 +56,19 @@ priv fn located(key: str, sheet: page.google.Sheet, name: str, hint: Option<cont
     if numbers(exact) is .Some((lat, lng)) { return .Some(content.Place { stops: [content.Stop.at(name, lat, lng)], zoom_tenths }) }
     let near = hint?
     let (_, address) = words.cut(sheet.title, ", ")
+    let middle = near.clone()
     if page is .Some(known) && known.spot is .Some(spot) {
-        let reach = if address == "" { CITY_KM } else if has_digit(address) { SAME_KM } else { NEAR_KM }
-        let shown = if spot.km_to(near) < SAME_KM { zoom_tenths } else { std.num.min(zoom_tenths, ROUGH_ZOOM) }
-        if spot.km_to(near) < reach { return .Some(content.Place { stops: [content.Stop { name: "$name", ..spot.clone() }], zoom_tenths: shown }) }
+        let km = spot.km_to(near)
+        if km < SAME_KM { middle = spot.clone() }
+        if !has_digit(address) && km < if address == "" { CITY_KM } else { NEAR_KM } {
+            return .Some(content.Place { stops: [content.Stop { name: "$name", ..spot.clone() }], zoom_tenths: if km < SAME_KM { zoom_tenths } else { std.num.min(zoom_tenths, ROUGH_ZOOM) } })
+        }
         if address == "" { return .None }
     }
-    let hit = if (try addressed(sheet.title, name, address, near)) is .Ok(.Some(stop)) { stop.clone() } else { near.clone() }
-    let is_rough = hit == near
-    .Some(content.Place { stops: [content.Stop { name: "$name", ..hit }], zoom_tenths: if is_rough { ROUGH_ZOOM } else { zoom_tenths }, is_rough })
+    if (try addressed(sheet.title, name, address, near)) is .Ok(.Some(stop)) {
+        return .Some(content.Place { stops: [content.Stop { name: "$name", ..stop.clone() }], zoom_tenths })
+    }
+    .Some(content.Place { stops: [content.Stop { name: "$name", ..middle }], zoom_tenths: ROUGH_ZOOM, is_rough: true })
 }
 
 priv fn addressed(title: str, name: str, address: str, near: content.Stop) -> Option<content.Stop> needs { web.Upstream } fails { web.Refused } {

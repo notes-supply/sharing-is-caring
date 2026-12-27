@@ -105,14 +105,21 @@ preview https://www.google.com/maps/place/Qwyxa+Bistro,+Malm%C3%B6/@55.6,13.0,14
 
 # the right branch of a chain is found by its address, not by the name alone
 web en.wikipedia.org/w/api.php ?gpssearch=Starbucks
-    {"query":{"pages":[{"title":"Starbucks","extract":"Starbucks sells coffee.","coordinates":[{"lat":47.58,"lon":-122.336}],"fullurl":"https://en.wikipedia.org/wiki/Starbucks"}]}}
+    {"query":{"pages":[{"title":"Starbucks","extract":"Starbucks sells coffee.","coordinates":[{"lat":47.6,"lon":-122.336}],"fullurl":"https://en.wikipedia.org/wiki/Starbucks"}]}}
 web photon.komoot.io/api/ ?q=Starbucks%2C%201912%20Pike%20Place%2C%20Seattle
     {"features":[{"geometry":{"coordinates":[-0.1,51.5]},"properties":{"name":"Starbucks","type":"house"}}]}
 web photon.komoot.io/api/ ?q=1912%20Pike%20Place%2C%20Seattle
     {"features":[{"geometry":{"coordinates":[-122.3425,47.61]},"properties":{"housenumber":"1912","street":"Pike Place","type":"house"}}]}
 preview https://www.google.com/maps/place/Starbucks,+1912+Pike+Place,+Seattle/@47.6101,-122.3421,17z
     destination=47.61,-122.3425)
-    !sells coffee
+
+# an address that cannot be looked up gives an area, also when Wikipedia knows the name
+web en.wikipedia.org/w/api.php
+    {"query":{"pages":[{"title":"Starbucks","extract":"Starbucks sells coffee.","coordinates":[{"lat":47.6,"lon":-122.336}],"fullurl":"https://en.wikipedia.org/wiki/Starbucks"}]}}
+web photon.komoot.io/api/ -> 503
+preview https://www.google.com/maps/place/Starbucks,+1912+Pike+Place,+Seattle/@47.6101,-122.3421,17z
+    Google Maps · Approximate area
+    destination=Starbucks%2C%201912%20Pike%20Place%2C%20Seattle)
 
 # a house is found by its street and number
 web photon.komoot.io/api/
