@@ -6,18 +6,41 @@ priv fn seen(input: str, story: content.Story, details: content.GitHub) -> str f
     render(reading, content.Preview { story: story.clone(), extra: .GitHub(details.clone()) }, details)
 }
 
-test "a long comment fills the message, any other text stays short" {
+test "a long text fills the message" {
+    let details = content.GitHub { repo: "a/b", context: "Pull request #1", state: .Some(.Open) }
+    details.pull = .Some(content.Pull { number: "1", base: "main", head: "fix" })
+    for title in ["Fix it", "🐛 Fix it", "修".repeat(256)] {
+        for text in ["a*b_<c> ", "word ", "正文 "] {
+            let story = content.Story { title: "$title", handle: .Some("@ada"), text: text.repeat(1_000) }
+            let shown = seen("/gh/a/b/pr/1", story, details)?
+            assert shown.len() <= page.MAX_BYTES
+            assert shown.len() > page.MAX_BYTES - 200
+            assert shown.contains("main ← fix")
+            assert shown.contains("… [Read full post](https://github.com/a/b/pull/1)")
+        }
+    }
+    details.facts = [content.Fact { text: "a long label number $i" } for i in 0u64..100]
+    assert seen("/gh/a/b/pr/1", content.Story { title: "Fix it", text: "word ".repeat(500) }, details)?.contains("word word")
+    assert seen("/gh/a/b/pr/1", content.Story { title: "修".repeat(256), text: "word ".repeat(500) }, details)?.contains("word word")
+}
+
+test "pictures and videos follow the text, as many as Discord takes" {
     let story = content.Story { title: "Fix it", handle: .Some("@ada"), text: "word ".repeat(500) }
     let details = content.GitHub { repo: "a/b", context: "Pull request #1", state: .Some(.Open) }
-    let short = seen("/gh/a/b/pr/1", story, details)?
-    assert short.contains(page.display("${"word ".repeat(94)}word…"))
-    assert short.contains("/card/v6/discord/gh/a/b/pr/1.png?r=")
-    details.comment = .Some(.Reply)
-    story.text = "a*b_<c> ".repeat(500)
-    let shown = seen("/gh/a/b/pr/1", story, details)?
-    assert shown.len() <= page.MAX_BYTES
-    assert shown.len() > page.MAX_BYTES - 200
-    assert shown.contains("… [Read full post](https://github.com/a/b/pull/1)")
+    details.attached = [
+        content.Media { image: "https://s.test/swim.gif", alt: "It swims" }
+        content.Media { image: "", video: .Some("https://s.test/film") }
+    ]
+    let few = seen("/gh/a/b/pr/1", story, details)?
+    assert few.contains(page.gallery([page.picture("https://s.test/swim.gif", "It swims"), page.picture("https://s.test/film")]))
+    assert few.contains("/card/v7/discord/gh/a/b/pr/1.png?r=")
+    assert !few.contains("View all")
+    details.attached = [content.Media { image: "https://s.test/$i/${"a".repeat(300)}.png" } for i in 0u64..12]
+    let many = seen("/gh/a/b/pr/1", story, details)?
+    assert many.len() <= page.MAX_BYTES
+    assert many.contains("https://s.test/3/")
+    assert many.contains("[View all 12 items](https://github.com/a/b/pull/1)")
+    assert many.contains("word word")
 }
 
 test "a title the card cannot draw is written out" {

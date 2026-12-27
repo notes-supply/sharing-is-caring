@@ -1,23 +1,24 @@
 # saved pages give full previews
 saved github.json
 preview https://github.com/tokio-rs/axum/pull/2435
-    tokio-rs/axum · Pull request #2435 · Merged · @takkuumi · Upgrade tokio-tungstenite to 0.21 · 17 Dec 2023\nmain ← ws\nMotivation\nAxum dependencies http 1.0.0
-    +5 −3 · 4 files · 3 commits · 6 comments
+    tokio-rs/axum · Pull request #2435 · Merged · @takkuumi · Upgrade tokio-tungstenite to 0.21 · 17 Dec 2023\nmain ← ws\n\nMerged by @davidpdrsn · +5 −3 · 4 files · 3 commits · 6 comments\nMotivation\nAxum dependencies http 1.0.0
+    21.0 CHANGELOG, They had upgrade http to 1.0.0.\n
 preview https://github.com/BurntSushi/ripgrep/issues/1000
-    BurntSushi/ripgrep · Issue #1000 · Completed · @infinity0 · Release a new version · 3 Aug 2018\nHi, please release
-    question · 8 comments
+    BurntSushi/ripgrep · Issue #1000 · Completed · @infinity0 · Release a new version · 3 Aug 2018\nquestion · 8 comments\nHi, please release
 preview https://github.com/rust-lang/rust/issues/44930
     Issue #44930 · Completed · @aturon · Tracking issue for RFC 2137
     29 Sep 2017
-    A-FFI · B-RFC-approved · 170 comments
+    A-FFI · B-RFC-approved · B-unstable · 170 comments
+    Steps:\n✅ Implement the RFC
 preview https://github.com/tokio-rs/axum/pull/2244#discussion_r1341618452
-    @waynr · axum/src/json.rs · line 157 · 29 Sep 2023\nOkay, fair enough.\n\n+    ///\n+    /// An example where
-    +    /// bytes.
+    @waynr · axum/src/json.rs · line 157 · 29 Sep 2023\n+    ///\n+    /// An example where
+    +    /// bytes.\nOkay, fair enough.
 preview https://github.com/rust-lang/rust/pull/109999#discussion_r1159682196
     rust-lang/rust · Comment on #109999 · @m-ou-se · compiler/rustc_session/src/options.rs · 6 Apr 2023\nIs it a problem to just keep
 preview https://github.com/microsoft/TypeScript/pull/66041#discussion_r5023816927
-    Comment on #66041 · @Copilot · tsc/internal/ls/autoimport/import_adder.go · line 390 · 22 Dec 2026\nFor a renamed re-export (Internal as Person), the direct
+    Comment on #66041 · @Copilot · tsc/internal/ls/autoimport/import_adder.go · line 390 · 22 Dec 2026\n
     +\t\t\t\treturn false
+    \nFor a renamed re-export (Internal as Person), the direct
 preview https://github.com/react/react/pull/28643#pullrequestreview-1960762302
     react/react · Pull request #28643 · @kassens · Approved · 26 Mar 2024
 preview https://github.com/sindresorhus
@@ -30,8 +31,7 @@ preview https://github.com/vercel/next.js/releases/tag/v16.0.0-canary.1
 preview https://github.com/torvalds/linux/releases/tag/v6.9
     torvalds/linux · Tag · v6.9\nLinux 6.9
 preview https://github.com/orgs/community/discussions/5272
-    Discussion #5272 · @mik2 · Show tags in network graph · 24 Aug 2021\nThe network graph view
-    Answered · 1 comment
+    Discussion #5272 · @mik2 · Show tags in network graph · 24 Aug 2021\nAnswered · 1 comment\nThe network graph view
 preview https://github.com/tokio-rs/axum/commit/2f585ac9b770360c32da28d02f4460d1706419ed
     Commit 2f585ac · @takkuumi · Upgrade tokio-tungstenite to 0.21 (#2435) · 18 Dec 2023\n
     +- **change:** Update tokio-tungstenite to 0.21
@@ -46,13 +46,14 @@ preview https://github.com/swiftlang/swift/tree/release/5.10/docs
     swiftlang/swift · release/5.10 · docs/\nABI/\nCppInteroperability/
     117 entries
 preview https://gist.github.com/karpathy/a4166c7fe253700972fcbc77e4ea32c5
-    karpathy · Gist · pg-pong.py · Lines 1–12 of 20 · 30 May 2016\nTraining a Neural Network
+    karpathy · Gist · pg-pong.py · Lines 1–12 of 20 · 30 May 2016\n
+    \nTraining a Neural Network
     import numpy as np
 
 # a repository says what it is and links its tabs
 saved github.json
 preview https://github.com/rust-lang/rust
-    -# GitHub · Apache-2.0 · MIT\n**[rust-lang/rust](https://github.com/rust-lang/rust)**\n[https://sharing.sh/card/v6/gh/rust-lang/rust.png
+    -# GitHub · Apache-2.0 · MIT\n**[rust-lang/rust](https://github.com/rust-lang/rust)**\n[https://sharing.sh/card/v7/gh/rust-lang/rust.png
     rust-lang/rust\nEmpowering everyone
     122K stars · 16.2K forks · 7.2K contributors · 1.6K watchers · Apache-2.0 · MIT · Rust 90.8% · HTML 6.2%
     160 releases · 352.9K commits · 5K+ open issues · 1.6K open PRs
@@ -68,6 +69,19 @@ asks 1 github.com/tokio-rs/axum/pull/2435/page_data/diffstat
 asks 1 github.com/tokio-rs/axum/pull/2435/page_data/header
 asks 1 github.com/tokio-rs/axum/pull/2435/page_data/tab_counts
 asks 4
+
+# the pictures, GIFs and videos of a pull request follow its text
+web github.com/tokio-rs/axum/pull/2435/page_data/description
+    {"bodyHtml": "<h2>What changed</h2>\n<p>Mobs can swim.</p>\n<h2>Type</h2>\n<ul>\n<li class='task-list-item'><input type='checkbox' class='task-list-item-checkbox'> Bug fix</li>\n<li class='task-list-item'><input type='checkbox' class='task-list-item-checkbox' checked=''> Feature</li>\n</ul>\n<p><a href='https://raw.githubusercontent.com/a/b/media/swim.gif'><img src='https://raw.githubusercontent.com/a/b/media/swim.gif' alt='It swims'></a></p>\n<a href='https://ci.test'><img src='https://raw.githubusercontent.com/a/b/main/badge.png'></a><details open class='details-reset'><summary><span>Recording.mov</span></summary><video src='https://private-user-images.githubusercontent.com/7/731067675-8d792555-b2d3-4379-8c31-d5eaef681e30.mov?jwt=a.b'></video></details>"}
+saved github.json
+preview https://github.com/tokio-rs/axum/pull/2435
+    Mobs can swim.\n\nType\n⬜ Bug fix\n✅ Feature\n[https://raw.githubusercontent.com/a/b/media/swim.gif] It swims\n[https://github.com/user-attachments/assets/8d792555-b2d3-4379-8c31-d5eaef681e30]\n[Pull request #2435]
+    !Recording
+    !badge
+slack /gh/tokio-rs/axum/pr/2435
+    ~og:image https://sharing.sh/card/ … og:image https://raw.githubusercontent.com/a/b/media/swim.gif\nog:image:alt It swims
+    ✅ Feature
+    !og:video
 
 # a link that GitHub redirects shows the page where it ends
 web github.com/tokio-rs/axum/issues/2435 Accept:text/html -> 302 https://github.com/tokio-rs/axum/pull/2435
@@ -87,6 +101,14 @@ preview https://github.com/swiftlang/swift/blob/release/5.10/docs
     docs/\nABI/
 preview https://github.com/old/axum/pull/2435/files
     Pull request #2435 · Files · axum/CHANGELOG.md
+
+# a review with nothing but a picture is still the review
+web github.com/tokio-rs/axum/pull/2435/partials/reviews/8
+    <div id="pullrequestreview-8"><a class="author" href="/ada">ada</a> reviewed <relative-time datetime="2024-01-01T00:00:00Z"></relative-time><div class="markdown-body"><p><a href="https://raw.githubusercontent.com/a/b/m/x.png"><img src="https://raw.githubusercontent.com/a/b/m/x.png"></a></p></div></div>
+saved github.json
+preview https://github.com/tokio-rs/axum/pull/2435#pullrequestreview-8
+    Pull request #2435 · @ada · Review
+    [https://raw.githubusercontent.com/a/b/m/x.png]
 
 # a card shows what was found, whatever the link asked for
 web github.com/tokio-rs/axum/pull/2435/partials/reviews/7
@@ -126,5 +148,22 @@ web github.com/tokio-rs/axum/pull/2435/page_data/diffstat -> 503
 web github.com/tokio-rs/axum/pull/2435/page_data/tab_counts -> 503
 saved github.json
 preview https://github.com/tokio-rs/axum/pull/2435
-    ] tokio-rs/axum · Pull request #2435 · Merged · @takkuumi · Upgrade tokio-tungstenite to 0.21 · 17 Dec 2023\nmain ← ws\n\n3 commits
+    ] tokio-rs/axum · Pull request #2435 · Merged · @takkuumi · Upgrade tokio-tungstenite to 0.21 · 17 Dec 2023\nmain ← ws\n\nMerged by @davidpdrsn · 3 commits
     !6 comments
+
+# a closed ticket says who closed it, and how
+web github.com/BurntSushi/ripgrep/issues/1000 Accept:application/json
+    {"payload":{"issueViewerRoute":{"data":{"repository":{"issue":{"title":"Release","state":"CLOSED","stateReason":"COMPLETED","bodyHTML":"","events":[{"__typename":"ClosedEvent","databaseId":9,"actor":{"login":"BurntSushi"},"stateReason":"COMPLETED","closer":{"number":7,"repository":{"name":"ripgrep","owner":{"login":"BurntSushi"}}}},{"__typename":"ClosedEvent","databaseId":5,"actor":{"login":"early"},"closer":null}]}}}}}}
+web github.com/a/b/issues/1 Accept:application/json
+    {"payload":{"issueViewerRoute":{"data":{"repository":{"issue":{"title":"Dark mode","state":"CLOSED","stateReason":"NOT_PLANNED","bodyHTML":"","events":[{"__typename":"ClosedEvent","databaseId":3,"actor":{"login":"early"},"closer":null},{"__typename":"ClosedEvent","databaseId":4,"actor":{"login":"ada"},"stateReason":"NOT_PLANNED","closer":null}]}}}}}}
+web github.com/a/b/pull/2/page_data/header
+    {"pullRequest":{"title":"Light mode","state":"CLOSED","closedTime":"2026-01-02T00:00:00Z","baseBranch":"main","headBranch":"sun","mergedBy":null}}
+web github.com/a/b/pull/2/page_data/timeline
+    {"items":[{"timestamp":"2026-01-01T00:00:00Z","user":{"displayLogin":"bob"},"additionalInfo":{"issueEvent":{"eventType":"closed"}}},{"timestamp":"2026-01-02T00:00:00Z","user":{"displayLogin":"ada"},"additionalInfo":{"issueEvent":{"eventType":"closed"}}}]}
+saved github.json
+preview https://github.com/BurntSushi/ripgrep/issues/1000
+    Completed by @BurntSushi in #7
+preview https://github.com/a/b/issues/1
+    Closed by @ada as not planned
+preview https://github.com/a/b/pull/2
+    main ← sun\n\nClosed by @ada\n

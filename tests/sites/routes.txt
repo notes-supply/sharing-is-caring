@@ -6,14 +6,14 @@ click /link -> 405
 click /preview -> 405
 
 # only addresses we hand out draw a card
-image /card/v6/discord/discord/gh/o/r.png -> 404
-image /card/v6/x/20.png -> 404
-image /card/v6/gh/o/r/b/dev/a.js.png?L2-L1 -> 404
-image /card/v6/https://github.com/o/r.png -> 404
-image /card/v6/gh/o/r.png?unused -> 404
-image /card/v6/gh/o/r.png?r=invalid -> 404
-image /card/v6/gh/o/r/b/dev/a.js -> 404
-image /card/v6/gh/o/r/blob/dev/a.js.png -> 404
-image /card/v6/xx/gh/o/r.png -> 404
-image /card/v6/sv/hf/org/data.png -> 404
-image /card/v6/hf/org/data/tree/main.png -> 404
+image /card/v7/discord/discord/gh/o/r.png -> 404
+image /card/v7/x/20.png -> 404
+image /card/v7/gh/o/r/b/dev/a.js.png?L2-L1 -> 404
+image /card/v7/https://github.com/o/r.png -> 404
+image /card/v7/gh/o/r.png?unused -> 404
+image /card/v7/gh/o/r.png?r=invalid -> 404
+image /card/v7/gh/o/r/b/dev/a.js -> 404
+image /card/v7/gh/o/r/blob/dev/a.js.png -> 404
+image /card/v7/xx/gh/o/r.png -> 404
+image /card/v7/sv/hf/org/data.png -> 404
+image /card/v7/hf/org/data/tree/main.png -> 404

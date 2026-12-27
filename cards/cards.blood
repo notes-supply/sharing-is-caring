@@ -13,7 +13,7 @@ pub fn can_draw(link: links.Link, preview: content.Preview) -> bool {
 priv fn shows_github(link: links.Link, kind: links.GitHub, story: content.Story, details: content.GitHub) -> bool {
     if details.repository is .Some(repo) { return !repo.highlights().is_empty() }
     let snippet = Snippet.of(link, story, details)
-    let facts = std.text.join([fact.text.clone() for fact in details.facts], "")
+    let facts = std.text.join([caption(fact.text) ?? fact.text.clone() for fact in details.facts], "")
     let prose = "${story.title}${details.context}$facts${story.handle ?? ""}${snippet.location}"
     let ends = if details.pull is .Some(pull) { "${pull.base}${pull.head}" } else { "" }
     let code = "${snippet.text}$ends"

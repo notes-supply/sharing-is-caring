@@ -37,9 +37,9 @@ Paste a public file URL into the builder. **Choose lines** lets you select a ran
 | --- | --- |
 | [Repository](https://sharing.sh/gh/notes-supply/sharing-is-caring) | Description, stars, forks, contributors, commits, open issues and pull requests, plus GitHub’s language breakdown |
 | [File](https://github.com/anomalyco/thorn/blob/dev/cli/ui.blood#L21-L23) or public Gist | Code with line numbers, syntax colors and the selected range highlighted. Image files show the original image. |
-| [Pull request](https://github.com/react/react/pull/13502) | Status, author, summary, lines added and removed, files changed and comments |
+| [Pull request](https://github.com/react/react/pull/13502) | Status, who merged or closed it, the text, lines added and removed, files changed, commits and comments, plus its pictures, GIFs and videos |
 | [Files changed](https://github.com/react/react/pull/13502/files), commit or comparison | A short diff from the first changed text file or the change you linked to |
-| Issue, discussion or release | The title and opening text |
+| Issue, discussion or release | The title, the text and its pictures, GIFs and videos. A closed issue says who closed it and which pull request or commit did |
 | Issue comment or pull request review | The comment and, for inline reviews, the surrounding change |
 | Folder or profile | A directory listing or the public bio |
 
@@ -47,7 +47,11 @@ When editing a file link in chat, insert `sharing.sh/` after `https://` and chan
 
 A repository gets a card like GitHub’s own: name, description, the owner’s picture and a strip of its languages. Ours also counts commits, names the most-used language and knows Blood. Discord, Slack and the other apps show the same picture, and its description lists the facts for screen readers. Discord’s phone app puts an **ALT** button over the lower left corner, so nothing is written there.
 
-The card leaves out emoji. Discord also shows a description as text above the picture if it has a link, is too long for the card or uses letters that the card’s font can’t draw.
+A pull request’s card draws its history: one dot for each commit, or their number above five, on a line that joins the base branch once it is merged. The bubble on an issue’s card holds the number of comments. Discord on a computer crops wide pictures on the right, so every card for Discord except a repository’s is tall enough to stay whole.
+
+Discord shows as much of the text as its limit allows, then up to ten pictures, GIFs and videos that GitHub hosts or passes on. Badges, buttons and small icons are left out. GitHub’s own links to uploads stop working after five minutes, so the preview uses the lasting ones. Other apps get the pictures after the card.
+
+The repository card leaves out emoji. Discord also shows a description as text above the picture if it has a link, is too long for the card or uses letters that the card’s font can’t draw.
 
 Buttons under a GitHub or Hugging Face preview open its parts, such as releases, open issues, pull requests or the README’s chapter on how to get started. A repository has three at most, so they fit in one row. Discord allows 512 characters in a button’s address, so longer links have none.
 

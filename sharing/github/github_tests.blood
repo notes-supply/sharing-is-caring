@@ -49,8 +49,44 @@ test "prose starts after an empty heading and keeps single gaps" {
     assert prose("\nSummary:\n\n  One \n\n\n two\nSummary") == "One\n\ntwo\nSummary"
     assert visible("<h2>Description</h2>\n<p>a &amp; <b>b</b><br>\nc</p>") == "a & b\nc"
     assert visible("<blockquote>\n<p>Why?</p>\n</blockquote>\n<p>Because</p>") == "> Why?\n\nBecause"
-    let table = "<table>\n<tr>\n<th>Package</th>\n<th>To</th>\n</tr>\n<tr>\n<td>serde</td>\n<td>1.1</td>\n</tr>\n</table>"
+    let table = "<table>\n<thead>\n<tr>\n<th>Package</th>\n<th>To</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>serde</td>\n<td>1.1</td>\n</tr>\n</tbody>\n</table>"
+    let list = "<p>Do</p>\n<h2>Type</h2>\n<ul>\n<li>\n<p><input class=\"task-list-item-checkbox\" checked> Fix</p>\n</li>\n<li>One</li></ul>"
+    assert visible(list) == "Do\n\nType\n✅ Fix\n• One"
     assert visible(table) == "Package To\nserde 1.1"
+    assert visible("<p>Note</p><p>Moved</p>") == "Note\nMoved"
+}
+
+priv fn own(url: str, more: str) -> str { "<a href=\"$url\"><img src=\"$url\" $more></a>" }
+
+test "pictures and videos in the text are found, badges are not" {
+    let cdn = "githubusercontent.com"
+    let upload = "https://private-user-images.$cdn/7/753820722-69feb4bb-9721-4af7-a8a1-3f74ee279b67"
+    let body = Body.read(std.text.join([
+        "<p>Before</p>"
+        own("$upload.png?jwt=a.b", "alt=\"The old menu\"")
+        own("$upload.png?jwt=a.b", "alt=\"The old menu\"")
+        own("https://raw.$cdn/a/b/media/swim.GIF", "alt=image")
+        own("https://github.com/a/b/blob/1/after.png?raw=true", "width=420")
+        own("https://camo.$cdn/1/2", "data-canonical-src=\"https://i.imgur.com/x.jpg?1\"")
+        own("https://camo.$cdn/3/4", "data-canonical-src=\"https://img.shields.io/badge/P1-orange\"")
+        own("https://raw.$cdn/a/b/main/logo.svg", "")
+        own("https://raw.$cdn/a/b/main/icon.png", "width=20px")
+        own("https://raw.$cdn/a/b/main/badge.png", "height=20")
+        own("https://example.org/x.png", "")
+        "<a href=\"https://ci.test\"><img src=\"https://raw.$cdn/a/b/main/open.png\"></a>"
+        "<details open class=\"details-reset border\"><summary><span>Recording.mov</span></summary>"
+        "<video src=\"$upload.mov?jwt=c\"></video></details><p>After</p>"
+    ], ""))
+    let lasting = "https://github.com/user-attachments/assets/69feb4bb-9721-4af7-a8a1-3f74ee279b67"
+    assert body.media == [
+        content.Media { image: "$lasting", alt: "The old menu" }
+        content.Media { image: "https://raw.$cdn/a/b/media/swim.GIF", loops: true }
+        content.Media { image: "https://github.com/a/b/blob/1/after.png?raw=true" }
+        content.Media { image: "https://camo.$cdn/1/2" }
+        content.Media { image: "", video: .Some(lasting) }
+    ]
+    assert !body.text.contains("Recording")
+    assert body.text.contains("After")
 }
 
 test "a remark takes its writer, date and words from its own part of the page" {
@@ -65,7 +101,7 @@ test "a remark takes its writer, date and words from its own part of the page" {
     assert found.author.name == "@robot"
     assert found.author.avatar.contains("/in/1")
     assert found.published == words.seconds("2026-01-02T00:00:00Z")
-    assert found.body == "One two"
+    assert found.body.text == "One two"
     assert verdict(tags).1 == "Changes requested"
     let app = named(markup.Tag { name: "a", source: "class=author href=/apps/robot" })
     assert app.name == "@robot"

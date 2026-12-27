@@ -10,7 +10,8 @@ priv fn previewed(v: Visit, call: Call, mut stale: Option<links.Post>) -> Answer
         fail trouble(404, "no_preview", "This post has no public preview right now.", "The link still works: $url")
     }
     let translations = translate.fetch(link, preview)
-    let story = preview.story
+    let story = preview.story.clone()
+    if preview.extra is .GitHub(details) { story.media.append_cloned(details.attached) }
     let found = if call.is_text {
         let name = words.joined([story.title.clone(), story.handle.clone() ?? ""], " · ")
         let context = page.social.context(story, preview.reply_to, CONTEXT_BYTES)
@@ -103,6 +104,7 @@ priv fn github_facts(mut out: json.Object, details: content.GitHub) {
     let facts = json.Object.new()
     facts.text("repository", details.repo)
     if details.state is .Some(state) { facts.text("state", state.label()) }
+    if details.ending is .Some(ending) { facts.text("closed_by", ending.by) }
     if details.changes is .Some(lines) {
         facts.count("added", .Some(lines.added))
         facts.count("removed", .Some(lines.removed))

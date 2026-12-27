@@ -23,10 +23,10 @@ card /gh/o/r
     5.2K stars · 1 fork · 4 contributors · Rust 80.4% · C++ 19.6%
 discord /github.com/o/r
     accent #dea584
-    -# GitHub\n**[o/r](https://github.com/o/r)**\nA tiny library for 🦀 and 日本語\n[https://sharing.sh/card/v6/gh/o/r.png
+    -# GitHub\n**[o/r](https://github.com/o/r)**\nA tiny library for 🦀 and 日本語\n[https://sharing.sh/card/v7/gh/o/r.png
 slack /gh/o/r
     Rust 80.4%
-    twitter:image https://sharing.sh/card/v6/gh/
+    twitter:image https://sharing.sh/card/v7/gh/
 asks 1 github.com/o/r/_sidebar/languages
 asks 1 avatars.githubusercontent.com/u/9
 asks 0 example.org

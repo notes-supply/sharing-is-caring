@@ -30,6 +30,10 @@ test "pictures, videos and addresses cannot leave their attribute" {
     assert shown.contains("<img src=\"https://a.test/&quot;b.png\" alt=\"\"")
     assert shown.contains("href=\"https://a.test/&quot;\"") && shown.contains("&lt;Go&gt;")
     assert !shown.contains("class=\"choice\"")
+    let upload = "https://github.com/user-attachments/assets/1"
+    let item = "{\"component\":{\"components\":[${page.gallery([page.picture(upload)])}]}}"
+    assert show(item, NOW).contains("<img src=\"$upload\"")
+    assert show(item, NOW, ["$upload"]).contains("<video src=\"$upload\"")
 }
 
 test "a paper shows every author and its whole abstract" {

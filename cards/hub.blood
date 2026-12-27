@@ -13,7 +13,7 @@ priv fn illustration(kind: content.HubKind) -> str {
         .Collection => REPO,
         .Profile | .Organization => PROFILE,
         .Discussion => CONVERSATION,
-        .PullRequest => PULL,
+        .PullRequest => graph(.Pull, 0),
     }
 }
 
@@ -24,26 +24,26 @@ priv fn shows_hub(story: content.Story, hub: content.Hub) -> bool {
 
 priv fn draw_hub(layout: Layout, story: content.Story, hub: content.Hub) -> Canvas {
     let (label, accent) = hub.kind.look()
-    let room = layout.right(0.0) - PAD - ART - 60.0
+    let room = RIGHT - PAD - ART - 60.0
     let title = fitted(story.title, WHITE, room, TITLES)
     let facts = wrap(["$fact · " for fact in hub.facts], sans(36.0, LIGHT), room, 3)
     let top = if title.lines.len() > 1 { 174.0 } else { 192.0 }
     let below = top + title.height() + (if title.lines.len() > 1 { 14.0 } else { 0.0 })
-    let bottom = (below + facts.height() + 10.0).max(362.0)
     let is_full = layout == .Full
-    let footer = if is_full { 0.0 } else { layout.footer() }
-    let c = Canvas.new(layout, bottom + (if hub.stats.is_empty() { 0.0 } else { STATS }) + footer, accent)
+    let footer = (if is_full { 0.0 } else { layout.footer() }) + (if hub.stats.is_empty() { 0.0 } else { STATS })
+    let bottom = (below + facts.height() + 10.0).max(362.0).max(layout.least() - footer)
+    let c = Canvas.new(layout, bottom + footer, accent)
     c.glow(1040.0, bottom)
     let _ = c.mark(PAD - 3.0, if is_full { TOP } else { c.base() }, if is_full { 52.0 } else { 60.0 }, "Hugging Face")
     let center = c.badge(label, .None)
     let _ = c.header(if is_full { PAD + 66.0 } else { PAD }, TOP, hub.owner, [], center - 160.0)
-    c.illustrate(illustration(hub.kind), center, bottom)
+    c.illustrate(illustration(hub.kind), bottom)
     c.block(PAD - 2.0, top, title)
     c.block(PAD, below, facts)
     let stats = [Stat { value: stat.value.clone(), label: stat.label.clone() } for stat in hub.stats]
-    if !stats.is_empty() { c.columns(bottom, c.right - PAD, stats) }
+    if !stats.is_empty() { c.columns(bottom, RIGHT - PAD, stats) }
     if !is_full {
-        c.rule(c.height - footer)
+        c.rule(c.height - layout.footer())
         let _ = c.text(PAD + SIGNATURE, c.base(), sans(34.0, GREY), "Hugging Face")
     }
     c

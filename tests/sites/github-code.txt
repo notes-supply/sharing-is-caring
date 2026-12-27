@@ -41,7 +41,7 @@ web raw.githubusercontent.com/o/r/dev/a.js escaped
 discord /gh/o/r/b/dev/a.js
     你好世界
     !/card/
-image /card/v6/gh/o/r/b/dev/a.js.png -> 404
+image /card/v7/gh/o/r/b/dev/a.js.png -> 404
 card /gh/o/r/b/dev/a.js?L2
     next();
 

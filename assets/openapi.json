@@ -713,8 +713,7 @@
             "items": {
               "type": "object",
               "required": [
-                "type",
-                "image"
+                "type"
               ],
               "properties": {
                 "type": {
@@ -728,7 +727,7 @@
                 "image": {
                   "type": "string",
                   "format": "uri",
-                  "description": "The picture, or a still from the video."
+                  "description": "The picture, or a still from the video. Videos on GitHub have none."
                 },
                 "video": {
                   "type": "string",
@@ -848,6 +847,10 @@
                   },
                   "state": {
                     "type": "string"
+                  },
+                  "closed_by": {
+                    "type": "string",
+                    "description": "Who merged, completed or closed it."
                   },
                   "added": {
                     "type": "integer",
