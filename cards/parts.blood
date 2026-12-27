@@ -70,15 +70,15 @@ pub fn Canvas.badge(mut c: Canvas, label: str, icon: Option<Icon>) -> f64 {
     let style = sans(32.0, c.accent)
     let shift = if icon.is_some() { 50.0 } else { 0.0 }
     let content = style.width(label) + shift
-    let center = c.right - ((content + 60.0) / 2.0).round().max(92.0)
-    c.round(2.0 * center - c.right, BADGE_END - 68.0, 2.0 * (c.right - center), 68.0, 34.0, mix(PAPER, c.accent, 0.21))
+    let center = RIGHT - ((content + 60.0) / 2.0).round().max(92.0)
+    c.round(2.0 * center - RIGHT, BADGE_END - 68.0, 2.0 * (RIGHT - center), 68.0, 34.0, mix(PAPER, c.accent, 0.21))
     if icon is .Some(i) { c.icon(center - content / 2.0, TOP, 34.0, c.accent, i) }
     let _ = c.text(center - content / 2.0 + shift, TOP, style, label)
     center
 }
 
-pub fn Canvas.illustrate(mut c: Canvas, drawing: str, center: f64, bottom: f64) {
-    c.art(drawing, center - ART / 2.0, (bottom + BADGE_END - ART_HEIGHT) / 2.0, ART, ART_HEIGHT)
+pub fn Canvas.illustrate(mut c: Canvas, drawing: str, bottom: f64) {
+    c.art(drawing, RIGHT - ART, (bottom + BADGE_END - ART_HEIGHT) / 2.0, ART, ART_HEIGHT)
 }
 
 pub fn Canvas.block(mut c: Canvas, x: f64, y: f64, block: Block) {
@@ -86,7 +86,7 @@ pub fn Canvas.block(mut c: Canvas, x: f64, y: f64, block: Block) {
 }
 
 pub fn Canvas.columns(mut c: Canvas, top: f64, width: f64, stats: Vec<Stat>) {
-    if top > 0.0 { c.rect(PAD, top, c.right - PAD, 2.0, RULE) }
+    if top > 0.0 { c.rect(PAD, top, RIGHT - PAD, 2.0, RULE) }
     for i in 0..std.num.min(stats.len(), 3) {
         c.column(PAD + i.to_f64() * width / 3.0, top, stats[i], fitted(stats[i].value, WHITE, width / 3.0 - 30.0, VALUES))
     }
@@ -104,10 +104,13 @@ priv fn Canvas.column(mut c: Canvas, x: f64, top: f64, stat: Stat, value: Block)
     let _ = c.text(x + shift, top + 148.0, sans(LABEL, LIGHT), stat.label)
 }
 
-pub fn Canvas.changes(mut c: Canvas, left: f64, y: f64, delta: content.Changes) -> f64 {
-    let end = c.text(left, y, mono(31.0, GREEN), "+${delta.added}")
-    let x = c.text(end + 22.0, y, mono(31.0, RED), "−${delta.removed}") + 36.0
-    let width: f64 = if c.layout == .Full { 186.0 } else { 120.0 }
+priv fn brief(n: u64) -> str { if n < 10_000 { "$n" } else { words.compact(n) } }
+
+pub fn Canvas.changes(mut c: Canvas, left: f64, y: f64, delta: content.Changes, room: f64) -> f64 {
+    let end = c.text(left, y, mono(31.0, GREEN), "+${brief(delta.added)}")
+    let x = c.text(end + 22.0, y, mono(31.0, RED), "−${brief(delta.removed)}") + 36.0
+    let width = (room - x).min(186.0)
+    if width < 60.0 { return x - 36.0 }
     if delta.added == 0 || delta.removed == 0 {
         let ink = if delta.added > 0 { GREEN } else if delta.removed > 0 { RED } else { RULE }
         c.round(x, y - 7.0, width, 14.0, 7.0, ink)

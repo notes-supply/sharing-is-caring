@@ -1,0 +1,45 @@
+namespace cards
+
+priv const MOST_DOTS: u64 = 5
+priv const GRAPH_SCALE: f64 = ART / 358.0
+
+priv fn node(x: f64, y: f64, r: f64, ink: str, fill: str = "#101010") -> str {
+    "<circle cx=\"$x\" cy=\"$y\" r=\"$r\" fill=\"$fill\" stroke=\"$ink\"/>"
+}
+
+priv fn graph(state: Icon, dots: u64) -> str {
+    let branch = match state {
+        .Merge => "H236C286 50 260 166 306 166",
+        _ => "H306",
+    }
+    let nodes: Vec<str> = [node(54.0, 166.0, 13.0, "#999999")]
+    let gaps = dots.saturating_sub(1).to_f64()
+    let gap = (112.0 / gaps.max(1.0)).min(42.0)
+    for i in 0..dots { nodes.push(node(180.0 + gap * (i.to_f64() - gaps / 2.0), 50.0, if dots > 3 { 9.0 } else { 12.0 }, "#cccccc")) }
+    let end = match state {
+        .Merge => "${node(306.0, 166.0, 27.0, "#eeeeee")}<path d=\"M293 165L302 174L319 157\" fill=\"none\" stroke=\"#ffffff\"/>",
+        .Closed => "${node(306.0, 50.0, 25.0, "#eeeeee")}<path d=\"M297 41L315 59M315 41L297 59\" fill=\"none\" stroke=\"#ffffff\"/>",
+        .Draft => node(306.0, 50.0, 24.0, "#eeeeee"),
+        _ => "${node(306.0, 50.0, 24.0, "#eeeeee")}${node(306.0, 50.0, 9.0, "#eeeeee", "#eeeeee")}",
+    }
+    """
+    <svg viewBox="-22 -46 358 310" xmlns="http://www.w3.org/2000/svg"><defs>
+    <linearGradient id="rail" gradientUnits="userSpaceOnUse" x1="1" x2="336"><stop stop-color="#000000"/><stop offset=".18" stop-color="#555555"/><stop offset=".7" stop-color="#888888"/><stop offset="1" stop-color="#000000"/></linearGradient>
+    <linearGradient id="path" gradientUnits="userSpaceOnUse" x1="54" x2="306"><stop stop-color="#777777"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+    </defs><g fill="none" stroke-width="6"><path d="M1 166H336" stroke="url(#rail)"/><path d="M54 166C100 166 74 50 124 50$branch" stroke="url(#path)"/></g>
+    <g stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${std.text.join(nodes, "")}$end</g></svg>
+    """
+}
+
+pub fn Canvas.graph(mut c: Canvas, state: Icon, commits: str, bottom: f64) {
+    let count = std.num.parse_u64(commits) ?? (if commits == "" { 0 } else { MOST_DOTS + 1 })
+    c.illustrate(graph(state, if count > MOST_DOTS { 0 } else { count }), bottom)
+    if count <= MOST_DOTS { return }
+    let style = sans(30.0, WHITE)
+    let width = style.width(commits) + 32.0
+    let center = RIGHT - ART + 202.0 * GRAPH_SCALE
+    let y = (bottom + BADGE_END - ART_HEIGHT) / 2.0 + 96.0 * GRAPH_SCALE
+    c.round(center - width / 2.0, y - 24.0, width, 48.0, 24.0, c.accent)
+    c.round(center - width / 2.0 + 3.0, y - 21.0, width - 6.0, 42.0, 21.0, mix(PAPER, c.accent, 0.21))
+    let _ = c.text(center - width / 2.0 + 16.0, y, style, commits)
+}

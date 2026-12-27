@@ -138,15 +138,13 @@ pub fn div(html: str, id: str, limit: u64) -> Option<Vec<Tag>> {
     .Some(tags)
 }
 
-pub fn text(tags: [Tag], start: u64) -> Vec<str> {
-    let shown: Vec<str> = []
+pub fn element(tags: [Tag], start: u64) -> [Tag] from { tags } {
     let depth: u64 = 0
-    for tag in tags[start..] {
-        depth = tag.depth(tags[start].name, depth)
-        if depth == 0 { break }
-        shown.push(decode_entities(tag.text))
+    for i in start..tags.len() {
+        depth = tags[i].depth(tags[start].name, depth)
+        if depth == 0 { return tags[start..i] }
     }
-    shown
+    tags[start..]
 }
 
 priv fn Tag.depth(tag: Tag, name: str, depth: u64) -> u64 {

@@ -1,7 +1,7 @@
 namespace card_link
 
-priv const ROOT: str = "/card/v6"
-priv const OLD_ROOTS: [str; 2] = ["/card/v5", "/card/v4"]
+priv const ROOT: str = "/card/v7"
+priv const OLD_ROOTS: [str; 3] = ["/card/v6", "/card/v5", "/card/v4"]
 priv const TAG: u64 = "?r=0123456789abcdef".len()
 
 pub struct Request {

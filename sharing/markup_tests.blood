@@ -57,8 +57,8 @@ test "a div is read with everything inside it" {
     let tags = div(source, "b", 1_000) ?? fail NotFound {}
     assert tags[0].has_class("y")
     assert !tags[0].has_class("z")
-    assert std.text.join(text(tags, 0), "") == "One twothree"
-    assert std.text.join(text(tags, 2), "") == "two"
+    assert std.text.join([tag.text.clone() for tag in element(tags, 0)], "") == "One twothree"
+    assert std.text.join([tag.text.clone() for tag in element(tags, 2)], "") == "two"
     assert div(source, "c", 1_000) is .None
 }
 

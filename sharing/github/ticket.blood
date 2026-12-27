@@ -4,20 +4,27 @@ priv const OPENINGS: [str; 6] = [
     "summary", "description", "what changed", "what does this pr do?", "what's changed", "overview",
 ]
 
+priv const CLOSER_MS: u64 = 1_500
+priv const ITEM: str = "•"
+priv const DONE: str = "✅"
+priv const TO_DO: str = "⬜"
+priv const HEADINGS: [str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"]
+
 priv fn issue(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let answer = web.text(data("$repo/issues/$id"))?
     let route = ["payload", "issueViewerRoute", "data", "repository", "issue"]
     let found = json.at(std.json.Cursor.new(answer), route) ?? fail .Invalid
     let facts = [
-        content.Fact { text: words.excerpt(json.text(label, ["node", "name"]) ?? "", 36, 1) }
-        for label in json.items(found, ["labels", "edges"], 2)
+        content.Fact { text: words.excerpt(json.text(label, ["node", "name"]) ?? "", 50, 1) }
+        for label in json.items(found, ["labels", "edges"], 6)
     ]
     facts.append_move(counts([(json.count(found, ["totalCommentsCount"]), "comment")]))
-    let details = content.GitHub { repo: "$repo", context: "Issue #$id", state: state(found), facts }
+    let body = Body.read(json.text(found, ["bodyHTML"]) ?? "")
+    let details = content.GitHub { repo: "$repo", context: "Issue #$id", state: state(found), facts, attached: body.media }
+    if details.state is .Some(.Closed | .Completed) { details.ending = closing(answer, repo) }
     let title = json.text(found, ["title"]) ?? fail .Invalid
     let opened = words.seconds(json.text(found, ["createdAt"]) ?? "")
-    let body = visible(json.text(found, ["bodyHTML"]) ?? "")
-    preview(details, title, body, Author.of(json.at(found, ["author"])), opened)
+    preview(details, title, body.text, Author.of(json.at(found, ["author"])), opened)
 }
 
 priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
@@ -25,7 +32,7 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
     let sides = [fragment("$page/$part") for part in ["description", "tab_counts", "diffstat"]]
     let answers = load_all(fragment("$page/header"), sides)?
     let found = json.at(std.json.Cursor.new(answers.texts[0]), ["pullRequest"]) ?? fail .Invalid
-    let body = json.text(std.json.Cursor.new(answers.texts[1]), ["bodyHtml"]) ?? ""
+    let body = Body.read(json.text(std.json.Cursor.new(answers.texts[1]), ["bodyHtml"]) ?? "")
     let tabs = std.json.Cursor.new(answers.texts[2])
     let details = content.GitHub {
         repo: "$repo"
@@ -39,14 +46,46 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
         changes: changes(std.json.Cursor.new(answers.texts[3]), ["diffstat", "linesAdded"], ["diffstat", "linesDeleted"])
         pull: .Some(content.Pull {
             number: "$id"
-            base: words.excerpt(json.text(found, ["baseBranch"]) ?? "", 100, 1)
-            head: words.excerpt(json.text(found, ["headBranch"]) ?? "", 100, 1)
+            base: words.excerpt(json.text(found, ["baseBranch"]) ?? "", 255, 1)
+            head: words.excerpt(json.text(found, ["headBranch"]) ?? "", 255, 1)
         })
+        attached: body.media
     }
+    let by = json.text(found, ["mergedBy"]) ?? (if details.state == .Some(.Closed) { closer(page) } else { "" })
+    if by != "" { details.ending = .Some(content.Ending { by: "@$by" }) }
     let title = json.text(found, ["title"]) ?? fail .Invalid
     let opened = words.seconds(json.text(found, ["createdTime"]) ?? "")
     let author = Author.of(json.at(found, ["author"]))
-    answers.told(preview(details, title, visible(body), author, opened))
+    answers.told(preview(details, title, body.text, author, opened))
+}
+
+priv fn closing(answer: str, repo: str) -> Option<content.Ending> {
+    let at = answer.rfind("{\"__typename\":\"ClosedEvent\"") ?? return .None
+    let event = std.json.Cursor.new(answer[at..])
+    let by = "@${json.text(event, ["actor", "login"])?}"
+    let how = match json.text(event, ["stateReason"]) ?? "" {
+        "NOT_PLANNED" => "as not planned",
+        "DUPLICATE" => "as a duplicate",
+        _ => "",
+    }
+    if json.count(event, ["closer", "number"]) is .Some(number) {
+        let home = json.at(event, ["closer", "repository"])?
+        let from = "${json.text(home, ["owner", "login"]) ?? ""}/${json.text(home, ["name"]) ?? ""}"
+        how = "in ${if from.eq_ignore_ascii_case(repo) { "" } else { from }}#$number"
+    } else if json.text(event, ["closer", "abbreviatedOid"]) is .Some(commit) {
+        how = "in $commit"
+    }
+    .Some(content.Ending { by, how })
+}
+
+priv fn closer(page: str) -> str needs { web.Upstream } {
+    let answer = web.text(web.Get { ms: CLOSER_MS, ..fragment("$page/timeline") }) ?? return ""
+    let by = ""
+    for item in json.items(std.json.Cursor.new(answer), ["items"], 100) {
+        let is_closing = json.text(item, ["additionalInfo", "issueEvent", "eventType"]) == .Some("closed")
+        if is_closing { by = json.text(item, ["user", "displayLogin"]) ?? by }
+    }
+    by
 }
 
 priv fn state(ticket: std.json.Cursor) -> Option<content.State> {
@@ -64,29 +103,38 @@ pub fn changes(found: std.json.Cursor, added: [str], removed: [str]) -> Option<c
     .Some(content.Changes { added: json.count(found, added)?, removed: json.count(found, removed)? })
 }
 
-pub fn visible(html: str) -> str {
-    let tags = markup.div("<div id=\"body\">$html</div>", "body", 32 * 1024) ?? return ""
-    written(tags, 0)
-}
+pub fn visible(html: str) -> str { Body.read(html).text }
 
-pub fn written(tags: [markup.Tag], start: u64) -> str {
-    let texts = markup.text(tags, start)
+pub fn written(tags: [markup.Tag]) -> str {
+    let texts = [markup.decode_entities(tag.text) for tag in tags]
     let is_quoting = false
     let is_listed = false
+    let is_player = false
     for i in 0..texts.len() {
-        let tag = tags[start + i]
+        let tag = tags[i]
         if tag.is("blockquote") || tag.is("/blockquote") { is_quoting = tag.is("blockquote") }
         if is_quoting && tag.is("p") { texts[i] = "> ${texts[i]}" }
         if tag.is("li") || tag.is("/li") { is_listed = tag.is("li") }
+        if tag.has_class("task-list-item-checkbox") {
+            texts[i] = "${if tag.attr("checked").is_some() { DONE } else { TO_DO }} ${words.trimmed_start(texts[i])}"
+            is_listed = false
+        }
         if is_listed && words.trimmed(texts[i]) != "" {
-            texts[i] = "• ${words.trimmed_start(texts[i])}"
+            texts[i] = "$ITEM ${words.trimmed_start(texts[i])}"
             is_listed = false
         }
         if tag.is("/td") || tag.is("/th") { texts[i] = " " }
-        if tag.is("tr") { texts[i] = "" }
+        if HEADINGS.any({ heading => tag.is(heading) }) { texts[i] = "\n${texts[i]}" }
+        let is_list = ["ul", "ol", "li"].any({ name => tag.is(name) })
+        if is_list && words.trimmed(texts[i]) == "" { texts[i] = "" }
+        if tag.is("details") || tag.is("/details") { is_player = tag.has_class("details-reset") }
+        if is_player || ["tr", "tbody", "/tbody", "/thead"].any({ name => tag.is(name) }) { texts[i] = "" }
+        if tag.is("/p") && texts[i] == "" && i + 1 < tags.len() && tags[i + 1].is("p") { texts[i] = "\n" }
     }
     prose(std.text.join(texts, ""))
 }
+
+priv fn is_item(line: str) -> bool { [ITEM, DONE, TO_DO].any({ mark => line.starts_with("$mark ") }) }
 
 priv fn prose(raw: str) -> str {
     let kept: Vec<str> = []
@@ -95,7 +143,10 @@ priv fn prose(raw: str) -> str {
         let label = words.without_end(line, ":")
         let is_opening = kept.is_empty() && OPENINGS.any({ opening => label.eq_ignore_ascii_case(opening) })
         let is_gap = line == "" && (kept.is_empty() || kept[kept.len() - 1] == "")
-        if !is_opening && !is_gap { kept.push(line) }
+        if is_opening || is_gap { continue }
+        let is_loose = is_item(line) && kept.len() > 1 && kept[kept.len() - 1] == "" && is_item(kept[kept.len() - 2])
+        if is_loose { kept.truncate(kept.len() - 1) }
+        kept.push(line)
     }
     std.text.join(kept, "\n")
 }

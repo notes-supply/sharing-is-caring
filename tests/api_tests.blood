@@ -113,7 +113,7 @@ test "a preview is the post itself, as the API description says" {
         assert field(found, ["url"]) == "https://sharing.sh/gh/rust-lang/rust"
         assert field(found, ["title"]) == "rust-lang/rust"
         assert field(found, ["text"]).starts_with("Empowering everyone")
-        assert field(found, ["image"]).starts_with("https://sharing.sh/card/v6/gh/rust-lang/rust.png")
+        assert field(found, ["image"]).starts_with("https://sharing.sh/card/v7/gh/rust-lang/rust.png")
         let all = std.json.Cursor.new(found.body)
         assert (json.count(all, ["github", "stars"]) ?? 0) > 100_000
         assert json.count(all, ["component", "type"]) == .Some(17)
@@ -147,7 +147,7 @@ test "the web page gets its preview as HTML, programs as JSON" {
     provide { Desk.With(case), Fakes } {
         let shown = visit("click", "/preview", .Some("https://github.com/rust-lang/rust"), "text/html")
         assert (shown.status, shown.header("Content-Type") ?? "") == (200, "text/html; charset=utf-8")
-        for part in ["<article class=\"discord\"", "<a href=\"https://github.com/rust-lang/rust\"", "<img src=\"https://sharing.sh/card/v6/gh/rust-lang/rust.png?r=", ">160 releases</a>"] {
+        for part in ["<article class=\"discord\"", "<a href=\"https://github.com/rust-lang/rust\"", "<img src=\"https://sharing.sh/card/v7/gh/rust-lang/rust.png?r=", ">160 releases</a>"] {
             assert shown.text().contains(part)
         }
         for accept in ["", "*/*"] {

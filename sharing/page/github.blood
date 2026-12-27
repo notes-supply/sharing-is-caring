@@ -5,8 +5,9 @@ priv const COVER_BUTTONS: u64 = 3
 priv const FEW_BUTTONS: u64 = 2
 priv const BESIDE_AVATAR: u64 = 400
 priv const MOST_LANGUAGES: u64 = 3
-priv const SHORT_BYTES: u64 = 480
-priv const SHORT_LINES: u64 = 6
+priv const LEAST_TEXT: u64 = 900
+priv const TITLE: u64 = 300
+priv const DESCRIPTION: u64 = 3_000
 
 priv struct Sheet {
     kind: links.GitHub
@@ -33,13 +34,14 @@ pub fn render(r: page.Reading, preview: content.Preview, details: content.GitHub
         card: if can_draw { card_link.address(layout, r.origin, r.link, preview) } else { .None }
     }
     let face = story.handle.clone() ?? story.title.clone()
-    let is_slack = r.crawler is .Slack
+    let pictures: Vec<content.Media> = if sheet.picture(900) is .Some(media) { [media] } else { [] }
+    pictures.append_move([media.clone() for media in details.attached if media.image != ""])
     let document = page.Document {
         site: sheet.site()
-        title: words.excerpt(sheet.title(), if is_slack { 180 } else { 100 }, 1)
-        description: sheet.summary(if is_slack { 900 } else { 500 })
+        title: words.excerpt(sheet.title(), TITLE, 1)
+        description: sheet.summary(DESCRIPTION, true)
         accent: sheet.accent
-        media: if sheet.picture(900) is .Some(media) { [media] } else { [] }
+        media: pictures
         avatar: if story.avatar is .Some(url) { .Some((url.clone(), face)) } else { .None }
         component: if r.crawler.is_discord() { sheet.component() } else { .None }
     }
@@ -63,12 +65,14 @@ priv fn Sheet.title(s: Sheet) -> str {
     words.dotted([s.story.title.clone(), if s.kind is .File | .Gist { s.snippet.location.clone() } else { "" }])
 }
 
-priv fn Sheet.summary(s: Sheet, budget: u64) -> str {
+priv fn Sheet.summary(s: Sheet, budget: u64, is_whole: bool) -> str {
     let ends = if s.details.pull is .Some(pull) { "${pull.base} ← ${pull.head}" } else { "" }
-    let body = words.joined([words.joined([ends, s.story.text.clone()], "\n"), s.snippet.text.clone()], "\n\n")
+    let said = if is_whole { s.story.text.clone() } else { "" }
+    let body = words.joined([words.joined([ends, said], "\n"), s.snippet.text.clone()], "\n\n")
     let facts = [labels(s.fame()), words.dotted(s.facts()), labels(s.work())]
     let line = if s.kind is .File | .Gist { "" } else { words.dotted(facts) }
-    words.joined([words.excerpt(body, budget.saturating_sub(line.len() + 2), 18), line], "\n\n")
+    let shown = words.excerpt(body, budget.saturating_sub(line.len() + 2))
+    words.joined([if shown == "…" { "" } else { shown }, line], "\n\n")
 }
 
 priv fn Sheet.picture(s: Sheet, budget: u64) -> Option<content.Media> {
@@ -76,14 +80,14 @@ priv fn Sheet.picture(s: Sheet, budget: u64) -> Option<content.Media> {
         return .Some(content.Media { alt: words.excerpt(media.alt, budget, 8), ..media })
     }
     let head = words.dotted([s.site(), s.title(), s.day()])
-    let body = s.summary(budget.saturating_sub(head.len()))
+    let body = s.summary(budget.saturating_sub(head.len()), s.kind is .Profile | .Repository)
     let alt = words.joined([head, body], "\n")
     .Some(content.Media { image: s.card.clone()?, alt })
 }
 
 priv fn Sheet.facts(s: Sheet) -> Vec<str> {
     let location = if s.snippet.location == s.story.title { "" } else { s.snippet.location.clone() }
-    let facts = [s.snippet.language.clone(), location, if s.snippet.partial { "Excerpt" } else { "" }]
+    let facts = [s.details.ended(), s.snippet.language.clone(), location, if s.snippet.partial { "Excerpt" } else { "" }]
     if s.details.changes is .Some(lines) { facts.push("+${lines.added} −${lines.removed}") }
     for fact in s.details.facts { facts.push(fact.text.clone()) }
     if s.details.repository is .Some(repo) {
@@ -125,19 +129,21 @@ priv fn tabs(home: str, counts: [(Option<u64>, str, str)], capped: u64 = std.u64
 priv fn labels(tabs: [(str, str)]) -> str { words.dotted([label.clone() for (label, _) in tabs]) }
 
 priv fn Sheet.component(s: Sheet) -> Option<str> {
-    let story = s.story.clone()
-    if s.details.comment.is_none() { story.text = words.excerpt(story.text, SHORT_BYTES, SHORT_LINES) }
-    let wanted = std.num.min(words.json_len(story.text), 600)
-    for budget in [900u64, 450, 150] {
-        let bare = s.draw("…", budget)
+    let story = s.story
+    let wanted = std.num.min(words.json_len(story.text), LEAST_TEXT)
+    let most = std.num.min(s.details.attached.len(), page.social.MAX_MEDIA)
+    let plans: Vec<(u64, u64)> = [(900, most), (450, most)]
+    for fewer in 0..=most { plans.push((300, most - fewer)) }
+    for (budget, items) in plans {
+        let bare = s.draw("…", budget, items)
         if bare.len() + wanted > page.MAX_BYTES { continue }
         let text = page.Captions.new(story).fit(page.MAX_BYTES - bare.len(), s.link.original) ?? ""
-        return .Some(s.draw(text, budget))
+        return .Some(s.draw(text, budget, items))
     }
     .None
 }
 
-priv fn Sheet.draw(s: Sheet, text: str, budget: u64) -> str {
+priv fn Sheet.draw(s: Sheet, text: str, budget: u64, items: u64) -> str {
     let is_cover = s.card.is_some() && s.details.repository.is_some()
     let speaks = s.card.is_some() && !is_cover
     let picture = s.gallery(budget)
@@ -165,6 +171,13 @@ priv fn Sheet.draw(s: Sheet, text: str, budget: u64) -> str {
         let facts = words.dotted([labels(s.fame()), words.dotted(s.facts())])
         if s.card.is_none() { page.show(mut parts, page.small(words.markdown(facts))) }
     }
+    let attached = s.details.attached
+    if items > 0 {
+        parts.push(page.gallery([
+            page.picture(item.video.clone() ?? item.image.clone(), item.alt) for item in attached.slice(0, items)
+        ]))
+    }
+    if items < attached.len() { page.show(mut parts, "[View all ${attached.len()} items](${s.link.original})") }
     let links = s.links(speaks)
     links.truncate(if is_cover { COVER_BUTTONS } else { MOST_BUTTONS })
     let buttons = page.buttons(links)

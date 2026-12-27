@@ -11,7 +11,12 @@ pub struct GitHub {
     pub repository: Option<Repository> = .None
     pub changes: Option<Changes> = .None
     pub pull: Option<Pull> = .None
+    pub attached: Vec<Media> = []
+    pub ending: Option<Ending> = .None
 }
+
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Ending { pub by: str, pub how: str = "" }
 
 @derive(bind.Pack, std.Json, Copy, Eq, Show)
 pub enum State { Open, Closed, Merged, Draft, Completed }
@@ -73,6 +78,12 @@ pub fn State.label(state: State) -> str {
         .Draft => "Draft",
         .Completed => "Completed",
     }
+}
+
+pub fn GitHub.ended(details: GitHub) -> str {
+    let state = details.state ?? return ""
+    let .Some(ending) = details.ending else { return "" }
+    words.joined(["${state.label()} by ${ending.by}", ending.how.clone()], " ")
 }
 
 pub fn Metric.label(metric: Metric, n: u64) -> str {

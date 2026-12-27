@@ -1,0 +1,53 @@
+namespace github
+
+priv const BODY_LIMIT: u64 = 128 * 1024
+priv const ICON: u64 = 64
+priv const PICTURES: [str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "avif"]
+priv const HOSTS: [str; 5] = [
+    "private-user-images.githubusercontent.com", "user-images.githubusercontent.com",
+    "raw.githubusercontent.com", "camo.githubusercontent.com", "github.com",
+]
+
+pub struct Body { pub text: str = "", pub media: Vec<content.Media> = [] }
+
+pub fn Body.of(tags: [markup.Tag], start: u64) -> Body {
+    let inner = markup.element(tags, start)
+    Body { text: written(inner), media: attached(inner) }
+}
+
+pub fn Body.read(html: str) -> Body {
+    Body.of(markup.div("<div id=\"body\">$html</div>", "body", BODY_LIMIT) ?? return Body {}, 0)
+}
+
+priv fn attached(tags: [markup.Tag]) -> Vec<content.Media> {
+    let found: Vec<content.Media> = []
+    let link = ""
+    for tag in tags {
+        if tag.is("a") || tag.is("/a") { link = tag.attr("href") ?? "" }
+        let item: Option<content.Media> = if tag.is("video") { film(tag) } else if tag.is("img") { picture(tag, link) } else { .None }
+        if item is .Some(media) && !found.contains(media) { found.push(media) }
+    }
+    found
+}
+
+priv fn film(tag: markup.Tag) -> Option<content.Media> {
+    .Some(content.Media { image: "", video: .Some(lasting(tag.attr("src")?)?) })
+}
+
+priv fn picture(tag: markup.Tag, link: str) -> Option<content.Media> {
+    let source = tag.attr("src")?
+    let is_button = link != "" && link != source
+    let is_icon = (std.num.parse_u64(tag.attr("width") ?? "") ?? ICON) < ICON
+    let kind = std.text.lower(words.after_last(words.cut(tag.attr("data-canonical-src") ?? source, "?").0, "."))
+    if is_button || is_icon || !PICTURES.any({ known => known == kind }) { return .None }
+    let alt = words.excerpt(tag.attr("alt") ?? "", 100, 1)
+    if alt.eq_ignore_ascii_case("image") || alt.contains("://") { alt = "" }
+    .Some(content.Media { image: lasting(source)?, loops: kind == "gif", alt })
+}
+
+priv fn lasting(source: str) -> Option<str> {
+    let url = web.cdn_url(source, HOSTS)?
+    if !url.starts_with("https://${HOSTS[0]}/") { return .Some(url) }
+    let name = words.after_last(words.cut(url, "?").0, "/")
+    .Some("https://github.com/user-attachments/assets/${words.cut(words.cut(name, "-").1, ".").0}")
+}

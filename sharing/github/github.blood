@@ -1,6 +1,7 @@
 namespace github
 
 pub const CAPPED: u64 = 5_001
+priv const TEXT_BYTES: u64 = 16 * 1024
 
 pub fn fetch(kind: links.GitHub, path: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let (page, anchor) = words.cut(path, "#")
@@ -64,7 +65,7 @@ pub fn preview(
     content.Preview {
         story: content.Story {
             title: words.excerpt(title, 240, 1)
-            text: words.excerpt(body, 1200, 16)
+            text: words.excerpt(body, TEXT_BYTES)
             handle: if author.name == "" { .None } else { .Some(author.name.clone()) }
             avatar: web.cdn_url(author.avatar, ["avatars.githubusercontent.com"])
             published
