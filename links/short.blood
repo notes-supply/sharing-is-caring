@@ -22,6 +22,16 @@ pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
         (_, 4, "r") if is_reddit(name) && url.at(2) == "s" && handle(second, 24, "_") && handle(last, 32, "-_") => {
             ("Reddit", "www.reddit.com/r/$second/s/$last")
         }
+        ("maps.app.goo.gl" | "share.google", 1, _) if handle(last, 40, "-_") => {
+            ("Google", if name == "share.google" { "www.google.com/share.google?q=$last" } else { "$name/$last" })
+        }
+        ("goo.gl", 2, "maps") if handle(last, 40, "-_") => ("Google", "goo.gl/maps/$last"),
+        (_, 1, "goto" | "share.google") if is_google(name) => {
+            let key = if last == "goto" { "url" } else { "q" }
+            let token = query(url.params, key)?
+            require(handle(token, 2_000, "-_="))?
+            ("Google", "www.google.com/$last?$key=$token")
+        }
         _ => fail NotFound {},
     }
     let start_seconds: Option<u64> = if site == "SoundCloud" { soundcloud_start(url) } else { .None }

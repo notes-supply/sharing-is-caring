@@ -114,7 +114,7 @@ priv fn Post.headline(post: Post, crawler: page.Crawler, text: str) -> (str, str
     let story = post.story
     let has_title = post.link.post is .SoundCloud(_) | .Shared(_, _) | .HuggingFace(.Blog, _)
     let by = if has_title { story.handle.clone() ?? "" } else { author(story) }
-    let site = post.link.post.site()
+    let site = post.link.site()
     let source = words.dotted([words.excerpt(by, 72, 1), site.clone()])
     let limit = if crawler is .Slack { SLACK_TITLE_BYTES } else { TITLE_BYTES }
     if post.link.post is .YouTube(_) { return (page.player.title(post, limit, crawler.is_discord()), site) }
@@ -143,5 +143,6 @@ priv fn accent(post: links.Post) -> u32 {
         .SoundCloud(_) => 0xff5500,
         .Research(_, _) => 0x3f82de,
         .TikTok(_) => 0xfe2c55,
+        .Google(_, _) => 0x4285f4,
     }
 }

@@ -128,7 +128,7 @@ priv fn gallery(link: links.Link, media: [content.Media], origin: str, plan: Pla
 }
 
 priv fn header(post: page.social.Post) -> str {
-    let site = post.link.post.site()
+    let site = post.link.site()
     let (name, by) = byline(post.story, post.link.original, if post.extra is .Music(_) { "Listen" } else { "Post" })
     let facts: Vec<str> = [by]
     if post.extra is .Music(music) { facts.push(page.social.music_line(music, post.link)) }

@@ -1,5 +1,5 @@
 chrome.runtime.onMessage.addListener(({ text }, sender, respond) => {
-  if (sender.id !== chrome.runtime.id || !text?.startsWith('https://sharing.sh/')) return
+  if (sender.id !== chrome.runtime.id || !/^https?:/.test(text)) return
   const field = document.querySelector('textarea')
   field.value = text
   field.select()

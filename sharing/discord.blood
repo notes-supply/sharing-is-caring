@@ -51,7 +51,10 @@ priv fn shortened(v: Visit, sent: std.json.Cursor) -> str needs { Outside } fail
                 let url = "${v.origin}${link.share_path}"
                 if !found.contains(url) { found.push(url) }
             }
-            .Err(why) => { trouble = why.clone() }
+            .Err(why) => {
+                if why.address != "" && !found.contains(why.address) { found.push(why.address.clone()) }
+                trouble = why.clone()
+            }
         }
     }
     if found.is_empty() { fail trouble }

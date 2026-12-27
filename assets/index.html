@@ -413,7 +413,7 @@
     </dialog>
   </main>
   <script type="module">
-    import { read, shorten } from '/parser.js'
+    import { read, shorten, whole } from '/parser.js'
 
     const site = location.origin
     const at = id => document.getElementById(id)
@@ -462,7 +462,7 @@
 
     async function rewrite(codes, lines) {
       const { path } = await read(field.value, site, codes, lines).catch(() => ({}))
-      if (path) field.value = site + path
+      if (path) field.value = whole(site, path)
       update()
     }
 
@@ -474,7 +474,7 @@
         const path = await shorten(raw.trim(), site, languages() || '-')
         if (field.value !== raw) return
         if (!path) return report('Use a supported public link.', true)
-        field.value = site + path
+        field.value = whole(site, path)
         await update()
         return path
       } catch {
@@ -482,7 +482,7 @@
       }
     }
 
-    const preview = path => fetch('/preview', { method: 'POST', body: path, headers: { Accept: 'text/html' }, keepalive: true })
+    const preview = async path => path.startsWith('/') && fetch('/preview', { method: 'POST', body: path, headers: { Accept: 'text/html' }, keepalive: true })
       .then(answer => answer.ok ? answer.text() : '', () => '')
 
     async function copy(source, say) {
@@ -496,7 +496,7 @@
       if (!path) return
       preview(path)
       sample.close()
-      copy(field, copied => report(copied ? 'Link copied.' : 'Copy the selected link.'))
+      copy(field, copied => report(!copied ? 'Copy the selected link.' : path.startsWith('/') ? 'Link copied.' : 'We have no preview for this page. Its clean link is copied.'))
     }
 
     form.onsubmit = event => { event.preventDefault(); copyLink() }
@@ -540,7 +540,7 @@
           const path = await shortLink()
           if (!path) return
           preview(path)
-          await navigator.share({ url: site + path }).catch(({ name }) => {
+          await navigator.share({ url: whole(site, path) }).catch(({ name }) => {
             if (name !== 'AbortError') report('Try Share again or copy the link.', true)
           })
         }
@@ -580,7 +580,7 @@
       async execute({ url, languages = [] }) {
         const path = await shorten(url, site, languages.join())
         if (!path) throw Error('Unsupported post URL.')
-        return { url: site + path }
+        return { url: whole(site, path) }
       }
     })
     navigator.serviceWorker?.register('/redirect.js', { type: 'module' }).then(worker => worker.update()).catch(() => {})

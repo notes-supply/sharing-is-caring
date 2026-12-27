@@ -1,5 +1,7 @@
 namespace youtube
 
+priv const LIST_S: u64 = 3_600
+
 pub struct Details {
     pub description: str = ""
     pub counts: content.Counts = content.Counts {}
@@ -8,8 +10,14 @@ pub struct Details {
 priv fn Details.is_empty(details: Details) -> bool { details.counts == content.Counts {} }
 
 pub fn fetch(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let watch = "https://www.youtube.com/watch?v=$id"
+    let is_list = id.starts_with("list=")
+    let watch = "https://www.youtube.com/${if is_list { "playlist?" } else { "watch?v=" }}$id"
     let about = web.Get { url: "https://www.youtube.com/oembed?url=$watch&format=json&maxwidth=960&maxheight=960" }
+    if is_list {
+        let list = preview(web.text(about)?, Details {}) ?? fail .Invalid
+        list.story.title = list.story.title.strip_prefix("Album - ") ?? list.story.title
+        return content.Preview { keep_s: LIST_S, is_partial: false, ..list }
+    }
     let (video, player) = web.text_with(about, block(watch, "ytInitialPlayerResponse = ", "</script>"))?
     let details = from_player(player)
     if details.is_empty() {

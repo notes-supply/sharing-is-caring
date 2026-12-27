@@ -9,6 +9,9 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 | Instagram Reels | `/r/Dg4LBFxBQFx` | A video if Instagram supplies one, otherwise a thumbnail |
 | TikTok | `/tt/scout2015/6718335390845095173` | The caption, public counts and a still from the video, or the photos in a photo post |
 | YouTube | `/jNQXAC9IVRw?t=65` | The YouTube player at 1:05 if the video allows embedding |
+| YouTube Music | `/ytm/lYBUbBu4W08` | The same player. The link opens YouTube Music. Albums and playlists work too. |
+| Google Search | `/google/blood+language?udm=2` | The words, the tab, and buttons for images, videos and news |
+| Google Maps | `/maps/place/Turning+Torso` | The name and position of a place, or the stops of a route, with buttons for directions and Apple Maps |
 | SoundCloud | `/sc/excision/robokitty?t=83` | Artwork, artist, duration, credits and public counts. The link opens at 1:23. |
 | Reddit | `/rd/1b82ahh/comment/ktqi0g4` | Discussion title, subreddit and comment author when available. Open the link to read the comment. |
 | Bluesky | `/b/bsky.app/3n4dna47nzk2g` | Post text, the post it replies to, photos, link cards and video thumbnails |
@@ -18,6 +21,12 @@ A reply on X or Bluesky shows the start of the post it answers above it, with it
 Sometimes the other post is not available: it was deleted, it is private, or only X's public pages could be read, as on a standalone server. X then still tells who the reply goes to. Bluesky does not, so the preview says **another post**.
 
 When X includes a quoted post or repost, Discord shows its author, text and media below the post you shared. Each author links to their own post. Counts belong to the post you shared. A second nested quote or an unavailable post stays a link when X supplies its ID.
+
+## Google
+
+Google answers our server with a robot check for searches and maps. So those previews come from the link alone: nothing is fetched, and there are no ratings, photos or opening hours. A search keeps its words and its tab. A map keeps the name, the position and Google’s own number for the place, so it opens the right one. Directions keep their stops and the way of travel.
+
+`google.com/url`, `google.com/amp` and `google.com/imgres` carry the real address, so the shortener takes it out by itself. For `google.com/goto`, `share.google`, `maps.app.goo.gl` and `goo.gl/maps` the server asks Google once and remembers the answer for a day. If the page behind a link is on a site we know, you get its usual sharing.sh link. Otherwise you get its own clean address, never a sharing.sh link, because that would let anyone hide a page behind our name.
 
 ## What survives shortening
 
@@ -153,6 +162,6 @@ Share only public URLs. The path identifies the post and may appear in server lo
 
 ## Missing or stale previews
 
-The `/link` endpoint checks the URL format without fetching the post. The builder starts a separate preview request when you copy, preview or share. It follows one redirect for `on.soundcloud.com`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/...` and Reddit `/r/.../s/...` app links and rejects private SoundCloud links with a secret token. The server never signs in, so private posts have no preview. Deleted posts and rate limits can also prevent a preview.
+The `/link` endpoint checks the URL format without fetching the post. The builder starts a separate preview request when you copy, preview or share. It follows one redirect for `on.soundcloud.com`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/...`, Reddit `/r/.../s/...` and Google links and rejects private SoundCloud links with a secret token. The server never signs in, so private posts have no preview. Deleted posts and rate limits can also prevent a preview.
 
 The server keeps most previews for five minutes, papers for longer, and incomplete previews and failed lookups for a shorter time. For an hour after that it still answers with the old preview while it fetches a new one. Chat apps may keep previews longer. To see what the server returns, [request the link as a crawler](self-hosting.md#check-a-deployment) or use the [Discord Embed Debugger](https://discord.com/developers/embeds).

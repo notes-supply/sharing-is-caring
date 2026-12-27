@@ -8,6 +8,7 @@ pub struct Reading {
 }
 
 pub fn render(r: Reading, preview: content.Preview) -> str {
+    if r.link.post is .Google(kind, key) { return page.google.render(r, kind, key) }
     match preview.extra {
         .GitHub(details) => page.github.render(r, preview, details),
         .Hub(details) => page.hub.render(r, preview, details),

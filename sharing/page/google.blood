@@ -1,0 +1,81 @@
+namespace page.google
+
+priv const TABS: [(str, str); 11] = [
+    ("udm=2", "Images"), ("tbm=isch", "Images"), ("udm=7", "Videos"), ("tbm=vid", "Videos"), ("tbm=nws", "News"),
+    ("udm=28", "Shopping"), ("tbm=shop", "Shopping"), ("udm=36", "Books"), ("tbm=bks", "Books"), ("udm=14", "Web"),
+    ("udm=50", "AI Mode"),
+]
+priv const MODES: [str; 4] = ["Driving", "Cycling", "Walking", "Public transport"]
+priv const DIRECTIONS: str = "https://www.google.com/maps/dir/?api=1&destination="
+priv const APPLE: str = "https://maps.apple.com/?"
+
+pub struct Sheet {
+    pub title: str
+    pub facts: Vec<str> = []
+    priv buttons: Vec<(str, str)> = []
+}
+
+pub fn Sheet.of(kind: links.Google, key: str, url: str) -> Sheet {
+    if kind is .Search { search(key, url) } else { map(key, url) }
+}
+
+pub fn render(r: page.Reading, kind: links.Google, key: str) -> str {
+    let url = r.link.original
+    let sheet = Sheet.of(kind, key, url)
+    let site = r.link.site()
+    let is_linked = words.is_label(sheet.title)
+    let title = if is_linked { "[${sheet.title}]($url)" } else { words.markdown(sheet.title) }
+    let about = words.dotted([site.clone(), words.dotted(sheet.facts)])
+    let accent: u32 = if kind is .Search { 0x4285f4 } else { 0x34a853 }
+    let parts: Vec<str> = [page.display("## $title\n${page.small(words.markdown(about))}"), page.buttons(sheet.buttons)]
+    page.Document {
+        site
+        title: sheet.title.clone()
+        description: words.dotted(sheet.facts)
+        accent
+        component: if r.crawler.is_discord() { .Some(page.component(parts, accent)) } else { .None }
+    }.answer(r)
+}
+
+priv fn text(raw: str) -> str { links.query("q=$raw", "q") ?? "" }
+
+priv fn search(key: str, url: str) -> Sheet {
+    let (words, tab) = words.cut(key, "&")
+    let base = "https://www.google.com/search?q=$words"
+    let facts: Vec<str> = []
+    for (code, name) in TABS { if code == tab { facts.push("$name") } }
+    let buttons: Vec<(str, str)> = [("Search", url.clone())]
+    for (code, name) in [TABS[0], TABS[2], TABS[4]] { if !facts.contains(name) { buttons.push(("$name", "$base&$code")) } }
+    Sheet { title: text(words), facts, buttons }
+}
+
+priv fn map(key: str, url: str) -> Sheet {
+    let parts = key.split("/")
+    let open: (str, str) = ("Open map", url.clone())
+    let kind = parts.get_cloned(2) ?? ""
+    if kind == "dir" {
+        let stops = [part.clone() for part in parts.view_of()[3..] if !part.starts_with("data=")]
+        let names = [if stop == "" { "Your location" } else { text(stop) } for stop in stops]
+        let mode = std.num.parse_u64(words.after_last(key, "!3e")) ?? 9
+        let ends = "saddr=${stops[0]}&daddr=${stops[stops.len() - 1]}"
+        let facts: Vec<str> = ["Directions", if mode < MODES.len() { "${MODES[mode]}" } else { "" }]
+        return Sheet { title: std.text.join(names, " → "), facts, buttons: [open, ("Apple Maps", "$APPLE$ends")] }
+    }
+    let (_, spot) = words.cut(key, "@")
+    let numbers = words.cut(spot, "/").0.split(",")
+    let place = if spot != "" && numbers.len() > 1 { "${numbers[0]},${numbers[1]}" } else { "" }
+    let name = if key.contains("/?api=1") { links.query(words.cut(key, "?").1, "query") ?? "" }
+        else if kind is "place" | "search" { text(parts.get_cloned(3) ?? "") } else { "" }
+    if name == "" {
+        let apple = if place == "" { "" } else { "${APPLE}ll=$place" }
+        let title = if key.contains("!11m") { "Saved places" } else { "Map" }
+        return Sheet { title, facts: [place.replace(",", ", ")], buttons: if apple == "" { [open] } else { [open, ("Apple Maps", apple)] } }
+    }
+    let goal = words.encoded(name)
+    let near = if place == "" { "" } else { "&ll=$place" }
+    Sheet {
+        title: name
+        facts: [place.replace(",", ", ")]
+        buttons: [open, ("Directions", "$DIRECTIONS${if place == "" || kind == "place" { goal } else { place }}"), ("Apple Maps", "${APPLE}q=$goal$near")]
+    }
+}

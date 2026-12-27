@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
-import { shorten } from '../assets/parser.js'
+import { shorten, whole } from '../assets/parser.js'
 
 test('the extension copies one link at a time and prepares its preview', async t => {
   const copied = [], asked = [], badges = []
@@ -18,9 +18,9 @@ test('the extension copies one link at a time and prepares its preview', async t
     return new Response('/sc/a/b')
   })
   const menu = readFileSync(new URL('../extension/menu.js', import.meta.url), 'utf8').replace(/^import .*$/m, '')
-  runInNewContext(menu, { chrome, shorten, fetch, setTimeout() {} })
-  await Promise.all(['https://x.com/jack/status/20?s=19', 'https://on.soundcloud.com/abc', 'https://example.org/'].map(linkUrl => click({ linkUrl })))
-  assert.deepEqual(copied, ['https://sharing.sh/x/jack/20', 'https://sharing.sh/sc/a/b'])
+  runInNewContext(menu, { chrome, shorten, whole, fetch, setTimeout() {} })
+  await Promise.all(['https://x.com/jack/status/20?s=19', 'https://on.soundcloud.com/abc', 'https://example.org/', 'https://www.google.com/url?q=https://example.org/'].map(linkUrl => click({ linkUrl })))
+  assert.deepEqual(copied, ['https://sharing.sh/x/jack/20', 'https://sharing.sh/sc/a/b', 'https://example.org/'])
   assert.deepEqual(asked, ['https://sharing.sh/preview /x/jack/20', 'https://sharing.sh/link https://on.soundcloud.com/abc', 'https://sharing.sh/preview /sc/a/b'])
-  assert.deepEqual([badges, open], [['✓', '✓', 'N/A'], false])
+  assert.deepEqual([badges, open], [['✓', '✓', 'N/A', '✓'], false])
 })
