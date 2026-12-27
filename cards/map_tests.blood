@@ -1,0 +1,136 @@
+namespace cards
+
+priv fn number(mut out: Vec<u8>, value: u64) {
+    let left = value
+    while left > 127 {
+        out.push((left & 127 | 128).to_u8())
+        left = left >> 7
+    }
+    out.push(left.to_u8())
+}
+
+priv fn part(mut out: Vec<u8>, field: u64, inner: [u8]) {
+    number(mut out, field << 3 | 2)
+    number(mut out, inner.len())
+    out.push_bytes(inner)
+}
+
+priv fn feature_of(kind: u64, tags: [u64], points: [(i64, i64)], closes: bool) -> Vec<u8> {
+    let (geometry, labels, out): (Vec<u8>, Vec<u8>, Vec<u8>) = ([], [], [])
+    let (x, y): (i64, i64) = (0, 0)
+    for i in 0..points.len() {
+        if i == 0 { number(mut geometry, 9) }
+        if i == 1 { number(mut geometry, (points.len() - 1) << 3 | 2) }
+        for step in [points[i].0 - x, points[i].1 - y] { number(mut geometry, ((step << 1) ^ (step >> 63)).to_u64()) }
+        x = points[i].0
+        y = points[i].1
+    }
+    if closes { number(mut geometry, 15) }
+    for tag in tags { number(mut labels, tag) }
+    part(mut out, 2, labels)
+    number(mut out, 24)
+    number(mut out, kind)
+    part(mut out, 4, geometry)
+    out
+}
+
+priv fn layer_of(name: str, features: Vec<Vec<u8>>, class: str, label: str) -> Vec<u8> {
+    let (inner, out): (Vec<u8>, Vec<u8>) = ([], [])
+    part(mut inner, 1, std.bytes.of_str(name))
+    for one in features { part(mut inner, 2, one) }
+    for key in ["class", "name:latin", "admin_level"] { part(mut inner, 3, std.bytes.of_str(key)) }
+    for text in ["$class", "$label"] {
+        let value: Vec<u8> = []
+        part(mut value, 1, std.bytes.of_str(text))
+        part(mut inner, 4, value)
+    }
+    part(mut inner, 4, [48, 4])
+    part(mut out, 3, inner)
+    out
+}
+
+priv fn town() -> Vec<u8> {
+    let tile = layer_of("water", [feature_of(3, [], [(0, 0), (4096, 0), (4096, 1024), (0, 1024)], true)], "", "")
+    tile.append_move(layer_of("transportation", [feature_of(2, [0, 0], [(0, 1536), (4096, 1536)], false)], "primary", ""))
+    tile.append_move(layer_of("transportation_name", [feature_of(2, [0, 0, 1, 1], [(0, 1536), (4096, 1536)], false)], "primary", "Storgatan"))
+    tile.append_move(layer_of("place", [feature_of(1, [0, 0, 1, 1], [(3072, 2048)], false)], "suburb", "Hamnen"))
+    tile.append_move(layer_of("boundary", [feature_of(2, [2, 2], [(0, 2304), (4096, 2304)], false)], "", ""))
+    tile
+}
+
+test "a map shows water, roads, borders and names where they are" {
+    let view = View { zoom: 14, side: 1280.0, left: 0.0, top: 0.0 }
+    let plain = draw_map(Sketch.new(view), [])
+    let sketch = Sketch.new(view)
+    sketch.add(Tile { x: 0, y: 0, bytes: town() })
+    let c = draw_map(sketch, [])
+    assert pixel(plain, 100, 100) == packed(LAND)
+    assert pixel(c, 100, 100) == packed(WATER)
+    assert pixel(c, 100, 600) == packed(LAND)
+    assert pixel(c, 600, 480) == packed(AVENUE)
+    assert pixel(c, 600, 720) == packed(BORDER)
+    assert sketch.labels.len() == 2
+    let changed: u64 = 0
+    for x in 880..1040u64 { for y in 620..660u64 { if pixel(c, x, y) != packed(LAND) { changed += 1 } } }
+    assert changed > 100
+}
+
+test "a line keeps its ends and loses the points nobody can see" {
+    let sketch = Sketch.new(View { zoom: 14, side: 1280.0, left: 0.0, top: 0.0 })
+    let line = feature_of(2, [0, 0], [(x, 2048) for x in 0..=4096i64], false)
+    sketch.add(Tile { x: 0, y: 0, bytes: layer_of("transportation", [line], "primary", "") })
+    let index = STYLES[..].find_index({ style => style.0 == "primary" }) ?? 0
+    assert sketch.paths[index].cmds.len() > 100 && sketch.paths[index].cmds.len() < 1_000
+    let c = draw_map(sketch, [])
+    for x in [1u64, 640, 1278] { assert pixel(c, x, 640) == packed(AVENUE) }
+}
+
+test "the names of a route do not cover each other" {
+    let names = ("A rather long name for a place to go", "Another rather long name for a place")
+    let ends = [Pin { spot: Spot { lat: 40.0, lng: -100.0 }, name: names.0 }, Pin { spot: Spot { lat: 40.0, lng: -80.0 }, name: names.1 }]
+    let view = View.over(ends, 0.0)
+    assert collide(view, ends[0], ends[1])
+    assert !collide(view, Pin { name: "A", ..ends[0].clone() }, Pin { name: "B", ..ends[1].clone() })
+    let c = draw_map(Sketch.new(view), ends)
+    let (x, y) = view.place(ends[1].spot)
+    assert pixel(c, x.to_u64(), (y + 48.0 - 27.0).to_u64()) == packed(PAPER)
+}
+
+test "a map at the date line goes on from the other side of the world" {
+    for lng in [179.99f64, -179.99] {
+        let view = View.of(Spot { lat: -16.8, lng }, 12.5)
+        let tiles = view.tiles()
+        assert tiles.any({ tile => view.column(tile.0) == 0 }) && tiles.any({ tile => view.column(tile.0) == 4095 })
+        assert tiles[0].0.to_f64() * view.side <= view.left && (tiles[tiles.len() - 1].0 + 1).to_f64() * view.side >= view.left + WIDTH
+    }
+}
+
+test "damaged map data draws less and never fails" {
+    let whole = town()
+    let view = View { zoom: 1, side: 1280.0, left: 0.0, top: 0.0 }
+    for cut in 0..whole.len() {
+        let sketch = Sketch.new(view)
+        sketch.add(Tile { x: 0, y: 0, bytes: whole.slice(0, cut) })
+        let broken = whole.clone()
+        broken[cut] = 255
+        sketch.add(Tile { x: 0, y: 0, bytes: broken })
+        assert sketch.labels.len() <= 4
+    }
+}
+
+test "a view holds its place, and both ends of a route" {
+    let malmo = Pin { spot: Spot { lat: 55.605, lng: 13.0 }, name: "Malmö" }
+    let view = View.over([Pin { ..malmo.clone() }], 15.5)
+    assert view.zoom == 14 && view.tiles().len() <= 6
+    let (x, y) = view.place(malmo.spot)
+    assert (x - WIDTH / 2.0).abs() < 0.01 && (y - MAP_HEIGHT / 2.0).abs() < 0.01
+    for end in [Spot { lat: 55.708, lng: 13.187 }, Spot { lat: -33.86, lng: 151.2 }, Spot { lat: 55.605, lng: 13.0 }] {
+        let both = [Pin { ..malmo.clone() }, Pin { spot: end, name: "B" }]
+        let route = View.over(both, 0.0)
+        assert route.tiles().len() <= 12
+        for pin in both {
+            let (px, py) = route.place(pin.spot)
+            assert px > 150.0 && px < WIDTH - 150.0 && py > 140.0 && py < MAP_HEIGHT - 60.0
+        }
+    }
+}

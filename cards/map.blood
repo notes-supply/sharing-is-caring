@@ -1,0 +1,428 @@
+namespace cards
+
+@derive(Copy)
+pub struct Spot { pub lat: f64, pub lng: f64 }
+
+@derive(Copy)
+pub struct View { pub zoom: u64, pub side: f64, pub left: f64, pub top: f64 }
+
+pub struct Tile { pub x: i64, pub y: u64, pub bytes: Vec<u8> }
+
+priv const MAP_HEIGHT: f64 = 792.0
+priv const DEEPEST: f64 = 14.0
+priv const HOUSES: f64 = 15.4
+priv const FINEST: f64 = 1.5
+priv const LAND: u32 = 0x171a26
+priv const GREENERY: u32 = 0x1a2a2a
+priv const WATER: u32 = 0x1c3354
+priv const HOUSE: u32 = 0x232738
+priv const LANE: u32 = 0x343a50
+priv const STREET: u32 = 0x454c66
+priv const AVENUE: u32 = 0x5d6585
+priv const HIGHWAY: u32 = 0x8a7a5c
+priv const RAIL: u32 = 0x3a3f55
+priv const BORDER: u32 = 0x6a7396
+priv const PIN: u32 = 0xff5a5f
+
+pub fn View.of(center: Spot, zoom: f64) -> View {
+    let level = zoom.clamp(0.0, 18.0)
+    let deep = level.floor().min(DEEPEST)
+    let side = 512.0 * std.f64.exp2(level - deep)
+    let (x, y) = globe(center)
+    let tiles = std.f64.exp2(deep)
+    View { zoom: deep.to_u64(), side, left: x * tiles * side - WIDTH / 2.0, top: y * tiles * side - MAP_HEIGHT / 2.0 }
+}
+
+priv fn globe(spot: Spot) -> (f64, f64) {
+    let turn = spot.lat.clamp(-85.0, 85.0) * std.f64.PI / 180.0
+    ((spot.lng + 180.0) / 360.0, 0.5 - std.f64.ln(std.f64.tan(turn / 2.0 + std.f64.PI / 4.0)) / (2.0 * std.f64.PI))
+}
+
+pub fn View.over(pins: [Pin], zoom: f64) -> View {
+    if pins.len() < 2 { return View.of(pins[0].spot, zoom) }
+    let (a, b) = (globe(pins[0].spot), globe(pins[pins.len() - 1].spot))
+    let wide = ((WIDTH - 420.0) / ((a.0 - b.0).abs() * 512.0).max(0.000_001)).min((MAP_HEIGHT - 330.0) / ((a.1 - b.1).abs() * 512.0).max(0.000_001))
+    let level = std.f64.log2(wide).clamp(0.0, 15.0)
+    let view = View.of(pins[0].spot, level)
+    let whole = std.f64.exp2(view.zoom.to_f64()) * view.side
+    View { left: (a.0 + b.0) / 2.0 * whole - WIDTH / 2.0, top: (a.1 + b.1) / 2.0 * whole - MAP_HEIGHT / 2.0 - 40.0, ..view }
+}
+
+pub fn View.place(v: View, spot: Spot) -> (f64, f64) {
+    let (x, y) = globe(spot)
+    let whole = std.f64.exp2(v.zoom.to_f64()) * v.side
+    (x * whole - v.left, y * whole - v.top)
+}
+
+pub fn View.tiles(v: View) -> Vec<(i64, u64)> {
+    let last = (1u64 << v.zoom.to_u32()) - 1
+    let found: Vec<(i64, u64)> = []
+    let first = ((v.left / v.side).floor().to_i64(), (v.top / v.side).floor().max(0.0).to_u64())
+    let end = (((v.left + WIDTH) / v.side).floor().to_i64(), ((v.top + MAP_HEIGHT) / v.side).floor().to_u64())
+    for y in first.1..=std.num.min(end.1, last) {
+        for x in first.0..=end.0 { found.push((x, y)) }
+    }
+    found
+}
+
+pub fn View.column(v: View, x: i64) -> i64 { x & ((1u64 << v.zoom.to_u32()) - 1).to_i64() }
+
+priv const STYLES: [(str, u32, f64); 14] = [
+    ("green", GREENERY, 0.0), ("water", WATER, 0.0), ("stream", WATER, 3.0), ("house", HOUSE, 0.0), ("border", BORDER, 3.0), ("rail", RAIL, 2.0),
+    ("path", LANE, 1.6), ("service", LANE, 4.0), ("minor", STREET, 7.0), ("tertiary", STREET, 9.0), ("secondary", AVENUE, 11.0),
+    ("primary", AVENUE, 13.0), ("trunk", HIGHWAY, 14.0), ("motorway", HIGHWAY, 16.0),
+]
+
+priv struct Label { name: str, points: Vec<(f64, f64)>, weight: u64 }
+
+pub struct Pin { pub spot: Spot, pub name: str = "" }
+
+priv struct Layer { name: str = "", features: Vec<(u64, u64)> = [], keys: Vec<str> = [], values: Vec<str> = [], extent: f64 = 4096.0 }
+
+priv struct Feature { style: str = "", name: str = "", kind: u64 = 0, start: u64 = 0, end: u64 = 0 }
+
+pub struct Sketch { priv view: View, priv paths: Vec<svg.PathBuf>, priv labels: Vec<Label> }
+
+pub fn Sketch.new(view: View) -> Sketch {
+    Sketch { view, paths: [svg.path_buf_new(1024) for _ in STYLES], labels: [] }
+}
+
+pub fn Sketch.add(mut s: Sketch, tile: Tile) {
+    let r = std.bytes.Reader.new(tile.bytes)
+    while field(mut r) is .Some((number, start, end)) {
+        if number == 3 { let _ = s.layer(tile, start, end) }
+    }
+}
+
+priv fn Sketch.layer(mut s: Sketch, tile: Tile, start: u64, end: u64) -> Option<()> {
+    let layer = Layer {}
+    let r = std.bytes.Reader.new(tile.bytes)
+    r.seek(start)?
+    while r.pos() < end {
+        let (number, from, to) = field(mut r)?
+        match number {
+            1 => {
+                layer.name = text(tile.bytes, from, to)
+                let is_drawn = layer.name is "landcover" | "park" | "water" | "waterway" | "building" | "boundary" | "transportation" | "place" | "transportation_name"
+                if !is_drawn || layer.name == "building" && s.view.level() < HOUSES { return .None }
+            }
+            2 => layer.features.push((from, to)),
+            3 => layer.keys.push(text(tile.bytes, from, to)),
+            4 => layer.values.push(value(tile.bytes, from, to)),
+            5 => layer.extent = from.to_f64(),
+            _ => {}
+        }
+    }
+    for (from, to) in layer.features {
+        let found = feature(tile.bytes, layer, from, to) ?? continue
+        let _ = s.shape(tile, layer, found)
+    }
+    .Some(())
+}
+
+priv fn feature(bytes: [u8], layer: Layer, start: u64, end: u64) -> Option<Feature> {
+    let found = Feature {}
+    let (class, brunnel, rank, is_at_sea) = ("", "", "", false)
+    let r = std.bytes.Reader.new(bytes)
+    r.seek(start)?
+    while r.pos() < end {
+        let (number, from, to) = field(mut r)?
+        match number {
+            2 => {
+                let tags = std.bytes.Reader.new(bytes)
+                tags.seek(from)?
+                while tags.pos() < to {
+                    let key = layer.keys.get_view(varint(mut tags)?)?
+                    let value = layer.values.get_view(varint(mut tags)?)?
+                    match key {
+                        "class" => class = value.to_owned(),
+                        "brunnel" => brunnel = value.to_owned(),
+                        "admin_level" => rank = value.to_owned(),
+                        "maritime" => is_at_sea = value == "1",
+                        "name:latin" => found.name = value.to_owned(),
+                        _ => {}
+                    }
+                }
+            }
+            3 => found.kind = from,
+            4 => {
+                found.start = from
+                found.end = to
+            }
+            _ => {}
+        }
+    }
+    found.style = match layer.name {
+        "landcover" => if class is "wood" | "grass" { "green" } else { return .None },
+        "park" => "green",
+        "water" => "water",
+        "waterway" => if brunnel == "tunnel" { return .None } else { "stream" },
+        "building" => "house",
+        "boundary" => if rank == "2" && !is_at_sea { "border" } else { return .None },
+        "transportation" => if brunnel == "tunnel" { return .None } else { road(class) },
+        "place" => if class is "city" | "town" | "village" | "suburb" | "quarter" | "neighbourhood" { "place" } else { return .None },
+        _ => if road(class) is "" | "rail" | "path" | "service" { return .None } else { road(class) },
+    }
+    if layer.name == "transportation" && found.kind != 2 { return .None }
+    .Some(found)
+}
+
+priv fn road(class: str) -> str {
+    match class {
+        "motorway" | "trunk" | "primary" | "secondary" | "tertiary" | "minor" | "service" => class.clone(),
+        "rail" | "transit" => "rail",
+        "path" | "track" => "path",
+        _ => "",
+    }
+}
+
+priv fn Sketch.shape(mut s: Sketch, tile: Tile, layer: Layer, found: Feature) -> Option<()> {
+    let is_label = layer.name is "place" | "transportation_name"
+    let index = STYLES[..].find_index({ style => style.0 == found.style })
+    if !is_label && index.is_none() { return .None }
+    let scale = s.view.side / layer.extent
+    let (left, top) = (tile.x.to_f64() * s.view.side - s.view.left, tile.y.to_f64() * s.view.side - s.view.top)
+    let r = std.bytes.Reader.new(tile.bytes)
+    r.seek(found.start)?
+    let (x, y): (i64, i64) = (0, 0)
+    let shape = svg.path_buf_new(16)
+    let points: Vec<(f64, f64)> = []
+    let last: (f64, f64) = (0.0, 0.0)
+    let (low, high): ((f64, f64), (f64, f64)) = ((1.0e9, 1.0e9), (-1.0e9, -1.0e9))
+    while r.pos() < found.end {
+        let command = varint(mut r)?
+        let (what, times) = (command & 7, command >> 3)
+        if what == 7 {
+            shape.close()
+            continue
+        }
+        for turn in 0..times {
+            x += zigzag(varint(mut r)?)
+            y += zigzag(varint(mut r)?)
+            let at = (left + x.to_f64() * scale, top + y.to_f64() * scale)
+            low = (low.0.min(at.0), low.1.min(at.1))
+            high = (high.0.max(at.0), high.1.max(at.1))
+            if is_label {
+                if what == 1 && !points.is_empty() {
+                    s.labels.push(Label { name: found.name.clone(), points: move points, weight: index ?? STYLES.len() })
+                    points = []
+                }
+                points.push(at)
+                continue
+            }
+            if what != 1 && turn + 1 < times && distance(last, at) < FINEST { continue }
+            last = at
+            if what == 1 { shape.move_to(at.0, at.1) } else { shape.line_to(at.0, at.1) }
+        }
+    }
+    if high.0 < -20.0 || high.1 < -20.0 || low.0 > WIDTH + 20.0 || low.1 > MAP_HEIGHT + 20.0 { return .None }
+    if is_label {
+        if found.name != "" { s.labels.push(Label { name: found.name.clone(), points, weight: index ?? STYLES.len() }) }
+        return .Some(())
+    }
+    s.paths[index?].cmds.append_move(move shape.cmds)
+    .Some(())
+}
+
+priv fn zigzag(n: u64) -> i64 { (n >> 1).to_i64() ^ -(n & 1).to_i64() }
+
+priv fn text(bytes: [u8], start: u64, end: u64) -> str {
+    if end > bytes.len() || start > end { return "" }
+    std.text.from_utf8_lossy(bytes[start..end])
+}
+
+priv fn value(bytes: [u8], start: u64, end: u64) -> str {
+    let r = std.bytes.Reader.new(bytes)
+    let _ = r.seek(start)
+    match field(mut r) {
+        .Some((1, from, to)) if to <= end => text(bytes, from, to),
+        .Some((4 | 5, n, _)) => "$n",
+        .Some((6, n, _)) => "${zigzag(n)}",
+        _ => "",
+    }
+}
+
+priv fn View.level(v: View) -> f64 { v.zoom.to_f64() + std.f64.log2(v.side / 512.0) }
+
+pub fn draw_map(sketch: Sketch, pins: [Pin], is_rough: bool = false) -> Canvas {
+    let zoom = sketch.view.level()
+    let c = Canvas.new(.Gallery, MAP_HEIGHT, PIN)
+    c.rect(0.0, 0.0, WIDTH, MAP_HEIGHT, LAND)
+    let grown = std.f64.exp2((zoom - 15.0) * 0.8).clamp(0.35, 3.0) * (zoom / 12.0).min(1.0)
+    let stroke = svg.stroke_scratch_new()
+    for i in 0..STYLES.len() {
+        let (name, ink, width) = STYLES[i]
+        if sketch.paths[i].is_empty() { continue }
+        if width == 0.0 {
+            c.shape(sketch.paths[i], ink)
+            continue
+        }
+        let line = svg.path_buf_new(4096)
+        svg.expand_stroke(sketch.paths[i], svg.StrokeStyle { width: if name == "border" { width } else { width * grown }, cap: .Round, join: .Round, miter_limit: 4.0 }, 0.25, mut stroke, mut line)
+        c.shape(line, ink)
+    }
+    if is_rough { c.haze(WIDTH / 2.0, MAP_HEIGHT / 2.0, ROUGH_RADIUS, PIN) }
+    let taken: Vec<(f64, f64, f64)> = []
+    let lifts: Vec<f64> = [if is_rough { 0.0 } else { 112.0 } for _ in pins]
+    if pins.len() > 1 && collide(sketch.view, pins[0], pins[pins.len() - 1]) { lifts[pins.len() - 1] = -48.0 }
+    for i in 0..pins.len() {
+        let (x, y) = sketch.view.place(pins[i].spot)
+        let half = if pins[i].name == "" { 30.0 } else { TAG.width(pins[i].name) / 2.0 + 30.0 }
+        crowd(mut taken, x, y - lifts[i], 0.0, half)
+        taken.push((x, y, 50.0))
+    }
+    if pins.len() > 1 { c.dashes(sketch.view.place(pins[0].spot), sketch.view.place(pins[pins.len() - 1].spot), mut taken) }
+    c.labels(sketch.labels, mut taken)
+    for i in 0..pins.len() {
+        let (x, y) = sketch.view.place(pins[i].spot)
+        if !is_rough { c.pin(x, y) }
+        c.tag(x, y - lifts[i], pins[i].name)
+    }
+    let credit = sans(20.0, GREY)
+    let start = RIGHT + PAD - 16.0 - credit.width(CREDIT)
+    c.round(start - 12.0, MAP_HEIGHT - 40.0, credit.width(CREDIT) + 24.0, 32.0, 8.0, LAND)
+    let _ = c.text(start, MAP_HEIGHT - 24.0, credit, CREDIT)
+    c
+}
+
+priv const TAG: Style = Style { face: .Sans, px: 34.0, ink: WHITE }
+priv const CREDIT: str = "© OpenStreetMap"
+priv const MOST_LABELS: u64 = 16
+priv const ROUGH_RADIUS: f64 = 300.0
+
+priv fn Canvas.dashes(mut c: Canvas, from: (f64, f64), to: (f64, f64), mut taken: Vec<(f64, f64, f64)>) {
+    let steps = (distance(from, to) / 22.0).ceil().max(1.0)
+    for i in 1..steps.to_u64() {
+        let share = i.to_f64() / steps
+        let (x, y) = (from.0 + (to.0 - from.0) * share, from.1 + (to.1 - from.1) * share)
+        c.dot(x, y, 5.0, WHITE)
+        taken.push((x, y, 8.0))
+    }
+}
+
+priv fn Canvas.pin(mut c: Canvas, x: f64, y: f64) {
+    c.path("M0 0C-7 -13 -26 -24 -26 -46A26 26 0 1 1 26 -46C26 -24 7 -13 0 0Z", x, y + 2.0, 1.0, mix(LAND, PIN, 0.25))
+    c.path("M0 0C-7 -13 -24 -24 -24 -46A24 24 0 1 1 24 -46C24 -24 7 -13 0 0Z", x, y, 1.0, PIN)
+    c.dot(x, y - 46.0, 9.0, WHITE)
+}
+
+priv fn tagged(x: f64, name: str) -> (str, f64, f64) {
+    let shown = TAG.fit(name, WIDTH - 2.0 * PAD - 60.0, false)
+    let width = TAG.width(shown) + 48.0
+    (shown, (x - width / 2.0).clamp(20.0, WIDTH - 20.0 - width), width)
+}
+
+priv fn collide(view: View, a: Pin, b: Pin) -> bool {
+    let ((ax, ay), (bx, by)) = (view.place(a.spot), view.place(b.spot))
+    let ((_, a_left, a_width), (_, b_left, b_width)) = (tagged(ax, a.name), tagged(bx, b.name))
+    (ay - by).abs() < 72.0 && a_left < b_left + b_width + 12.0 && b_left < a_left + a_width + 12.0
+}
+
+priv fn Canvas.tag(mut c: Canvas, x: f64, y: f64, name: str) {
+    if name == "" { return }
+    let (shown, left, width) = tagged(x, name)
+    c.round(left, y - 30.0, width, 60.0, 16.0, PAPER)
+    let _ = c.text(left + 24.0, y, TAG, shown)
+}
+
+priv fn crowd(mut taken: Vec<(f64, f64, f64)>, x: f64, y: f64, turn: f64, half: f64) {
+    let (sin, cos) = std.f64.sin_cos(turn)
+    let steps = (half / 20.0).ceil().to_i64()
+    for i in -steps..=steps {
+        let along = half * i.to_f64() / steps.to_f64()
+        taken.push((x + along * cos, y + along * sin, 26.0))
+    }
+}
+
+priv fn is_free(taken: [(f64, f64, f64)], x: f64, y: f64, turn: f64, half: f64) -> bool {
+    let wanted: Vec<(f64, f64, f64)> = []
+    crowd(mut wanted, x, y, turn, half)
+    wanted.all({ spot =>
+        let is_inside = spot.0 > 16.0 && spot.0 < WIDTH - 16.0 && spot.1 > 26.0 && spot.1 < MAP_HEIGHT - 50.0
+        is_inside && taken.all({ other => (other.0 - spot.0) * (other.0 - spot.0) + (other.1 - spot.1) * (other.1 - spot.1) > (other.2 + spot.2) * (other.2 + spot.2) })
+    })
+}
+
+priv fn Canvas.labels(mut c: Canvas, labels: Vec<Label>, mut taken: Vec<(f64, f64, f64)>) {
+    let named: Vec<str> = []
+    for weight in 0..=STYLES.len() {
+        for label in labels {
+            if label.weight != STYLES.len() - weight || named.contains(label.name) || named.len() >= MOST_LABELS { continue }
+            if !Face.Sans.supports(label.name) || label.points.is_empty() { continue }
+            let is_place = label.weight == STYLES.len()
+            let style = if is_place { sans(30.0, LIGHT) } else { sans(22.0, GREY) }
+            let half = style.width(label.name) / 2.0
+            let (x, y, turn): (f64, f64, f64) = if is_place { (label.points[0].0, label.points[0].1, 0.0) } else { berth(label.points, 2.0 * half + 24.0, taken, half) ?? continue }
+            if !is_free(taken, x, y, turn, half) { continue }
+            for (dx, dy) in HALO { c.tilted(x + dx, y + dy, turn, Style { ink: LAND, ..style }, label.name) }
+            c.tilted(x, y, turn, style, label.name)
+            crowd(mut taken, x, y, turn, half)
+            named.push(label.name.clone())
+        }
+    }
+}
+
+priv const HALO: [(f64, f64); 4] = [(-2.0, -2.0), (2.0, -2.0), (-2.0, 2.0), (2.0, 2.0)]
+
+priv fn berth(points: Vec<(f64, f64)>, width: f64, taken: [(f64, f64, f64)], half: f64) -> Option<(f64, f64, f64)> {
+    let whole: f64 = 0.0
+    for i in 1..points.len() { whole += distance(points[i - 1], points[i]) }
+    if whole < width { return .None }
+    for i in 0..points.len() {
+        let walked: f64 = 0.0
+        for j in i + 1..points.len() {
+            walked += distance(points[j - 1], points[j])
+            let chord = distance(points[i], points[j])
+            if walked > chord * 1.03 + 2.0 { break }
+            if chord < width { continue }
+            let (from, to) = (points[i], points[j])
+            let turn = std.f64.atan2(to.1 - from.1, to.0 - from.0)
+            if turn > std.f64.PI / 2.0 { turn -= std.f64.PI }
+            if turn < -std.f64.PI / 2.0 { turn += std.f64.PI }
+            let steps = ((chord - width) / 60.0).floor().clamp(0.0, 30.0).to_u64()
+            for step in 0..=steps {
+                let share = if steps == 0 { 0.5 } else { (width / 2.0 + (chord - width) * step.to_f64() / steps.to_f64()) / chord }
+                let (x, y) = (from.0 + (to.0 - from.0) * share, from.1 + (to.1 - from.1) * share)
+                if is_free(taken, x, y, turn, half) { return .Some((x, y, turn)) }
+            }
+            break
+        }
+    }
+    .None
+}
+
+priv fn distance(a: (f64, f64), b: (f64, f64)) -> f64 { ((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1)).sqrt() }
+
+priv fn field(mut r: std.bytes.Reader) -> Option<(u64, u64, u64)> {
+    let key = varint(mut r)?
+    let (number, kind) = (key >> 3, key & 7)
+    match kind {
+        0 => .Some((number, varint(mut r)?, 0)),
+        1 => {
+            r.skip(8)?
+            .Some((number, 0, 0))
+        }
+        2 => {
+            let size = varint(mut r)?
+            let start = r.pos()
+            r.skip(size)?
+            .Some((number, start, start + size))
+        }
+        5 => {
+            r.skip(4)?
+            .Some((number, 0, 0))
+        }
+        _ => .None,
+    }
+}
+
+priv fn varint(mut r: std.bytes.Reader) -> Option<u64> {
+    let (value, shift): (u64, u32) = (0, 0)
+    loop {
+        let byte = r.u8()?
+        value |= (byte & 127).to_u64() << shift
+        if byte < 128 { return .Some(value) }
+        shift += 7
+        if shift > 63 { return .None }
+    }
+}

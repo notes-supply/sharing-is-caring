@@ -17,38 +17,64 @@ priv const APPLE: str = "https://maps.apple.com/?"
 pub struct Sheet {
     pub title: str
     pub facts: Vec<str> = []
+    pub stops: Vec<str> = []
+    pub spot: str = ""
+    pub is_exact: bool = false
+    pub is_named: bool = false
     priv buttons: Vec<(str, str)> = []
 }
 
-pub fn Sheet.of(kind: links.Google, key: str, url: str) -> Sheet {
-    if kind is .Search { search(key, url) } else { map(key, url) }
+pub fn Sheet.of(kind: links.Google, key: str, url: str, stops: Vec<content.Stop> = []) -> Sheet {
+    if kind is .Search { search(key, url) } else { map(key, url, stops) }
 }
 
-pub fn render(r: page.Reading, kind: links.Google, key: str) -> str {
+pub fn render(r: page.Reading, kind: links.Google, key: str, preview: content.Preview) -> str {
     let url = r.link.original
-    let sheet = Sheet.of(kind, key, url)
+    let place = if preview.extra is .Place(place) { place.clone() } else { content.Place {} }
+    let sheet = Sheet.of(kind, key, url, if place.is_rough { [] } else { place.stops.clone() })
+    let picture: Option<str> = if place.stops.is_empty() { .None } else { card_link.address(r.layout(), r.origin, r.link, preview) }
+    let facts = [fact.clone() for fact in sheet.facts if picture.is_none() || !sheet.is_named]
+    if place.is_rough { facts.push("Approximate area") }
+    if place.stops.len() > 1 { facts.push("${distance(place.stops[0].km_to(place.stops[1]))} in a straight line") }
+    let about = if place.link == "" { "" } else { preview.story.text.clone() }
+    if about != "" { sheet.buttons.push(("Wikipedia", place.link.clone())) }
     let site = r.link.site()
-    let about = words.dotted([site.clone(), words.dotted(sheet.facts)])
     let accent: u32 = if kind is .Search { 0x4285f4 } else { 0x34a853 }
+    let line = words.dotted([site.clone(), words.dotted(facts)])
+    let alt = words.dotted(["Map", sheet.title.clone()])
+    let media: Vec<content.Media> = if picture is .Some(image) { [content.Media { image: image.clone(), alt }] } else { [] }
     page.Document {
         site
         title: sheet.title.clone()
-        description: words.dotted(sheet.facts)
+        description: words.joined([about.clone(), words.dotted(if facts.is_empty() { sheet.facts } else { facts })], "\n\n")
         accent
-        component: if r.crawler.is_discord() { .Some(component(sheet, about, url, accent)) } else { .None }
+        component: if r.crawler.is_discord() { .Some(component(sheet, line, about, preview.story.avatar, media, url, accent)) } else { .None }
+        media
+        avatar: if preview.story.avatar is .Some(photo) { .Some((photo.clone(), sheet.title.clone())) } else { .None }
     }.answer(r)
 }
 
-priv fn component(sheet: Sheet, about: str, url: str, accent: u32) -> str {
+priv fn distance(km: f64) -> str {
+    if km < 1.0 { "${(km * 1_000.0).round().to_u64()} m" } else if km < 10.0 { "${std.text.fmt_f64_fixed(km, 1)} km" } else { "${words.exact(km.round().to_u64())} km" }
+}
+
+priv fn component(
+    sheet: Sheet, line: str, about: str, photo: Option<str>, media: Vec<content.Media>, url: str, accent: u32,
+) -> str {
     let is_linked = words.is_label(sheet.title) && url.len() <= LONG_LINK
     let title = if is_linked { "[${sheet.title}]($url)" } else { page.clipped(sheet.title, LONG_TITLE) }
-    let heading = page.display("## $title\n${page.small(words.markdown(about))}")
-    let links = sheet.buttons.clone()
+    let texts: Vec<str> = [page.display("## $title\n${page.small(words.markdown(line))}")]
+    page.show(mut texts, words.markdown(about))
+    let parts: Vec<str> = if photo is .Some(image) && about != "" { [page.beside(texts, image)] } else { texts.clone() }
+    let picture = if media.is_empty() { "" } else { page.gallery([page.picture(media[0].image, words.excerpt(media[0].alt, 100, 1))]) }
+    let links = [link.clone() for link in sheet.buttons if !is_linked || link.0 != "Search"]
     loop {
         let row = page.buttons(links)
-        let shown = page.component(if row == "" { [heading.clone()] } else { [heading.clone(), row] }, accent)
-        if shown.len() <= page.MAX_BYTES || links.is_empty() { return shown }
-        links.truncate(links.len() - 1)
+        let all = parts.clone()
+        for part in [picture.clone(), row] { if part != "" { all.push(part.clone()) } }
+        let shown = page.component(all, accent)
+        if shown.len() <= page.MAX_BYTES || links.is_empty() && picture == "" && parts == texts { return shown }
+        if !links.is_empty() { links.truncate(links.len() - 1) } else if picture != "" { picture = "" } else { parts = texts.clone() }
     }
 }
 
@@ -64,7 +90,7 @@ priv fn search(key: str, url: str) -> Sheet {
     Sheet { title: text(words), facts, buttons }
 }
 
-priv fn map(key: str, url: str) -> Sheet {
+priv fn map(key: str, url: str, stops: Vec<content.Stop>) -> Sheet {
     let (path, params) = words.cut(key, "?")
     let open: (str, str) = ("Open map", url.clone())
     if path.starts_with("/maps/dir/") { return directions(path, params, open) }
@@ -72,18 +98,22 @@ priv fn map(key: str, url: str) -> Sheet {
     let (_, view) = words.cut(path, "@")
     let numbers = words.cut(view, "/").0.split(",")
     let seen = links.query(params, "viewpoint") ?? (links.query(params, "center") ?? "")
-    let place = if numbers.len() > 1 { "${numbers[0]},${numbers[1]}" } else { seen }
-    let facts: Vec<str> = [place.replace(",", ", ").replace(",  ", ", ")]
+    let (lat, rest) = words.cut(words.cut(path, "!3d").1, "!4d")
+    let pinned = if rest == "" { "" } else { "$lat,${words.cut(rest, "!").0}" }
+    let place = if pinned != "" { pinned } else if numbers.len() > 1 { "${numbers[0]},${numbers[1]}" } else { seen }
     let name = links.query(params, "query") ?? (if kind is "place" | "search" { text(path.split("/").get_cloned(3) ?? "") } else { "" })
-    let near = if place == "" { "" } else { "ll=${place.replace(" ", "")}" }
+    let is_exact = pinned != "" || name == "" && place != "" && !path.contains("!11m")
+    let sure = if stops.len() == 1 { "${stops[0].lat()},${stops[0].lng()}" } else if is_exact { place.replace(" ", "") } else { "" }
+    let facts: Vec<str> = [sure.replace(",", ", ")]
+    let near = if sure == "" { "" } else { "ll=$sure" }
     if name == "" {
         let title = if params.contains("map_action=pano") { "Street View" } else if path.contains("!11m") { "Saved places" } else { "Map" }
-        return Sheet { title, facts, buttons: if near == "" { [open] } else { [open, ("Apple Maps", "$APPLE$near")] } }
+        return Sheet { title, facts, spot: place.clone(), is_exact, buttons: if near == "" { [open] } else { [open, ("Apple Maps", "$APPLE$near")] } }
     }
     let known = links.query(params, "query_place_id") ?? ""
-    let goal = if known != "" { "${words.encoded(name)}&destination_place_id=${words.encoded(known)}" } else if kind == "place" && path.contains("/data=") && place != "" { place } else { words.encoded(name) }
+    let goal = if known != "" { "${words.encoded(name)}&destination_place_id=${words.encoded(known)}" } else if sure != "" { sure } else { words.encoded(name) }
     let apple = words.joined(["q=${words.encoded(name)}", near], "&")
-    Sheet { title: name, facts, buttons: [open, ("Directions", "$DIRECTIONS$goal"), ("Apple Maps", "$APPLE$apple")] }
+    Sheet { title: name, facts, spot: place.clone(), is_exact, is_named: true, buttons: [open, ("Directions", "$DIRECTIONS$goal"), ("Apple Maps", "$APPLE$apple")] }
 }
 
 priv fn directions(path: str, params: str, open: (str, str)) -> Sheet {
@@ -105,5 +135,5 @@ priv fn directions(path: str, params: str, open: (str, str)) -> Sheet {
     let names = [if stops[i] != "" { stops[i].clone() } else if i == last { "…" } else { "Your location" } for i in 0..stops.len()]
     let ends = [("saddr", stops[0].clone()), ("daddr", stops[last].clone())]
     let apple = std.text.join(["$name=${words.encoded(stop)}" for (name, stop) in ends if stop != ""], "&")
-    Sheet { title: std.text.join(names, " → "), facts, buttons: [open.clone(), ("Apple Maps", "$APPLE$apple")] }
+    Sheet { title: std.text.join(names, " → "), facts, stops, buttons: [open.clone(), ("Apple Maps", "$APPLE$apple")] }
 }

@@ -1,0 +1,71 @@
+namespace places
+
+test "the number of a place tells roughly where it is" {
+    let known: Vec<(str, f64, f64)> = [("0x808e4174e0eafc51", 37.000_374_8, -122.063_196_6), ("0x46dbcfd35b1e6ad3", 53.9, 27.56), ("0x3403f2f004433deb", 22.6, 114.0)]
+    for (id, lat, lng) in known {
+        let near = hinted("/maps/place/A/data=!4m2!3m1!1s$id:0x1") ?? fail std.NotFound {}
+        assert near.km_to(content.Stop.at("", lat, lng)) < NEAR_KM
+    }
+    for bad in ["/maps/place/A", "/maps/place/A/data=!1s0x:0x1", "/maps/place/A/data=!1s0xzz:0x1", "/maps/place/A/data=!1s0xffffffffffffffff:0x1"] {
+        assert hinted(bad) is .None
+    }
+}
+
+test "a text loses its pronunciation, not its facts" {
+    assert plainer("The Eiffel Tower (  EYE-fəl; French: Tour Eiffel [tuʁ (x)] ) is a tower.") == "The Eiffel Tower is a tower."
+    assert plainer("Open (never closed") == "Open (never closed"
+    assert plainer("No brackets") == "No brackets"
+}
+
+test "positions are read only when they are two sane numbers" {
+    assert numbers("55.6, 12.9") == .Some((55.6, 12.9))
+    for bad in ["", "55.6", "Lund, Sweden", "95,10", "10,190", "1,2,3"] { assert numbers(bad) is .None }
+}
+
+test "a hit counts only when it is the place that was asked for" {
+    let cases: Vec<(bool, str, str, str)> = [
+        (true, "Lund C", "Lund C", "{\"name\":\"Lund Centralstation\"}"),
+        (true, "Tour Eiffel, Paris", "Tour Eiffel", "{\"name\":\"Tour Eiffel\"}"),
+        (true, "76 9th Ave, New York", "76 9th Ave", "{\"housenumber\":\"76\",\"street\":\"9th Avenue\"}"),
+        (true, "1 Mill Rd., Leeds", "", "{\"housenumber\":\"1\",\"street\":\"Mill Road\"}"),
+        (false, "Malmö Bistro", "Malmö Bistro", "{\"name\":\"Malmö\"}"),
+        (false, "Malmö", "", "{\"name\":\"Malmö\"}"),
+        (false, "York", "York", "{\"name\":\"Yorkshire\"}"),
+        (false, "76 9th Ave, New York", "76 9th Ave", "{\"name\":\"9th Avenue\",\"type\":\"street\"}"),
+        (false, "76 9th Ave, New York", "76 9th Ave", "{\"housenumber\":\"78\",\"street\":\"9th Avenue\"}"),
+        (false, "Starbucks, 1912 Pike Place, Seattle", "Starbucks", "{\"name\":\"Starbucks\",\"housenumber\":\"400\",\"street\":\"Pine Street\"}"),
+        (false, "Starbucks, 1912 Pike Place, Seattle", "Starbucks", "{\"name\":\"Starbucks\",\"street\":\"Pine Street\"}"),
+        (true, "Starbucks, 1912 Pike Place, Seattle", "Starbucks", "{\"name\":\"Starbucks\",\"street\":\"Pike Place\"}"),
+        (false, "Studio 54, 10 Main St, Town", "Studio 54", "{\"housenumber\":\"54\",\"street\":\"Main Street\"}"),
+        (true, "Pressbyrån, Storgatan 5, Lund", "", "{\"housenumber\":\"5\",\"street\":\"Storgatan\"}"),
+        (false, "", "", "{}"),
+    ]
+    for (is_right, asked, name, hit) in cases { assert is_same(std.json.Cursor.new(hit), asked, name) == is_right }
+}
+
+priv const WATER_TILE: str = "GhsKBXdhdGVyEhIYAyIOCQAAGoBAAACAQP8/AA8="
+
+priv layer web.Upstream.Tiles(move tile: Vec<u8>): web.Upstream {
+    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> {
+        let about = std.bytes.of_str("{\"tiles\":[\"https://tiles.openfreemap.org/planet/1/{z}/{x}/{y}.pbf\"]}")
+        [Result<web.Reply, web.Refused>.Ok(web.Reply { status: 200, body: if get.url == TILES { about.clone() } else { tile.clone() } }) for get in gets]
+    }
+}
+
+priv layer web.Cache.Nothing: web.Cache {
+    fn get(_name: str, _key: str) -> Option<web.Saved> { .None }
+    fn put(_name: str, _key: str, _value: [u8], _ttl_s: u64) {}
+}
+
+priv fn drawn(name: str, tile: Vec<u8>) -> Vec<u8> {
+    let place = content.Place { stops: [content.Stop.at(name, 55.6, 13.0)] }
+    provide { web.Upstream.Tiles(tile.clone()), web.Cache.Nothing } { draw(place) ?? [] }
+}
+
+test "what a tile holds is on the picture, and a name the font lacks is not" {
+    let water = std.enc.base64_decode_vec(std.bytes.of_str(WATER_TILE), .Standard)?
+    assert !drawn("", []).is_empty()
+    assert drawn("", water) != drawn("", [])
+    assert drawn("Malmö", []) != drawn("", [])
+    assert drawn("東京", []) == drawn("", [])
+}

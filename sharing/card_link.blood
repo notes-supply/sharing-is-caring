@@ -16,7 +16,7 @@ pub fn Request.parse(path: str) -> Option<Request> {
     let (route, query) = cut_query(shown)
     let post = route.strip_prefix("/discord") ?? route
     let link = links.Link.parse("${post.strip_suffix(".png") ?? return .None}$query") ?? return .None
-    let is_drawn = link.post is .GitHub(_, _) | .HuggingFace(_, _) && key(layout, "", link) == "$ROOT$shown"
+    let is_drawn = link.post is .GitHub(_, _) | .HuggingFace(_, _) | .Google(.Map, _) && key(layout, "", link) == "$ROOT$shown"
     if is_drawn { .Some(Request { link, layout }) } else { .None }
 }
 

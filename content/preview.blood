@@ -21,6 +21,7 @@ pub enum Extra {
     Hub(Hub)
     Music(Music)
     Paper(Paper)
+    Place(Place)
 }
 
 @derive(bind.Pack, std.Json, Eq, Show)

@@ -1,0 +1,265 @@
+namespace places
+
+priv const TILES: str = "https://tiles.openfreemap.org/planet"
+priv const PHOTON: str = "https://photon.komoot.io/api/?limit=1&lang=en&q="
+priv const WIKIPEDIA: str = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=prefixsearch&gpslimit=1&redirects=1&prop=extracts%7Cpageimages%7Ccoordinates%7Cinfo%7Cpageprops&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=500&inprop=url&ppprop=disambiguation&gpssearch="
+priv const SHELF: str = "maps"
+priv const DAY_S: u64 = 86_400
+priv const ASK_MS: u64 = 1_200
+priv const NEAR_KM: f64 = 15.0
+priv const CITY_KM: f64 = 50.0
+priv const SAME_KM: f64 = 3.0
+priv const ROUGH_ZOOM: u64 = 121
+priv const TILE_LIMIT: u64 = 2 * 1024 * 1024
+
+pub fn fetch(kind: links.Google, key: str) -> content.Preview needs { web.Upstream } {
+    let sheet = page.google.Sheet.of(kind, key, "")
+    let found = content.Preview { story: content.Story { title: sheet.title.clone(), text: words.dotted(sheet.facts) }, keep_s: DAY_S }
+    let place = content.Place {}
+    let is_lost = false
+    if !sheet.stops.is_empty() {
+        place = between(sheet.stops) ?? content.Place {}
+        is_lost = place.stops.is_empty() && sheet.stops[sheet.stops.len() - 1] != ""
+    } else {
+        let near = hint(key, sheet)
+        let is_found = sheet.is_exact || near.is_some()
+        let name = if kind is .Search { sheet.title.clone() } else if is_found && sheet.is_named && numbers(sheet.title).is_none() { words.cut(sheet.title, ",").0 } else { "" }
+        let about = try known(name)
+        let article: Option<About> = if about is .Ok(.Some(known)) { .Some(known.clone()) } else { .None }
+        if kind is .Map { place = located(key, sheet, name, near, article) ?? content.Place {} }
+        if !place.stops.is_empty() && !place.is_rough { found.story.text = words.dotted(page.google.Sheet.of(kind, key, "", place.stops).facts) }
+        let reach = SAME_KM * std.f64.exp2((115.0 - place.zoom_tenths.to_f64()) / 10.0).max(1.0)
+        let is_there = article is .Some(known) && known.spot is .Some(spot) && place.stops.len() == 1 && spot.km_to(place.stops[0]) < reach
+        if article is .Some(known) && (kind is .Search || is_there) {
+            found.story.text = known.text.clone()
+            found.story.avatar = known.photo.clone()
+            place.link = known.url.clone()
+        }
+        is_lost = about.is_err() || place.is_rough || near.is_some() && place.stops.is_empty()
+    }
+    if !place.stops.is_empty() || place.link != "" { found.extra = .Place(place.clone()) }
+    found.partial(is_lost)
+}
+
+priv fn hint(key: str, sheet: page.google.Sheet) -> Option<content.Stop> {
+    if !key.starts_with("/maps/place/") { .None } else if hinted(key) is .Some(stop) { .Some(stop) } else { viewed(sheet) }
+}
+
+priv fn viewed(sheet: page.google.Sheet) -> Option<content.Stop> {
+    let (lat, lng) = numbers(sheet.spot)?
+    .Some(content.Stop.at("", lat, lng))
+}
+
+priv fn located(key: str, sheet: page.google.Sheet, name: str, hint: Option<content.Stop>, page: Option<About>) -> Option<content.Place> needs { web.Upstream } {
+    let zoom_tenths = zoomed(key)
+    let exact = if numbers(sheet.title).is_some() { sheet.title } else if sheet.is_exact { sheet.spot } else { "" }
+    if numbers(exact) is .Some((lat, lng)) { return .Some(content.Place { stops: [content.Stop.at(name, lat, lng)], zoom_tenths }) }
+    let near = hint?
+    let (_, address) = words.cut(sheet.title, ", ")
+    let middle = near.clone()
+    let is_far = false
+    if page is .Some(known) && known.spot is .Some(spot) {
+        let km = spot.km_to(near)
+        if km < SAME_KM { middle = spot.clone() }
+        if !has_digit(address) && km < if address == "" { CITY_KM } else { NEAR_KM } {
+            return .Some(content.Place { stops: [content.Stop { name: "$name", ..spot.clone() }], zoom_tenths: if km < SAME_KM { zoom_tenths } else { std.num.min(zoom_tenths, ROUGH_ZOOM) } })
+        }
+        is_far = address == ""
+    }
+    if (try addressed(sheet.title, name, address, near)) is .Ok(.Some(stop)) {
+        return .Some(content.Place { stops: [content.Stop { name: "$name", ..stop.clone() }], zoom_tenths })
+    }
+    if is_far { return .None }
+    .Some(content.Place { stops: [content.Stop { name: "$name", ..middle }], zoom_tenths: ROUGH_ZOOM, is_rough: true })
+}
+
+priv fn addressed(title: str, name: str, address: str, near: content.Stop) -> Option<content.Stop> needs { web.Upstream } fails { web.Refused } {
+    let named = close(searched(title, name, .Some(near.clone()))?, near)
+    if named.is_some() { return named }
+    close(searched(address, "", .Some(near.clone()))?, near)
+}
+
+priv fn close(hit: Option<content.Stop>, near: content.Stop) -> Option<content.Stop> {
+    let stop = hit?
+    if stop.km_to(near) > NEAR_KM { .None } else { .Some(stop.clone()) }
+}
+
+priv fn between(names: Vec<str>) -> Option<content.Place> needs { web.Upstream } {
+    let last = names.len() - 1
+    if names[last] == "" { return .None }
+    if names[0] == "" { return .Some(content.Place { stops: [stopped(names[last], .None)?] }) }
+    let from = stopped(names[0], .None)?
+    let to = stopped(names[last], .Some(from.clone()))?
+    if (from.lng() - to.lng()).abs() > 180.0 { return .None }
+    .Some(content.Place { stops: [from, to] })
+}
+
+priv fn stopped(name: str, near: Option<content.Stop>) -> Option<content.Stop> needs { web.Upstream } {
+    if numbers(name) is .Some((lat, lng)) { return .Some(content.Stop.at("", lat, lng)) }
+    if (try known(name)) is .Ok(.Some(page)) && page.spot is .Some(spot) { return .Some(content.Stop { name: "$name", ..spot.clone() }) }
+    if (try searched(name, words.cut(name, ",").0, near)) is .Ok(found) { found.clone() } else { .None }
+}
+
+priv fn numbers(text: str) -> Option<(f64, f64)> {
+    let parts = text.split(",")
+    if parts.len() != 2 { return .None }
+    let (lat, lng) = (std.num.parse_f64(parts[0].trim()) ?? return .None, std.num.parse_f64(parts[1].trim()) ?? return .None)
+    if lat.abs() > 85.0 || lng.abs() > 180.0 { .None } else { .Some((lat, lng)) }
+}
+
+priv fn zoomed(key: str) -> u64 {
+    let last = words.after_last(words.cut(words.cut(key, "@").1, "/").0, ",")
+    let asked = links.query(words.cut(key, "?").1, "zoom") ?? (last.strip_suffix("z") ?? "17")
+    let zoom = std.num.parse_f64(asked) ?? 17.0
+    ((zoom - 1.5).clamp(2.0, 16.0) * 10.0).round().to_u64()
+}
+
+priv fn searched(asked: str, name: str, near: Option<content.Stop>) -> Option<content.Stop> needs { web.Upstream } fails { web.Refused } {
+    if asked == "" { return .None }
+    let bias = if near is .Some(stop) { "&lat=${stop.lat()}&lon=${stop.lng()}" } else { "" }
+    let answer = std.json.Cursor.new(web.text(web.Get { url: "$PHOTON${words.encoded(asked)}$bias", ms: ASK_MS })?)
+    let first = json.items(answer, ["features"], 1).get_cloned(0)?
+    let spot = json.items(first, ["geometry", "coordinates"], 2)
+    if spot.len() < 2 || !is_same(json.at(first, ["properties"])?, asked, name) { return .None }
+    .Some(content.Stop.at(name, spot[1].as_f64() ?? return .None, spot[0].as_f64() ?? return .None))
+}
+
+priv fn is_same(hit: std.json.Cursor, asked: str, name: str) -> bool {
+    let wanted = spelled(asked)
+    let (number, street) = (lowered(hit, "housenumber"), spelled(lowered(hit, "street")))
+    let is_on_street = false
+    for i in 0..wanted.len() {
+        let end = std.num.min(wanted.len(), i + street.len())
+        if !is_called(wanted[i..end], street) { continue }
+        is_on_street = true
+        if number != "" && (i > 0 && wanted[i - 1] == number || end < wanted.len() && wanted[end] == number) { return true }
+    }
+    is_called(spelled(name), spelled(lowered(hit, "name"))) && (!has_digit(words.cut(asked, ",").1) || is_on_street && number == "")
+}
+
+priv fn spelled(text: str) -> Vec<str> {
+    [part.clone() for part in std.text.lower(text).replace(",", " ").replace(".", "").split(" ") if part != ""]
+}
+
+priv fn is_called(said: [str], known: [str]) -> bool {
+    if known.is_empty() || said.len() != known.len() { return false }
+    if known.len() == 1 { return said[0] == known[0] }
+    for i in 0..known.len() { if !is_short_for(said[i], known[i]) { return false } }
+    true
+}
+
+priv fn is_short_for(short: str, whole: str) -> bool {
+    if short == whole { return true }
+    if short.len() > 4 || short.byte(0) != whole.byte(0) { return false }
+    let at: u64 = 0
+    for i in 0..whole.len() { if at < short.len() && short.byte(at) == whole.byte(i) { at += 1 } }
+    at == short.len()
+}
+
+priv fn has_digit(text: str) -> bool { std.bytes.of_str(text).any({ byte => byte >= '0' && byte <= '9' }) }
+
+priv fn lowered(hit: std.json.Cursor, key: str) -> str { std.text.lower(json.text(hit, ["$key"]) ?? "") }
+
+priv struct About { text: str, photo: Option<str>, url: str, spot: Option<content.Stop> }
+
+priv fn known(name: str) -> Option<About> needs { web.Upstream } fails { web.Refused } {
+    if name == "" || name.len() > 120 { return .None }
+    about(name, std.json.Cursor.new(web.text(web.Get { url: "$WIKIPEDIA${words.encoded(name)}", ms: ASK_MS })?))
+}
+
+priv fn about(name: str, answer: std.json.Cursor) -> Option<About> {
+    let page = json.items(answer, ["query", "pages"], 1).get_cloned(0)?
+    let names = [json.text(turn, ["from"]) ?? "" for turn in json.items(answer, ["query", "redirects"], 4)]
+    names.push(json.text(page, ["title"])?)
+    let wanted = std.text.lower(name)
+    if !names.any({ known => std.text.lower(known) == wanted }) || json.at(page, ["pageprops", "disambiguation"]).is_some() { return .None }
+    .Some(About {
+        text: words.excerpt(plainer(json.text(page, ["extract"])?), 600)
+        photo: web.cdn_url(json.text(page, ["thumbnail", "source"]) ?? "", ["wikimedia.org"])
+        url: json.text(page, ["fullurl"])?
+        spot: position(page)
+    })
+}
+
+priv fn position(page: std.json.Cursor) -> Option<content.Stop> {
+    let spot = json.items(page, ["coordinates"], 1).get_cloned(0)?
+    .Some(content.Stop.at("", json.at(spot, ["lat"])?.as_f64() ?? return .None, json.at(spot, ["lon"])?.as_f64() ?? return .None))
+}
+
+priv fn plainer(text: str) -> str {
+    let start = text.find(" (") ?? return text.clone()
+    let depth: u64 = 0
+    for i in start..std.num.min(text.len(), start + 400) {
+        if text.byte(i) == '(' { depth += 1 }
+        if text.byte(i) != ')' { continue }
+        depth -= 1
+        if depth == 0 { return if start < 80 { "${text[..start]}${text[i + 1..]}" } else { text.clone() } }
+    }
+    text.clone()
+}
+
+// http://s2geometry.io/devguide/s2cell_hierarchy
+priv fn hinted(key: str) -> Option<content.Stop> {
+    let mark = key.find("!1s0x") ?? return .None
+    let digits = words.cut(key[mark + 5..], ":").0
+    let cell = std.num.parse_u64_radix(digits, 16) ?? return .None
+    if cell == 0 || cell >> 61 > 5 { return .None }
+    let turn = cell >> 61 & 1
+    let (i, j): (u64, u64) = (0, 0)
+    for k in 0..30u32 {
+        let step = cell >> (59 - 2 * k) & 3
+        let side = CURVE[turn * 4 + step]
+        i = i << 1 | side >> 1
+        j = j << 1 | side & 1
+        turn ^= TURNS[step]
+    }
+    let (u, v) = (stretched(i), stretched(j))
+    let (x, y, z): (f64, f64, f64) = match cell >> 61 {
+        0 => (1.0, u, v),
+        1 => (-u, 1.0, v),
+        2 => (-u, -v, 1.0),
+        3 => (-1.0, -v, -u),
+        4 => (v, -1.0, -u),
+        _ => (v, u, -1.0),
+    }
+    let degrees = 180.0 / std.f64.PI
+    .Some(content.Stop.at("", std.f64.atan2(z, (x * x + y * y).sqrt()) * degrees, std.f64.atan2(y, x) * degrees))
+}
+
+priv const CURVE: [u64; 16] = [0, 1, 3, 2, 0, 2, 3, 1, 3, 2, 0, 1, 3, 1, 0, 2]
+priv const TURNS: [u64; 4] = [1, 0, 0, 3]
+
+priv fn stretched(n: u64) -> f64 {
+    let s = (n.to_f64() + 0.5) / 1_073_741_824.0
+    if s >= 0.5 { (4.0 * s * s - 1.0) / 3.0 } else { (1.0 - 4.0 * (1.0 - s) * (1.0 - s)) / 3.0 }
+}
+
+pub fn draw(place: content.Place) -> Option<Vec<u8>> needs { web.Upstream, web.Cache } {
+    let pins = [cards.Pin { spot: cards.Spot { lat: stop.lat(), lng: stop.lng() }, name: if cards.Face.Sans.supports(stop.name) { words.cut(stop.name, ",").0 } else { "" } } for stop in place.stops]
+    if pins.is_empty() { return .None }
+    let view = cards.View.over(pins, place.zoom_tenths.to_f64() / 10.0)
+    let sketch = cards.Sketch.new(view)
+    let base = source()?
+    let wanted = view.tiles()
+    let replies = web.Upstream.send_all([
+        web.Get { url: base.replace("{z}", "${view.zoom}").replace("{x}", "${view.column(x)}").replace("{y}", "$y"), read: .All(TILE_LIMIT), ms: 3_000 }
+        for (x, y) in wanted
+    ])
+    let drawn: u64 = 0
+    for i in 0..wanted.len() {
+        if replies[i] is .Ok(reply) {
+            sketch.add(cards.Tile { x: wanted[i].0, y: wanted[i].1, bytes: reply.body.clone() })
+            drawn += 1
+        }
+    }
+    if drawn == wanted.len() { .Some(cards.draw_map(sketch, pins, place.is_rough).png()) } else { .None }
+}
+
+priv fn source() -> Option<str> needs { web.Upstream, web.Cache } {
+    if web.Cache.get(SHELF, TILES) is .Some(saved) { return .Some(std.text.from_utf8_lossy(saved.body)) }
+    let about = web.text(web.Get { url: "$TILES", ms: 1_500 }) ?? return .None
+    let base = json.items(std.json.Cursor.new(about), ["tiles"], 1).get_cloned(0)?.as_str() ?? return .None
+    if !base.starts_with("https://tiles.openfreemap.org/") { return .None }
+    web.Cache.put(SHELF, TILES, base, DAY_S)
+    .Some(base)
+}
