@@ -4,6 +4,8 @@ priv const ACCENT: u32 = 0xa2a9b1
 priv const LONG_TITLE: u64 = 1_000
 priv const LONG_LINE: u64 = 300
 priv const LONG_ALT: u64 = 120
+priv const LEAST: u64 = 400
+priv const LONG_LINK: u64 = 500
 priv const MAP: str = "https://www.google.com/maps/search/?api=1&query="
 
 priv struct Sheet { title: str, line: str, url: str, media: Vec<content.Media>, links: Vec<(str, str)> }
@@ -41,13 +43,33 @@ priv fn Sheet.component(sheet: Sheet, site: str, versions: page.Captions, text: 
         let count = std.num.min(few, sheet.media.len())
         if words.json_len(full) + sheet.card(site, count, "").len() <= page.MAX_BYTES { return .Some(sheet.card(site, count, full)) }
     }
+    let more = if sheet.url.len() > LONG_LINK { "" } else { " [Read more](${sheet.url})" }
     let count = std.num.min(2, sheet.media.len())
-    let more = " [Read more](${sheet.url})"
-    let room = page.MAX_BYTES.saturating_sub(sheet.card(site, count, "").len() + more.len() + details.headings.len() * "****".len())
-    if text == "" { return .Some(sheet.card(site, count, "${versions.fit(room, "")?}$more")) }
-    let shown = words.excerpt(text, room)
-    while words.json_len(marked(shown, details)) > room { shown = words.excerpt(text, shown.len() - (words.json_len(marked(shown, details)) - room)) }
-    .Some(sheet.card(site, count, "${marked(shown, details)}$more"))
+    let links = sheet.links.clone()
+    loop {
+        let slim = Sheet { links: links.clone(), ..sheet.clone() }
+        let room = page.MAX_BYTES.saturating_sub(slim.card(site, count, "").len())
+        if words.json_len(full) <= room { return .Some(slim.card(site, count, full)) }
+        let left = room.saturating_sub(more.len() + details.headings.len() * "****".len())
+        if left >= LEAST {
+            let shown = if text == "" { versions.fit(left, "")? } else { fitted(text, details, left) }
+            return .Some(slim.card(site, count, "$shown$more"))
+        }
+        if count > 0 { count -= 1 } else if !links.is_empty() { links.truncate(links.len() - 1) } else { return .None }
+    }
+}
+
+priv fn fitted(text: str, details: content.Wiki, room: u64) -> str {
+    let is_lost = details.quote != "" && !words.excerpt(text, room).contains(details.quote)
+    let source = if is_lost { details.quote } else { text }
+    let bytes = room
+    loop {
+        let kept = words.excerpt(source, bytes)
+        let shown = marked(kept, details)
+        let size = words.json_len(shown)
+        if size <= room { return shown }
+        bytes = kept.len() * room / size
+    }
 }
 
 priv fn Sheet.card(sheet: Sheet, site: str, count: u64, text: str) -> str {

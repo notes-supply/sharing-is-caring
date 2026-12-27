@@ -55,6 +55,12 @@ discord /en.wiktionary.org/wiki/set
     !Old English
     !A game
     !He set
+discord /en.wiktionary.org/wiki/set?text=a%20game
+    ## [set › Noun](https://en.wiktionary.org/wiki/set#:~:text=a%20game)\n-# Wiktionary\n>>> 1. **A game**.
+    !To put down
+discord /en.wiktionary.org/wiki/set?text=nowhere
+    ## [set › English]
+    1. To put down.
 discord /en.wiktionary.org/wiki/set?section=Swedish
     ## [set › Swedish](https://en.wiktionary.org/wiki/set#Swedish)\n-# Wiktionary\n**Noun**\nset n\n1. A game.
 
@@ -88,3 +94,10 @@ web w.wiki/3Ac -> 301 https://query.wikidata.org/#SELECT
 link https://w.wiki/3Ab -> /wiki/Tower
 click,discord https://w.wiki/3Ac -> 404
 discord https://en.wikipedia.org/wiki/Special:Random -> 404
+
+# a picture on a page opens in the folder of its own wiki
+web minecraft.wiki/w/File:Creeper.png
+    <title>File:Creeper.png</title><script>RLCONF={"wgNamespaceNumber":6,"wgPageName":"File:Creeper.png"};</script><meta property="og:image" content="https://minecraft.wiki/images/Creeper.png?1"></head><h1 id="firstHeading">File:Creeper.png</h1><div id="mw-content-text"><div class="fullImageLink" id="file"><a href="/images/Creeper.png?1"><img src="/images/thumb/Creeper.png/293px-Creeper.png?1" width="293" height="598"></a></div><div class="fullMedia"><a href="/images/Creeper.png?1" class="internal">Original file</a></div><div class="mw-parser-output"></div>
+discord https://minecraft.wiki/w/Creeper#/media/File:Creeper.png
+    ## [Creeper.png](https://minecraft.wiki/w/Creeper#/media/File:Creeper.png)
+    [https://minecraft.wiki/images/Creeper.png?1] Creeper.png\n[Original file](https://minecraft.wiki/images/Creeper.png)

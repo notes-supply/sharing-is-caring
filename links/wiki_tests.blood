@@ -58,3 +58,16 @@ test "pages that are not articles are left alone" {
     ] { assert (try Link.parse(input)).is_err() }
     assert Link.parse("/wiki/status/20")?.site() == "X"
 }
+
+test "a picture on a page is looked up in the folder of its own wiki" {
+    for (key, page) in [
+        ("en.wikipedia.org/wiki/AC/DC", "https://en.wikipedia.org/wiki/"), ("minecraft.wiki/w/Creeper", "https://minecraft.wiki/w/"),
+        ("wiki.archlinux.org/title/Pacman/Tips", "https://wiki.archlinux.org/title/"), ("stardewvalleywiki.com/Parsnip", "https://stardewvalleywiki.com/"),
+        ("minecraft.fandom.com/sv/wiki/Creeper", "https://minecraft.fandom.com/sv/wiki/"),
+    ] {
+        let spot = Spot.of("$key#/media/File:A.png")
+        assert spot.is_file && spot.page == "${page}File:A.png"
+        assert !Spot.of(key).is_file
+        assert Spot.of("${page["https://".len()..]}File:A.png").is_file
+    }
+}

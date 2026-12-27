@@ -1,0 +1,31 @@
+namespace page.wiki
+
+priv fn shown(letters: u64, text: str, quote: str = "") -> str fails { std.NotFound } {
+    let link = links.Link.parse("/wiki/hi:${std.text.repeat("%E0%A4%95", letters)}?section=${std.text.repeat("%E0%A4%95", letters)}")?
+    let photo = content.Media { image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/${std.text.repeat("x", letters * 3)}.jpg/1280px-x.jpg", alt: "$text" }
+    let button = content.Resource { label: "Website", url: "https://a.test/${std.text.repeat("x", 480)}" }
+    let details = content.Wiki {
+        section: std.text.repeat("क", letters), quote: "$quote", links: [button.clone(), button]
+        place: .Some(content.Place { stops: [content.Stop.at("x", 1.0, 2.0)] })
+    }
+    let story = content.Story { title: std.text.repeat("क", letters), text: "$text", media: [photo.clone(), photo] }
+    let r = page.Reading { link, origin: "https://sharing.sh", crawler: .Discord }
+    render(r, content.Preview { story, extra: .Wiki(details.clone()) }, details)
+}
+
+test "a card with a very long address keeps its text and stays within Discord's limit" {
+    for text in [std.text.repeat("word ", 900), std.text.repeat("<_* ", 900), std.text.repeat("क", 900), "Short."] {
+        for letters in [1u64, 20, 40, 60, 75] {
+            let html = shown(letters, text)?
+            let (_, rest) = words.cut(html, "type=\"application/json\">")
+            let (json, _) = words.cut(rest, "</script>")
+            assert json != "" && json.len() <= page.MAX_BYTES
+            assert json.contains(words.trimmed(words.markdown(text[..text.floor_char_boundary(12)])).replace("\\", "\\\\").replace("<", "\\u003c"))
+        }
+    }
+}
+
+test "a quote at the end of a long paragraph is still shown" {
+    let html = shown(1, "${std.text.repeat("word ", 900)}and the point is this.", "the point is this")?
+    assert html.contains(">>> the point is this")
+}

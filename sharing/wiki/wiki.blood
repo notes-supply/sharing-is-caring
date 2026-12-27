@@ -62,7 +62,7 @@ pub fn preview(spot: links.Spot, page: str, is_whole: bool = false) -> Option<co
     if story.text == "" && (!is_whole || story.media.is_empty()) { return .None }
     if host.ends_with(".wiki.gg") { details.facts.push(head.property("og:site_name") ?? "") }
     if spot.page.contains("?oldid=") { details.facts.push("Old version") }
-    if story.language != .Some("en") && link_after(page, "interwiki-en ") is .Some(url) {
+    if story.language != .Some("en") && link_after(page, "interwiki-en ", host) is .Some(url) {
         details.links.push(content.Resource { label: "In English", url })
     }
     .Some(content.Preview { story, extra: .Wiki(details), keep_s: KEEP_S })
@@ -83,7 +83,7 @@ priv fn article_page(
     if details.section != "" || details.quote != "" { return }
     details.place = place(page, story.title)
     story.media = portraits(article.pictures, head, host, details.place.is_some())
-    if link_after(page, "official-website") is .Some(url) { details.links.push(content.Resource { label: "Website", url }) }
+    if link_after(page, "official-website", host) is .Some(url) { details.links.push(content.Resource { label: "Website", url }) }
 }
 
 priv fn filled(blocks: Vec<Block>) -> Vec<Block> {
@@ -127,11 +127,12 @@ priv fn language(page: str, start: u64) -> Option<str> {
     if code.len() == 2 { .Some(code) } else { .None }
 }
 
-priv fn link_after(page: str, mark: str) -> Option<str> {
+priv fn link_after(page: str, mark: str, host: str) -> Option<str> {
     let at = (try page.find(mark)).ok()?
     while markup.next_tag(page, mut at) is .Some(tag) {
         if !tag.is("a") { continue }
-        let url = tag.attr("href")?
+        let target = tag.attr("href")?
+        let url = if target.starts_with("/") && !target.starts_with("//") { "https://$host$target" } else { target }
         return if web.is_url(url) { .Some(url) } else { .None }
     }
     .None
@@ -139,11 +140,11 @@ priv fn link_after(page: str, mark: str) -> Option<str> {
 
 priv fn chosen(spot: links.Spot, page: str, start: u64, host: str, mut details: content.Wiki) -> Option<Article> {
     let all = read(page, start, host).blocks
+    if spot.start != "" { if quoted(all, spot, mut details) is .Some(part) { return .Some(part) } }
     if host.ends_with(".wiktionary.org") {
         let meanings = entries(all, spot.section, mut details)
         if !meanings.is_empty() { return .Some(Article { blocks: meanings }) }
     }
-    if spot.start != "" { return quoted(all, spot, mut details) }
     let first = all.find_index { block => block.level == 0 }?
     let at = if spot.section != "" { all.find_index { block => block.level > 0 && block.id == spot.section }? } else if first > 0 { first - 1 } else { return .None }
     let part = read(page, all[at].end, host, all[at].level)
@@ -297,8 +298,8 @@ priv fn picture_page(page: str, host: str, mut story: content.Story, mut details
     let video = film(shown)
     let head = markup.head(page, start)
     let found = pictures(shown, host)
-    let pick = if found.is_empty() { portraits([], head, host) } else { found.slice(0, 1) }
-    let original = link_after(page, "class=\"fullMedia\"") ?? ""
+    let pick = portraits(found.slice(0, std.num.min(1, found.len())), head, host)
+    let original = link_after(page, "class=\"fullMedia\"", host) ?? ""
     if pick.is_empty() { return }
     pick[0].alt = words.first([story.text.clone(), story.title.clone()])
     pick[0].video = video

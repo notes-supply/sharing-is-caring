@@ -136,12 +136,21 @@ priv fn quotable(raw: str) -> str {
 
 pub struct Spot { pub page: str, pub section: str = "", pub start: str = "", pub end: str = "", pub is_file: bool = false }
 
+priv fn title_at(page: str) -> u64 {
+    let host = cut(page, '/').0
+    let folder = "wiki"
+    for (known, part, _) in WIKIS { if is_host(host, known) { folder = "$part" } }
+    if folder == "" { return host.len() + 1 }
+    let mark = "/$folder/"
+    (page.find(mark) ?? return page.len()) + mark.len()
+}
+
 pub fn Spot.of(key: str) -> Spot {
     let (page, rest) = words.cut(key, "#")
     if (try rest.strip_prefix("/media/")) is .Ok(file) {
-        return Spot { page: "https://${cut(page, '/').0}/wiki/$file", is_file: true }
+        return Spot { page: "https://${page[..title_at(page)]}$file", is_file: true }
     }
-    let is_file = words.cut(page, "/wiki/").1.starts_with("File:")
+    let is_file = page[title_at(page)..].starts_with("File:")
     let quoted = rest.strip_prefix(":~:text=") ?? return Spot { page: "https://$page", section: words.decoded(rest), is_file }
     let parts = [part.to_owned() for part in split(quoted, ',') if !part.starts_with("-") && !part.ends_with("-")]
     Spot { page: "https://$page", start: words.decoded(parts.get_cloned(0) ?? ""), end: words.decoded(parts.get_cloned(1) ?? "") }
