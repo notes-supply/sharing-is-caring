@@ -44,8 +44,9 @@ priv fn written(post: std.json.Cursor) -> str {
 priv fn whole(shown: str, url: str) -> Option<str> {
     let kept = shown.strip_suffix("...") ?? return .None
     if url == "" { return .None }
-    let at = url.find(kept) ?? (if kept.starts_with("http") { 0 } else { return .None })
-    .Some("${url[at..]}")
+    if (try url.find(kept)) is .Ok(at) { return .Some("${url[at..]}") }
+    if kept.starts_with("http") { return .Some("$url") }
+    if kept.contains("/") { .Some(words.cut(url, "://").1) } else { .None }
 }
 
 priv fn address(target: str) -> str {

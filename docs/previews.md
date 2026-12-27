@@ -9,7 +9,7 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 | Instagram Reels | `/r/Dg4LBFxBQFx` | A video if Instagram supplies one, otherwise a thumbnail |
 | TikTok | `/tt/scout2015/6718335390845095173` | The caption, public counts and a still from the video, or the photos in a photo post |
 | YouTube | `/jNQXAC9IVRw?t=65` | The YouTube player at 1:05 if the video allows embedding |
-| YouTube posts | `/post/Ugkx…` | The whole text, pictures and likes. A poll or quiz shows its choices and how many answered, never the right answer. A linked video or playlist gets its own card. |
+| YouTube posts | `/post/Ugkx…` | As much of the text as fits, pictures and likes. A poll or quiz shows its choices and how many answered, never the right answer. A linked video or playlist gets its own card. |
 | YouTube Music | `/ytm/lYBUbBu4W08` | The same player. The link opens YouTube Music. Albums and playlists work too. |
 | Google Search | `/google/eiffel+tower` | The words, what Wikipedia says about them, and buttons for images, videos and news |
 | Google Maps | `/maps/dir/Malm%C3%B6/Lund` | A map with a pin and the name, or both ends of a route and the distance, with buttons for directions and Apple Maps |
