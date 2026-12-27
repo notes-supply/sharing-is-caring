@@ -36,6 +36,8 @@ test "a hit counts only when it is the place that was asked for" {
         (false, "Starbucks, 1912 Pike Place, Seattle", "Starbucks", "{\"name\":\"Starbucks\",\"housenumber\":\"400\",\"street\":\"Pine Street\"}"),
         (false, "Starbucks, 1912 Pike Place, Seattle", "Starbucks", "{\"name\":\"Starbucks\",\"street\":\"Pine Street\"}"),
         (true, "Starbucks, 1912 Pike Place, Seattle", "Starbucks", "{\"name\":\"Starbucks\",\"street\":\"Pike Place\"}"),
+        (false, "Studio 54, 10 Main St, Town", "Studio 54", "{\"housenumber\":\"54\",\"street\":\"Main Street\"}"),
+        (true, "Pressbyrån, Storgatan 5, Lund", "", "{\"housenumber\":\"5\",\"street\":\"Storgatan\"}"),
         (false, "", "", "{}"),
     ]
     for (is_right, asked, name, hit) in cases { assert is_same(std.json.Cursor.new(hit), asked, name) == is_right }

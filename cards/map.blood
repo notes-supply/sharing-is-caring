@@ -203,6 +203,10 @@ priv fn Sketch.shape(mut s: Sketch, tile: Tile, layer: Layer, found: Feature) ->
             low = (low.0.min(at.0), low.1.min(at.1))
             high = (high.0.max(at.0), high.1.max(at.1))
             if is_label {
+                if what == 1 && !points.is_empty() {
+                    s.labels.push(Label { name: found.name.clone(), points: move points, weight: index ?? STYLES.len() })
+                    points = []
+                }
                 points.push(at)
                 continue
             }
@@ -361,6 +365,9 @@ priv fn Canvas.labels(mut c: Canvas, labels: Vec<Label>, mut taken: Vec<(f64, f6
 priv const HALO: [(f64, f64); 4] = [(-2.0, -2.0), (2.0, -2.0), (-2.0, 2.0), (2.0, 2.0)]
 
 priv fn berth(points: Vec<(f64, f64)>, width: f64, taken: [(f64, f64, f64)], half: f64) -> Option<(f64, f64, f64)> {
+    let whole: f64 = 0.0
+    for i in 1..points.len() { whole += distance(points[i - 1], points[i]) }
+    if whole < width { return .None }
     for i in 0..points.len() {
         let walked: f64 = 0.0
         for j in i + 1..points.len() {

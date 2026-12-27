@@ -65,7 +65,7 @@ priv fn component(
     let title = if is_linked { "[${sheet.title}]($url)" } else { page.clipped(sheet.title, LONG_TITLE) }
     let texts: Vec<str> = [page.display("## $title\n${page.small(words.markdown(line))}")]
     page.show(mut texts, words.markdown(about))
-    let parts: Vec<str> = if photo is .Some(image) && about != "" { [page.beside(texts, image)] } else { texts }
+    let parts: Vec<str> = if photo is .Some(image) && about != "" { [page.beside(texts, image)] } else { texts.clone() }
     let picture = if media.is_empty() { "" } else { page.gallery([page.picture(media[0].image, words.excerpt(media[0].alt, 100, 1))]) }
     let links = [link.clone() for link in sheet.buttons if !is_linked || link.0 != "Search"]
     loop {
@@ -73,8 +73,8 @@ priv fn component(
         let all = parts.clone()
         for part in [picture.clone(), row] { if part != "" { all.push(part.clone()) } }
         let shown = page.component(all, accent)
-        if shown.len() <= page.MAX_BYTES || links.is_empty() && picture == "" { return shown }
-        if links.is_empty() { picture = "" } else { links.truncate(links.len() - 1) }
+        if shown.len() <= page.MAX_BYTES || links.is_empty() && picture == "" && parts == texts { return shown }
+        if !links.is_empty() { links.truncate(links.len() - 1) } else if picture != "" { picture = "" } else { parts = texts.clone() }
     }
 }
 

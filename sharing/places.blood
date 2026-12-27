@@ -35,7 +35,7 @@ pub fn fetch(kind: links.Google, key: str) -> content.Preview needs { web.Upstre
             found.story.avatar = known.photo.clone()
             place.link = known.url.clone()
         }
-        is_lost = about.is_err() || place.is_rough
+        is_lost = about.is_err() || place.is_rough || near.is_some() && place.stops.is_empty()
     }
     if !place.stops.is_empty() || place.link != "" { found.extra = .Place(place.clone()) }
     found.partial(is_lost)
@@ -57,17 +57,19 @@ priv fn located(key: str, sheet: page.google.Sheet, name: str, hint: Option<cont
     let near = hint?
     let (_, address) = words.cut(sheet.title, ", ")
     let middle = near.clone()
+    let is_far = false
     if page is .Some(known) && known.spot is .Some(spot) {
         let km = spot.km_to(near)
         if km < SAME_KM { middle = spot.clone() }
         if !has_digit(address) && km < if address == "" { CITY_KM } else { NEAR_KM } {
             return .Some(content.Place { stops: [content.Stop { name: "$name", ..spot.clone() }], zoom_tenths: if km < SAME_KM { zoom_tenths } else { std.num.min(zoom_tenths, ROUGH_ZOOM) } })
         }
-        if address == "" { return .None }
+        is_far = address == ""
     }
     if (try addressed(sheet.title, name, address, near)) is .Ok(.Some(stop)) {
         return .Some(content.Place { stops: [content.Stop { name: "$name", ..stop.clone() }], zoom_tenths })
     }
+    if is_far { return .None }
     .Some(content.Place { stops: [content.Stop { name: "$name", ..middle }], zoom_tenths: ROUGH_ZOOM, is_rough: true })
 }
 
@@ -125,10 +127,13 @@ priv fn searched(asked: str, name: str, near: Option<content.Stop>) -> Option<co
 priv fn is_same(hit: std.json.Cursor, asked: str, name: str) -> bool {
     let wanted = spelled(asked)
     let (number, street) = (lowered(hit, "housenumber"), spelled(lowered(hit, "street")))
-    let has_number = number != "" && wanted.contains(number)
     let is_on_street = false
-    for i in 0..wanted.len() { if is_called(wanted[i..std.num.min(wanted.len(), i + street.len())], street) { is_on_street = true } }
-    if has_number && is_on_street { return true }
+    for i in 0..wanted.len() {
+        let end = std.num.min(wanted.len(), i + street.len())
+        if !is_called(wanted[i..end], street) { continue }
+        is_on_street = true
+        if number != "" && (i > 0 && wanted[i - 1] == number || end < wanted.len() && wanted[end] == number) { return true }
+    }
     is_called(spelled(name), spelled(lowered(hit, "name"))) && (!has_digit(words.cut(asked, ",").1) || is_on_street && number == "")
 }
 

@@ -124,7 +124,8 @@ priv fn card(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outside 
         }
         let .Some(body) = drawn else { return plain(404, "Image unavailable.") }
         let ttl_s = std.num.max(preview.keep_s, CARD_S)
-        web.Cache.put("cards", key, body, ttl_s)
+        let is_rough = preview.extra is .Place(place) && place.is_rough
+        if !is_rough { web.Cache.put("cards", key, body, ttl_s) }
         web.Saved { body, ttl_s }
     }
     drawn("image/png", saved)
