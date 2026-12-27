@@ -5,6 +5,7 @@ pub struct Place {
     pub stops: Vec<Stop> = []
     pub zoom_tenths: u64 = 155
     pub link: str = ""
+    pub is_rough: bool = false
 }
 
 @derive(bind.Pack, std.Json, Eq, Show)

@@ -81,9 +81,7 @@ discord /https://www.youtube.com/playlist?list=PLabc_1&si=x
     og:video https://www.youtube.com/embed/videoseries?list=PLabc_1\n
     og:site_name YouTube\n
 
-# a link from the phone app gets its pin from the address, checked against the number of the place
-web photon.komoot.io/api/ ?q=Tour%20Eiffel
-    {"features":[{"geometry":{"coordinates":[2.2945,48.8584]}}]}
+# a link from the phone app gets its pin from Wikipedia, checked against the number of the place
 web en.wikipedia.org/w/api.php ?gpssearch=Tour%20Eiffel
     {"query":{"redirects":[{"from":"Tour Eiffel","to":"Eiffel Tower"}],"pages":[{"title":"Eiffel Tower","extract":"The Eiffel Tower (EYE-fel) is a tower in Paris.","thumbnail":{"source":"https://upload.wikimedia.org/a.jpg"},"coordinates":[{"lat":48.8582,"lon":2.2945}],"fullurl":"https://en.wikipedia.org/wiki/Eiffel_Tower"}]}}
 preview https://maps.google.com/?q=Tour+Eiffel&ftid=0x47e66e2964e34e2d:0x8ddca9ee380ef7e0&entry=gps
@@ -92,12 +90,52 @@ preview https://maps.google.com/?q=Tour+Eiffel&ftid=0x47e66e2964e34e2d:0x8ddca9e
 
 # a hit on the other side of the world is not that place
 web photon.komoot.io/api/
-    {"features":[{"geometry":{"coordinates":[110.4,-7.0]}}]}
-web nominatim.openstreetmap.org/search
-    [{"lat":"-7.0","lon":"110.4"}]
+    {"features":[{"geometry":{"coordinates":[110.4,-7.0]},"properties":{"name":"Tour Eiffel","type":"house"}}]}
 preview https://www.google.com/maps/place/Tour+Eiffel/data=!4m2!3m1!1s0x47e66e2964e34e2d:0x8ddca9ee380ef7e0
-    ## [Tour Eiffel]
+    -# Google Maps · Approximate area\n[https://sharing.sh/card/
+    destination=Tour%20Eiffel)
+
+# a venue nobody knows gets no pin in the middle of its city
+web photon.komoot.io/api/
+    {"features":[{"geometry":{"coordinates":[13.0,55.6]},"properties":{"name":"Malmö","type":"city"}}]}
+preview https://www.google.com/maps/place/Qwyxa+Bistro,+Malm%C3%B6,+Sweden/@55.6,13.0,14z
+    ## Qwyxa Bistro, Malmö, Sweden\n-# Google Maps · Approximate area\n[https://sharing.sh/card/
+
+# a house is found by its street and number
+web photon.komoot.io/api/
+    {"features":[{"geometry":{"coordinates":[-74.0045,40.7417]},"properties":{"housenumber":"76","street":"9th Ave","type":"house"}}]}
+preview https://www.google.com/maps/place/76+9th+Ave,+New+York,+NY+10011/@40.7417806,-74.0066899,17z
+    -# Google Maps\n[https://sharing.sh/card/
+    destination=40.7417,-74.0045)
+
+# a country is shown whole
+click /maps/place/Sweden/@60.128161,18.643501,5z/data=!4m5!3m4!1s0x465cb2396d35f0f1:0x1!8m2!3d60.128161!4d18.643501 -> https://www.google.com/maps/place/Sweden/@60.128161,18.643501,5z/data=!4m5!3m4!1s0x465cb2396d35f0f1:0x1!8m2!3d60.128161!4d18.643501
+web tiles.openfreemap.org/planet
+    {"tiles":["https://tiles.openfreemap.org/planet/1/{z}/{x}/{y}.pbf"]}
+web tiles.openfreemap.org/planet/1/3/*
+    x
+web en.wikipedia.org/w/api.php
+    {}
+image /card/v7/discord/maps/place/Sweden/@60.128161,18.643501,5z/data=!4m5!3m4!1s0x465cb2396d35f0f1:0x1!8m2!3d60.128161!4d18.643501.png -> 200
+
+# a route over the date line has no map, and a long one stays within Discord's limit
+web photon.komoot.io/api/ ?q=Tokyo
+    {"features":[{"geometry":{"coordinates":[139.7,35.7]},"properties":{"name":"Tokyo","type":"city"}}]}
+web photon.komoot.io/api/ ?q=Honolulu
+    {"features":[{"geometry":{"coordinates":[-157.8,21.3]},"properties":{"name":"Honolulu","type":"city"}}]}
+web photon.komoot.io/api/
+    {"features":[{"geometry":{"coordinates":[139.8,35.8]},"properties":{"name":"{{90*a}}","type":"city"}}]}
+preview https://www.google.com/maps/dir/Tokyo/Honolulu
+    ## Tokyo → Honolulu\n-# Google Maps · Directions\n
     !/card/
+discord /maps/dir/{{90*a}}/{{90*b}}/{{90*c}}/{{90*d}}/{{90*e}}/{{90*f}}/{{90*g}}/{{90*h}}/{{90*i}}/{{90*a}}
+    /card/v7/
+
+# the words after a comma count in a search
+web en.wikipedia.org/w/api.php ?gpssearch=London%2C%20Ontario
+    {"query":{"pages":[{"title":"London, Ontario","extract":"London is a city in Ontario.","fullurl":"https://en.wikipedia.org/wiki/London,_Ontario"}]}}
+preview https://www.google.com/search?q=London,+Ontario
+    London is a city in Ontario.
 
 # an article about something else is not shown
 web en.wikipedia.org/w/api.php

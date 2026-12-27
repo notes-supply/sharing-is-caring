@@ -21,3 +21,30 @@ test "positions are read only when they are two sane numbers" {
     assert numbers("55.6, 12.9") == .Some((55.6, 12.9))
     for bad in ["", "55.6", "Lund, Sweden", "95,10", "10,190", "1,2,3"] { assert numbers(bad) is .None }
 }
+
+priv const WATER_TILE: str = "GhsKBXdhdGVyEhIYAyIOCQAAGoBAAACAQP8/AA8="
+
+priv layer web.Upstream.Tiles(move tile: Vec<u8>): web.Upstream {
+    fn send_all(gets: [web.Get]) -> Vec<Result<web.Reply, web.Refused>> {
+        let about = std.bytes.of_str("{\"tiles\":[\"https://tiles.openfreemap.org/planet/1/{z}/{x}/{y}.pbf\"]}")
+        [Result<web.Reply, web.Refused>.Ok(web.Reply { status: 200, body: if get.url == TILES { about.clone() } else { tile.clone() } }) for get in gets]
+    }
+}
+
+priv layer web.Cache.Nothing: web.Cache {
+    fn get(_name: str, _key: str) -> Option<web.Saved> { .None }
+    fn put(_name: str, _key: str, _value: [u8], _ttl_s: u64) {}
+}
+
+priv fn drawn(name: str, tile: Vec<u8>) -> Vec<u8> {
+    let place = content.Place { stops: [content.Stop.at(name, 55.6, 13.0)] }
+    provide { web.Upstream.Tiles(tile.clone()), web.Cache.Nothing } { draw(place) ?? [] }
+}
+
+test "what a tile holds is on the picture, and a name the font lacks is not" {
+    let water = std.enc.base64_decode_vec(std.bytes.of_str(WATER_TILE), .Standard)?
+    assert !drawn("", []).is_empty()
+    assert drawn("", water) != drawn("", [])
+    assert drawn("Malmö", []) != drawn("", [])
+    assert drawn("東京", []) == drawn("", [])
+}

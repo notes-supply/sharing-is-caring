@@ -38,12 +38,13 @@ priv fn layer_of(name: str, features: Vec<Vec<u8>>, class: str, label: str) -> V
     let (inner, out): (Vec<u8>, Vec<u8>) = ([], [])
     part(mut inner, 1, std.bytes.of_str(name))
     for one in features { part(mut inner, 2, one) }
-    for key in ["class", "name:latin"] { part(mut inner, 3, std.bytes.of_str(key)) }
+    for key in ["class", "name:latin", "admin_level"] { part(mut inner, 3, std.bytes.of_str(key)) }
     for text in ["$class", "$label"] {
         let value: Vec<u8> = []
         part(mut value, 1, std.bytes.of_str(text))
         part(mut inner, 4, value)
     }
+    part(mut inner, 4, [48, 4])
     part(mut out, 3, inner)
     out
 }
@@ -53,11 +54,12 @@ priv fn town() -> Vec<u8> {
     tile.append_move(layer_of("transportation", [feature_of(2, [0, 0], [(0, 1536), (4096, 1536)], false)], "primary", ""))
     tile.append_move(layer_of("transportation_name", [feature_of(2, [0, 0, 1, 1], [(0, 1536), (4096, 1536)], false)], "primary", "Storgatan"))
     tile.append_move(layer_of("place", [feature_of(1, [0, 0, 1, 1], [(3072, 2048)], false)], "suburb", "Hamnen"))
+    tile.append_move(layer_of("boundary", [feature_of(2, [2, 2], [(0, 2304), (4096, 2304)], false)], "", ""))
     tile
 }
 
-test "a map shows water, roads and names where they are" {
-    let view = View { zoom: 1, side: 1280.0, left: 0.0, top: 0.0 }
+test "a map shows water, roads, borders and names where they are" {
+    let view = View { zoom: 14, side: 1280.0, left: 0.0, top: 0.0 }
     let plain = draw_map(Sketch.new(view), [])
     let sketch = Sketch.new(view)
     sketch.add(Tile { x: 0, y: 0, bytes: town() })
@@ -66,10 +68,21 @@ test "a map shows water, roads and names where they are" {
     assert pixel(c, 100, 100) == packed(WATER)
     assert pixel(c, 100, 600) == packed(LAND)
     assert pixel(c, 600, 480) == packed(AVENUE)
+    assert pixel(c, 600, 720) == packed(BORDER)
     assert sketch.labels.len() == 2
     let changed: u64 = 0
     for x in 880..1040u64 { for y in 620..660u64 { if pixel(c, x, y) != packed(LAND) { changed += 1 } } }
     assert changed > 100
+}
+
+test "a line keeps its ends and loses the points nobody can see" {
+    let sketch = Sketch.new(View { zoom: 14, side: 1280.0, left: 0.0, top: 0.0 })
+    let line = feature_of(2, [0, 0], [(x, 2048) for x in 0..=4096i64], false)
+    sketch.add(Tile { x: 0, y: 0, bytes: layer_of("transportation", [line], "primary", "") })
+    let index = STYLES[..].find_index({ style => style.0 == "primary" }) ?? 0
+    assert sketch.paths[index].cmds.len() > 100 && sketch.paths[index].cmds.len() < 1_000
+    let c = draw_map(sketch, [])
+    for x in [1u64, 640, 1278] { assert pixel(c, x, 640) == packed(AVENUE) }
 }
 
 test "damaged map data draws less and never fails" {
