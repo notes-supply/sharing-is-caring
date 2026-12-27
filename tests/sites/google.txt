@@ -114,7 +114,7 @@ preview https://www.google.com/maps/place/Starbucks,+1912+Pike+Place,+Seattle/@4
 
 # a house is found by its street and number
 web photon.komoot.io/api/
-    {"features":[{"geometry":{"coordinates":[-74.0045,40.7417]},"properties":{"housenumber":"76","street":"9th Ave","type":"house"}}]}
+    {"features":[{"geometry":{"coordinates":[-74.0045,40.7417]},"properties":{"housenumber":"76","street":"9th Avenue","type":"house"}}]}
 preview https://www.google.com/maps/place/76+9th+Ave,+New+York,+NY+10011/@40.7417806,-74.0066899,17z
     -# Google Maps\n[https://sharing.sh/card/
     destination=40.7417,-74.0045)
@@ -128,6 +128,21 @@ web tiles.openfreemap.org/planet/1/3/*
 web en.wikipedia.org/w/api.php
     {}
 image /card/v7/discord/maps/place/Sweden/@60.128161,18.643501,5z/data=!4m5!3m4!1s0x465cb2396d35f0f1:0x1!8m2!3d60.128161!4d18.643501.png -> 200
+
+# a big place whose number points far from its middle gets no map of the wrong area
+web en.wikipedia.org/w/api.php
+    {"query":{"pages":[{"title":"Sweden","extract":"Sweden is a country.","coordinates":[{"lat":63,"lon":16}],"fullurl":"https://en.wikipedia.org/wiki/Sweden"}]}}
+preview https://www.google.com/maps/place/Sweden/data=!4m2!3m1!1s0x465cb2396d35f0f1:0x1
+    ## [Sweden]
+    !/card/
+
+# the towns of a route may come with their country
+web photon.komoot.io/api/ ?q=Malm%C3%B6%2C%20Sverige
+    {"features":[{"geometry":{"coordinates":[13.0,55.6]},"properties":{"name":"Malmö","type":"city"}}]}
+web photon.komoot.io/api/ ?q=Lund%2C%20Sverige
+    {"features":[{"geometry":{"coordinates":[13.19,55.7]},"properties":{"name":"Lund","type":"city"}}]}
+preview https://www.google.com/maps/dir/Malm%C3%B6,+Sverige/Lund,+Sverige
+    in a straight line\n[https://sharing.sh/card/
 
 # a route over the date line has no map, and a long one stays within Discord's limit
 web photon.komoot.io/api/ ?q=Tokyo

@@ -2,11 +2,12 @@ namespace places
 
 priv const TILES: str = "https://tiles.openfreemap.org/planet"
 priv const PHOTON: str = "https://photon.komoot.io/api/?limit=1&lang=en&q="
-priv const WIKIPEDIA: str = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=prefixsearch&gpslimit=1&redirects=1&prop=extracts%7Cpageimages%7Ccoordinates%7Cinfo%7Cpageprops&coprimary=all&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=500&inprop=url&ppprop=disambiguation&gpssearch="
+priv const WIKIPEDIA: str = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=prefixsearch&gpslimit=1&redirects=1&prop=extracts%7Cpageimages%7Ccoordinates%7Cinfo%7Cpageprops&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=500&inprop=url&ppprop=disambiguation&gpssearch="
 priv const SHELF: str = "maps"
 priv const DAY_S: u64 = 86_400
 priv const ASK_MS: u64 = 1_200
 priv const NEAR_KM: f64 = 15.0
+priv const CITY_KM: f64 = 50.0
 priv const SAME_KM: f64 = 3.0
 priv const ROUGH_ZOOM: u64 = 121
 priv const TILE_LIMIT: u64 = 2 * 1024 * 1024
@@ -55,8 +56,10 @@ priv fn located(key: str, sheet: page.google.Sheet, name: str, hint: Option<cont
     if numbers(exact) is .Some((lat, lng)) { return .Some(content.Place { stops: [content.Stop.at(name, lat, lng)], zoom_tenths }) }
     let near = hint?
     let (_, address) = words.cut(sheet.title, ", ")
-    if page is .Some(known) && known.spot is .Some(spot) && spot.km_to(near) < if has_digit(address) { SAME_KM } else { NEAR_KM } {
-        return .Some(content.Place { stops: [content.Stop { name: "$name", ..spot.clone() }], zoom_tenths })
+    if page is .Some(known) && known.spot is .Some(spot) {
+        let reach = if address == "" { CITY_KM } else if has_digit(address) { SAME_KM } else { NEAR_KM }
+        if spot.km_to(near) < reach { return .Some(content.Place { stops: [content.Stop { name: "$name", ..spot.clone() }], zoom_tenths }) }
+        if address == "" { return .None }
     }
     let hit = if (try addressed(sheet.title, name, address, near)) is .Ok(.Some(stop)) { stop.clone() } else { near.clone() }
     let is_rough = hit == near
@@ -87,7 +90,7 @@ priv fn between(names: Vec<str>) -> Option<content.Place> needs { web.Upstream }
 priv fn stopped(name: str, near: Option<content.Stop>) -> Option<content.Stop> needs { web.Upstream } {
     if numbers(name) is .Some((lat, lng)) { return .Some(content.Stop.at("", lat, lng)) }
     if (try known(name)) is .Ok(.Some(page)) && page.spot is .Some(spot) { return .Some(content.Stop { name: "$name", ..spot.clone() }) }
-    if (try searched(name, name, near)) is .Ok(found) { found.clone() } else { .None }
+    if (try searched(name, words.cut(name, ",").0, near)) is .Ok(found) { found.clone() } else { .None }
 }
 
 priv fn numbers(text: str) -> Option<(f64, f64)> {
