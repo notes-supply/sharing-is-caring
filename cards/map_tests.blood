@@ -96,6 +96,15 @@ test "the names of a route do not cover each other" {
     assert pixel(c, x.to_u64(), (y + 48.0 - 27.0).to_u64()) == packed(PAPER)
 }
 
+test "a map at the date line goes on from the other side of the world" {
+    for lng in [179.99f64, -179.99] {
+        let view = View.of(Spot { lat: -16.8, lng }, 12.5)
+        let tiles = view.tiles()
+        assert tiles.any({ tile => view.column(tile.0) == 0 }) && tiles.any({ tile => view.column(tile.0) == 4095 })
+        assert tiles[0].0.to_f64() * view.side <= view.left && (tiles[tiles.len() - 1].0 + 1).to_f64() * view.side >= view.left + WIDTH
+    }
+}
+
 test "damaged map data draws less and never fails" {
     let whole = town()
     let view = View { zoom: 1, side: 1280.0, left: 0.0, top: 0.0 }

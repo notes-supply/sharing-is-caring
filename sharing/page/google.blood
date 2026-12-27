@@ -98,7 +98,8 @@ priv fn map(key: str, url: str, stops: Vec<content.Stop>) -> Sheet {
     let (_, view) = words.cut(path, "@")
     let numbers = words.cut(view, "/").0.split(",")
     let seen = links.query(params, "viewpoint") ?? (links.query(params, "center") ?? "")
-    let pinned = words.cut(path, "!3d").1.replace("!4d", ",")
+    let (lat, rest) = words.cut(words.cut(path, "!3d").1, "!4d")
+    let pinned = if rest == "" { "" } else { "$lat,${words.cut(rest, "!").0}" }
     let place = if pinned != "" { pinned } else if numbers.len() > 1 { "${numbers[0]},${numbers[1]}" } else { seen }
     let name = links.query(params, "query") ?? (if kind is "place" | "search" { text(path.split("/").get_cloned(3) ?? "") } else { "" })
     let is_exact = pinned != "" || name == "" && place != "" && !path.contains("!11m")

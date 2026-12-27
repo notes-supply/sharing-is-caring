@@ -6,7 +6,7 @@ pub struct Spot { pub lat: f64, pub lng: f64 }
 @derive(Copy)
 pub struct View { pub zoom: u64, pub side: f64, pub left: f64, pub top: f64 }
 
-pub struct Tile { pub x: u64, pub y: u64, pub bytes: Vec<u8> }
+pub struct Tile { pub x: i64, pub y: u64, pub bytes: Vec<u8> }
 
 priv const MAP_HEIGHT: f64 = 792.0
 priv const DEEPEST: f64 = 14.0
@@ -54,16 +54,18 @@ pub fn View.place(v: View, spot: Spot) -> (f64, f64) {
     (x * whole - v.left, y * whole - v.top)
 }
 
-pub fn View.tiles(v: View) -> Vec<(u64, u64)> {
+pub fn View.tiles(v: View) -> Vec<(i64, u64)> {
     let last = (1u64 << v.zoom.to_u32()) - 1
-    let found: Vec<(u64, u64)> = []
-    let first = ((v.left / v.side).floor().max(0.0).to_u64(), (v.top / v.side).floor().max(0.0).to_u64())
-    let end = (((v.left + WIDTH) / v.side).floor().to_u64(), ((v.top + MAP_HEIGHT) / v.side).floor().to_u64())
+    let found: Vec<(i64, u64)> = []
+    let first = ((v.left / v.side).floor().to_i64(), (v.top / v.side).floor().max(0.0).to_u64())
+    let end = (((v.left + WIDTH) / v.side).floor().to_i64(), ((v.top + MAP_HEIGHT) / v.side).floor().to_u64())
     for y in first.1..=std.num.min(end.1, last) {
-        for x in first.0..=std.num.min(end.0, last) { found.push((x, y)) }
+        for x in first.0..=end.0 { found.push((x, y)) }
     }
     found
 }
+
+pub fn View.column(v: View, x: i64) -> i64 { x & ((1u64 << v.zoom.to_u32()) - 1).to_i64() }
 
 priv const STYLES: [(str, u32, f64); 14] = [
     ("green", GREENERY, 0.0), ("water", WATER, 0.0), ("stream", WATER, 3.0), ("house", HOUSE, 0.0), ("border", BORDER, 3.0), ("rail", RAIL, 2.0),

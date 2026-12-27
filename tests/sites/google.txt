@@ -27,6 +27,8 @@ asks 0 www.google.com
 preview https://www.google.com/maps/dir/?api=1&destination=QVB&destination_place_id=ChIJ_1&travelmode=walking
     ## Your location → QVB\n-# Google Maps · Directions · Walking\n
     [Apple Maps](https://maps.apple.com/?daddr=QVB)
+preview https://www.google.com/maps/@55.6,13.1,14z/data=!3d55.7!4d13.2!16sfoo
+    -# Google Maps · 55.7, 13.2\n[https://sharing.sh/card/
 preview https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=48.8,2.2
     ## [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=48.8,2.2)\n-# Google Maps · 48.8, 2.2\n
 preview https://www.google.com/maps/search/coffee/@55.6,13.0,14z

@@ -232,7 +232,7 @@ pub fn draw(place: content.Place) -> Option<Vec<u8>> needs { web.Upstream, web.C
     let base = source()?
     let wanted = view.tiles()
     let replies = web.Upstream.send_all([
-        web.Get { url: base.replace("{z}", "${view.zoom}").replace("{x}", "$x").replace("{y}", "$y"), read: .All(TILE_LIMIT), ms: 3_000 }
+        web.Get { url: base.replace("{z}", "${view.zoom}").replace("{x}", "${view.column(x)}").replace("{y}", "$y"), read: .All(TILE_LIMIT), ms: 3_000 }
         for (x, y) in wanted
     ])
     let drawn: u64 = 0
