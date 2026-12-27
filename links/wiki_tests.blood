@@ -71,3 +71,11 @@ test "a picture on a page is looked up in the folder of its own wiki" {
         assert Spot.of("${page["https://".len()..]}File:A.png").is_file
     }
 }
+
+test "a quote is kept whole or not at all, also when a short link is read again" {
+    for letters in [100u64, 166, 167, 400] {
+        let link = Link.parse("/wiki/Earth?text=${std.text.repeat("é", letters)}")?
+        assert link.share_path.contains("text=") == (letters <= 166)
+        assert Link.parse(link.share_path)? == link
+    }
+}

@@ -47,7 +47,7 @@ To link to highlighted text, select it in Chrome, Edge or Safari and choose **Co
 
 English Wikipedia is `/wiki/…` and other languages put their code first, as in [`/wiki/sv:Malmö`](https://sharing.sh/wiki/sv:Malm%C3%B6). A language code before that, as in `/sv/wiki/Malmö`, translates the preview instead. Every other wiki keeps its address: `/en.wiktionary.org/wiki/…`. Brackets and a dot at the end of a title are written as `%28`, `%29` and `%2E`, because many chat apps cut them off.
 
-All wikis of [Wikimedia](https://wikimedia.org/) work, as do Fandom, wiki.gg, ArchWiki, Bulbapedia and the wikis of Minecraft, RuneScape, Stardew Valley, Gentoo, NixOS and OpenStreetMap. Only wikis on this list work, because a link to any page would let anyone hide it behind our name. `w.wiki` links work if they lead to one of them.
+Wikipedia, Wiktionary, Wikivoyage, Wikiquote, Wikibooks, Wikisource, Wikinews and Wikiversity work in every language. So do Wikimedia Commons, Wikidata, Wikispecies, MediaWiki.org, Fandom, wiki.gg, ArchWiki, Bulbapedia and the wikis of Minecraft, RuneScape, Stardew Valley, Gentoo, NixOS and OpenStreetMap. Only wikis on this list work, because a link to any page would let anyone hide it behind our name. `w.wiki` links work if they lead to one of them.
 
 The server reads the ordinary page, as Wikimedia [asks of robots](https://wikitech.wikimedia.org/wiki/Robot_policy), and stops at the first heading if it only needs the introduction. Fandom only lets robots use its API. Notes, boxes, tables and pronunciations are left out. Formulas become plain text, such as `e^(iπ) + 1 = 0`. Drawings are usually black on nothing, which can’t be seen in dark mode, so the server puts them on white paper.
 

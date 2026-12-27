@@ -2,6 +2,7 @@ namespace wiki
 
 priv const WHOLE: u64 = 4 * 1024 * 1024
 priv const KEEP_S: u64 = 3_600
+priv const LONGEST: u64 = 50_000
 priv const DEEPEST: u64 = 6
 priv const ZOOMS: [(str, u64); 13] = [
     ("country", 38), ("adm1st", 60), ("adm2nd", 80), ("adm3rd", 95), ("city", 105), ("isle", 90), ("waterbody", 80), ("river", 70),
@@ -16,6 +17,7 @@ pub fn fetch(key: str) -> content.Preview needs { web.Upstream } fails { web.Ref
     let spot = links.Spot.of(key)
     let host = words.cut(key, "/").0
     let is_part = spot.section != "" || spot.start != ""
+    if host.ends_with(".fandom.com") && spot.is_file { return picture(host, spot.page)? }
     if host.ends_with(".fandom.com") { return preview(spot, parsed(host, spot.page, is_part)?, true) ?? fail .Missing }
     if !is_part && !spot.is_file && !host.ends_with(".wiktionary.org") && host != "www.wikidata.org" {
         let lead: web.Read = .Between { start: "<title", end: "class=\"mw-heading", limit: web.BODY_LIMIT }
@@ -40,6 +42,19 @@ priv fn parsed(host: str, page: str, is_part: bool) -> str needs { web.Upstream 
     let answer = std.json.Cursor.new(body)
     let text = json.text(answer, ["parse", "text"]) ?? fail .Missing
     "<h1 id=\"firstHeading\">${html.escape_text(json.text(answer, ["parse", "title"]) ?? "")}</h1><div id=\"mw-content-text\">$text"
+}
+
+// https://www.mediawiki.org/wiki/API:Imageinfo
+priv fn picture(host: str, page: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let (folder, title) = words.cut(page[8 + host.len()..], "/wiki/")
+    let url = "https://$host$folder/api.php?action=query&format=json&formatversion=2&redirects=1&prop=imageinfo&iiprop=url%7Csize&titles=$title"
+    let file = json.items(std.json.Cursor.new(web.text(web.Get { url })?), ["query", "pages"], 1).get_cloned(0) ?? fail .Missing
+    let info = json.items(file, ["imageinfo"], 1).get_cloned(0) ?? fail .Missing
+    let image = json.text(info, ["url"]) ?? fail .Missing
+    if !web.is_url(image) { fail .Missing }
+    let title = words.cut(json.text(file, ["title"]) ?? "", ":").1
+    let media: Vec<content.Media> = [content.Media { image, size: json.size(info, []), alt: title.clone() }]
+    content.Preview { story: content.Story { title, media }, extra: .Wiki(content.Wiki {}), keep_s: KEEP_S }
 }
 
 pub fn preview(spot: links.Spot, page: str, is_whole: bool = false) -> Option<content.Preview> {
@@ -77,7 +92,7 @@ priv fn article_page(
     let blocks = filled(article.blocks)
     let last = blocks.len().saturating_sub(1)
     if last > 0 && blocks[last].text.ends_with(":") { blocks.truncate(last) }
-    story.text = prose(blocks)
+    story.text = words.excerpt(prose(blocks), LONGEST)
     story.media = article.pictures.clone()
     details.headings = [block.text.clone() for block in blocks if block.level > 0]
     if details.section != "" || details.quote != "" { return }

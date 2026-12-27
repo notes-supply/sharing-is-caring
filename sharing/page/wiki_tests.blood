@@ -25,6 +25,14 @@ test "a card with a very long address keeps its text and stays within Discord's 
     }
 }
 
+test "a gallery has ten pictures at most" {
+    let link = links.Link.parse("/wiki/X?section=Y")?
+    let details = content.Wiki { section: "Y" }
+    let story = content.Story { title: "X", text: "Text.", media: [content.Media { image: "https://a.test/$i.jpg" } for i in 0..14u64] }
+    let html = render(page.Reading { link, origin: "", crawler: .Discord }, content.Preview { story, extra: .Wiki(details.clone()) }, details)
+    assert html.contains("a.test/9.jpg\"}}") && !html.contains("a.test/10.jpg")
+}
+
 test "a quote at the end of a long paragraph is still shown" {
     let html = shown(1, "${std.text.repeat("word ", 900)}and the point is this.", "the point is this")?
     assert html.contains(">>> the point is this")

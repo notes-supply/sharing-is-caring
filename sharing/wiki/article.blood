@@ -132,7 +132,7 @@ priv fn headed(source: str, mut at: u64, tag: markup.Tag, level: u64) -> Block {
 priv fn is_spelling(tag: markup.Tag) -> bool { tag.source.contains("Help:Pronunciation_respelling") || tag.source.contains("Help:IPA") }
 
 priv fn is_invisible(tag: markup.Tag, classes: Vec<str>) -> bool {
-    tag.source.contains("display:none") || tag.source.contains("display: none") && !classes.any({ class => class.starts_with("mwe-math") })
+    (tag.source.contains("display:none") || tag.source.contains("display: none")) && !classes.any({ class => class.starts_with("mwe-math") })
 }
 
 pub fn inner(source: str, mut at: u64, tag: markup.Tag, is_formula: bool = false) -> (str, str) {
@@ -202,9 +202,10 @@ priv fn enlarged(url: str, full: u64) -> (str, u64) {
     let folder = plain.rsplit_once("/") ?? return (plain, 0)
     let (before, name) = words.cut(folder.after, "px-")
     if name == "" || !plain.contains("/thumb/") { return (plain, full) }
+    let place = folder.before.replace("https://upload.", "https://thumb.")
     let digits = before.skip_bytes(0) { b => !std.text.is_ascii_digit(b) }
     let is_drawing = name.ends_with(".svg.png")
-    for width in WIDTHS { if is_drawing || width < full { return ("${folder.before}/${before[..digits]}${width}px-$name", width) } }
+    for width in WIDTHS { if is_drawing || width < full { return ("$place/${before[..digits]}${width}px-$name", width) } }
     (plain, std.num.parse_u64(before[digits..]) ?? 0)
 }
 
@@ -215,34 +216,36 @@ pub fn tidied(raw: str) -> str {
 priv fn unspoken(text: str) -> str {
     let out = ""
     let at: u64 = 0
-    loop {
-        let gap = text.find_from(GAP, at) ?? break
-        let open = text[at..gap].rfind("(") ?? gap - at
-        let end = closing(text, at + open)
-        if open == gap - at || end < gap {
-            out.push(text[at..gap])
-            at = gap + 1
-            continue
-        }
-        out.push(words.trimmed_end(text[at..at + open]))
-        let kept = remarks(text[at + open + 1..end])
+    for (open, close) in spoken_groups(text) {
+        out.push(words.trimmed_end(text[at..open]))
+        let kept = remarks(text[open + 1..close])
         if kept != "" { out.push(" ($kept)") }
-        at = end + 1
+        at = close + 1
     }
     out.push(text[at..])
-    out
+    out.replace(GAP, "")
 }
 
-priv fn closing(text: str, open: u64) -> u64 {
-    let depth: u64 = 0
-    for i in open..text.len() {
-        if text.byte(i) == '(' { depth += 1 }
-        if text.byte(i) == ')' {
-            depth -= 1
-            if depth == 0 { return i }
+priv fn spoken_groups(text: str) -> Vec<(u64, u64)> {
+    let found: Vec<(u64, u64)> = []
+    if !text.contains(GAP) { return found }
+    let open: Vec<(u64, bool)> = []
+    for i in 0..text.len() {
+        let last = open.len().saturating_sub(1)
+        match text.byte(i) {
+            '(' => open.push((i, false)),
+            1 => if !open.is_empty() { open[last].1 = true },
+            ')' => if !open.is_empty() {
+                let (start, is_spoken) = open[last]
+                open.truncate(last)
+                if !is_spoken { continue }
+                while !found.is_empty() && found[found.len() - 1].0 > start { found.truncate(found.len() - 1) }
+                found.push((start, i))
+            },
+            _ => {}
         }
     }
-    0
+    found
 }
 
 priv fn remarks(inside: str) -> str {

@@ -74,11 +74,11 @@ discord /de.wiktionary.org/wiki/Hund
 web commons.wikimedia.org/wiki/File:Chart.svg
     <title>File:Chart.svg</title><script>RLCONF={"wgNamespaceNumber":6,"wgPageName":"File:Chart.svg"};</script></head><h1 id="firstHeading">File:Chart.svg</h1><div id="mw-content-text"><div class="fullImageLink" id="file"><a href="x"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Chart.svg/330px-Chart.svg.png?_=1" width="330" height="200" data-file-width="512"></a></div><div class="fullMedia"><a href="https://upload.wikimedia.org/wikipedia/commons/a/ab/Chart.svg?utm_source=x">Original</a></div><div class="mw-parser-output"><div class="mw-heading">Summary</div><table><tr><td id="fileinfotpl&#95;desc">Description</td><td><div class="description sv">Ett diagram</div><div class="description en"><span class="language en"><b>English: </b></span>A chart</div></td></tr><tr><td id="fileinfotpl&#95;date">Date</td><td>1 June 2009</td></tr><tr><td id="fileinfotpl&#95;aut">Author</td><td><a href="/wiki/User:Ada">Ada</a></td></tr></table><span class="licensetpl&#95;short">CC BY 4.0</span></div>
 web commons.wikimedia.org/wiki/File:Film.webm
-    <title>File:Film.webm</title><script>RLCONF={"wgNamespaceNumber":6,"wgPageName":"File:Film.webm"};</script><meta property="og:image" content="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Film.webm/1280px-Film.webm.jpg?utm_source=x"></head><h1 id="firstHeading">File:Film.webm</h1><div id="mw-content-text"><div class="fullImageLink" id="file"><video><source src="https://upload.wikimedia.org/t/Film.webm.480p.vp9.webm" type="video/webm; codecs=x" data-height="480"><source src="https://upload.wikimedia.org/t/Film.webm.1080p.vp9.webm" type="video/webm" data-height="1080"></video></div><div class="mw-parser-output"></div>
+    <title>File:Film.webm</title><script>RLCONF={"wgNamespaceNumber":6,"wgPageName":"File:Film.webm"};</script><meta property="og:image" content="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Film.webm/1280px-Film.webm.jpg?utm_source=x"></head><h1 id="firstHeading">File:Film.webm</h1><div id="mw-content-text"><div class="fullImageLink" id="file"><video><source src="https://upload.wikimedia.org/t/Film.webm.480p.vp9.webm?utm_source=x" type="video/webm; codecs=x" data-height="480"><source src="https://upload.wikimedia.org/t/Film.webm.1080p.vp9.webm" type="video/webm" data-height="1080"></video></div><div class="mw-parser-output"></div>
 discord https://commons.wikimedia.org/wiki/File:Chart.svg
     ## [Chart.svg](https://commons.wikimedia.org/wiki/File:Chart.svg)\n-# Wikimedia Commons · Ada · CC BY 4.0 · 1 June 2009\nA chart\n[https://sharing.sh/media/wiki/commons/a/ab/Chart.svg.png] A chart\n[Original file](https://upload.wikimedia.org/wikipedia/commons/a/ab/Chart.svg)
 discord https://commons.wikimedia.org/wiki/File:Film.webm
-    og:video https://upload.wikimedia.org/t/Film.webm.480p.vp9.webm
+    og:video https://upload.wikimedia.org/t/Film.webm.480p.vp9.webm?utm_source=x
     og:video:type video/webm
     og:image https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Film.webm/1280px-Film.webm.jpg\n
 
@@ -87,6 +87,12 @@ web harrypotter.fandom.com/api.php ?page=Severus_Snape&section=0
     {"parse":{"title":"Severus Snape","text":"<div class=\"mw-parser-output\" lang=\"en\"><aside class=\"portable-infobox\"><img src=\"https://static.wikia.nocookie.net/a.png\" width=\"300\" height=\"400\"></aside><p>Snape was a wizard.</p></div>"}}
 discord https://harrypotter.fandom.com/wiki/Severus_Snape
     ## [Severus Snape](https://harrypotter.fandom.com/wiki/Severus_Snape)\n-# Fandom\nSnape was a wizard.\n[https://static.wikia.nocookie.net/a.png]
+
+# a picture on Fandom comes from another part of its API
+web harrypotter.fandom.com/api.php ?prop=imageinfo&iiprop=url%7Csize&titles=File:Severus_Snape.jpg
+    {"query":{"pages":[{"ns":6,"title":"File:Severus Snape.jpg","imageinfo":[{"width":491,"height":733,"url":"https://static.wikia.nocookie.net/a.jpg/revision/latest?cb=1"}]}]}}
+discord https://harrypotter.fandom.com/wiki/File:Severus_Snape.jpg
+    ## [Severus Snape.jpg](https://harrypotter.fandom.com/wiki/File:Severus_Snape.jpg)\n-# Fandom\n[https://static.wikia.nocookie.net/a.jpg/revision/latest?cb=1] Severus Snape.jpg
 
 # a short link of Wikimedia leads to a wiki, and nowhere else
 web w.wiki/3Ab -> 301 https://en.wikipedia.org/wiki/Tower

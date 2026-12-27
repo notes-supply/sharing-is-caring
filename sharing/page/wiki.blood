@@ -38,19 +38,19 @@ pub fn render(r: page.Reading, preview: content.Preview, details: content.Wiki) 
 }
 
 priv fn Sheet.component(sheet: Sheet, site: str, versions: page.Captions, text: str, details: content.Wiki) -> Option<str> {
-    let full = if text == "" { versions.full() } else { marked(text, details) }
-    for few in [sheet.media.len(), 2, 1] {
+    let full = if text == "" { versions.full() } else if text.len() > page.MAX_BYTES { "$text" } else { marked(text, details) }
+    for few in [page.social.MAX_MEDIA, 2, 1] {
         let count = std.num.min(few, sheet.media.len())
-        if words.json_len(full) + sheet.card(site, count, "").len() <= page.MAX_BYTES { return .Some(sheet.card(site, count, full)) }
+        if words.json_len(full) + sheet.card(site, count, " ").len() <= page.MAX_BYTES { return .Some(sheet.card(site, count, full)) }
     }
     let more = if sheet.url.len() > LONG_LINK { "" } else { " [Read more](${sheet.url})" }
     let count = std.num.min(2, sheet.media.len())
     let links = sheet.links.clone()
     loop {
         let slim = Sheet { links: links.clone(), ..sheet.clone() }
-        let room = page.MAX_BYTES.saturating_sub(slim.card(site, count, "").len())
+        let room = page.MAX_BYTES.saturating_sub(slim.card(site, count, " ").len())
         if words.json_len(full) <= room { return .Some(slim.card(site, count, full)) }
-        let left = room.saturating_sub(more.len() + details.headings.len() * "****".len())
+        let left = room.saturating_sub(more.len())
         if left >= LEAST {
             let shown = if text == "" { versions.fit(left, "")? } else { fitted(text, details, left) }
             return .Some(slim.card(site, count, "$shown$more"))
@@ -78,7 +78,7 @@ priv fn Sheet.card(sheet: Sheet, site: str, count: u64, text: str) -> str {
     let heading = if is_linked { "## [$title](${sheet.url})" } else { "## $title" }
     let source = if is_linked { "$site" } else { "[$site](${sheet.url})" }
     let parts: Vec<str> = [page.display("$heading\n${page.small(words.dotted([source, words.markdown(sheet.line)]))}")]
-    page.show(mut parts, if text == "" { " " } else { text })
+    page.show(mut parts, text)
     let pictures = [page.picture(media.video.clone() ?? media.image.clone(), words.excerpt(media.alt, LONG_ALT, 1)) for media in sheet.media.view_of()[..count]]
     if !pictures.is_empty() { parts.push(page.gallery(pictures)) }
     let row = page.buttons(sheet.links)

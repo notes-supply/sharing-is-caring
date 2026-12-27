@@ -130,8 +130,8 @@ priv fn parameter(params: view str, key: view str) -> str {
 }
 
 priv fn quotable(raw: str) -> str {
-    let first = cut(raw, '&').0
-    if first.len() > LONG_QUOTE { "" } else { percent_encode(first, "-_.~,%") }
+    let quote = percent_encode(cut(raw, '&').0, "-_.~,%")
+    if quote.len() > LONG_QUOTE { "" } else { quote }
 }
 
 pub struct Spot { pub page: str, pub section: str = "", pub start: str = "", pub end: str = "", pub is_file: bool = false }
