@@ -144,7 +144,7 @@ priv fn quote_block(quote: content.Quote, text: str) -> str {
     words.joined([author, if quote.story.text == "" { "" } else { "$text" }], "\n")
 }
 
-priv fn ago(story: content.Story) -> str { if story.published is .Some(time) { "<t:$time:R>" } else { "" } }
+priv fn ago(story: content.Story) -> str { if story.published is .Some(time) { "<t:$time:R>" } else { story.age.clone() } }
 
 priv fn byline(story: content.Story, url: str, action: str) -> (str, str) {
     let title = words.excerpt(story.title, 200, 1)

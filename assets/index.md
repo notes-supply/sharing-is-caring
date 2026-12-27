@@ -42,6 +42,7 @@ A link has `url`, `original`, `site`, `languages` and `preview`, the address tha
 | `https://soundcloud.com/forss/flickermood` | `/sc/forss/flickermood` |
 | `https://www.google.com/search?q=blood+language` | `/google/blood+language` |
 | `https://music.youtube.com/watch?v=lYBUbBu4W08` | `/ytm/lYBUbBu4W08` |
+| `https://www.youtube.com/post/UgkxkD1ptuiHGyoHc0OMrLKQjS1_cud7wgj4` | `/post/UgkxkD1ptuiHGyoHc0OMrLKQjS1_cud7wgj4` |
 | `https://en.wikipedia.org/wiki/Eiffel_Tower#History` | `/wiki/Eiffel_Tower?section=History` |
 | `https://github.com/anomalyco/thorn/blob/dev/cli/ui.blood#L21-L23` | `/gh/anomalyco/thorn/b/dev/cli/ui.blood?L21-L23` |
 | `https://huggingface.co/Qwen/Qwen4-35B-A3B` | `/hf/Qwen/Qwen4-35B-A3B` |

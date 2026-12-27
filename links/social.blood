@@ -122,11 +122,21 @@ priv fn youtube(id: view str, url: Url, home: str) -> Link fails { NotFound } {
     link
 }
 
+priv fn youtube_post(id: view str, url: Url) -> Link fails { NotFound } {
+    require(id.starts_with("Ug") && id.len() >= 20 && handle(id, 64, "-_"))?
+    let link = Link { post: .YouTubePost("$id"), original: "${YOUTUBE}post/$id", share_path: "/post/$id" }
+    let comment = query(url.params, "lc") ?? ""
+    if handle(comment, 128, "._-") { append(mut link, "?lc=$comment", "lc=$comment") }
+    link
+}
+
 priv fn youtube_path(url: Url, home: str) -> Link fails { NotFound } {
     match (url.len(), url.at(0)) {
         (1, "watch") => youtube(query(url.params, "v")?, url, home)?,
         (1, "playlist") => youtube("list=${query(url.params, "list")?}", url, home)?,
         (2, "shorts" | "live" | "embed") => youtube(url.at(1), url, home)?,
+        (2, "post") => youtube_post(url.at(1), url)?,
+        (n, _) if n > 1 && url.at(n - 1) is "community" | "posts" => youtube_post(query(url.params, "lb")?, url)?,
         _ => fail NotFound {},
     }
 }

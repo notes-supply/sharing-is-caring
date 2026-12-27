@@ -31,6 +31,7 @@ pub struct Story {
     pub handle: Option<str> = .None
     pub avatar: Option<str> = .None
     pub published: Option<i64> = .None
+    pub age: str = ""
     pub language: Option<str> = .None
     pub text: str = ""
     pub truncated: bool = false

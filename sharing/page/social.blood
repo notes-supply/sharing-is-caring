@@ -136,7 +136,7 @@ priv fn accent(post: links.Post) -> u32 {
         .Shared(.Artifact, _) | .Shared(.PublishedArtifact, _) => 0xd97757,
         .Shared(_, _) => 0x10a37f,
         .X(_) => 0x1d9bf0,
-        .YouTube(_) => 0xff0033,
+        .YouTube(_) | .YouTubePost(_) => 0xff0033,
         .Instagram(_) => 0xe1306c,
         .Bluesky { .. } => 0x1185fe,
         .Reddit(_) => 0xff4500,

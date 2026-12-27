@@ -1,0 +1,89 @@
+namespace youtube
+
+priv const PICTURES: [str; 3] = ["ggpht.com", "googleusercontent.com", "ytimg.com"]
+priv const HOME: str = "https://www.youtube.com"
+
+pub fn fetch_post(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let read: web.Read = .Between { start: "\"backstagePostRenderer\":", end: "</script>", limit: 512 * 1024 }
+    let page = web.text(web.Get { url: "$HOME/post/$id?hl=en&ucbcb=1", header: .Some(("Accept", "text/html")), ms: 3_800, read })?
+    let post = std.json.Cursor.new(page)
+    if json.text(post, ["postId"]) != .Some("$id") { fail .Invalid }
+    let username = (json.text(post, ["authorEndpoint", "browseEndpoint", "canonicalBaseUrl"]) ?? "").strip_prefix("/@") ?? ""
+    let name = said(post, ["authorText"])
+    let poll = json.at(post, ["backstageAttachment", "pollRenderer"]) ?? (json.at(post, ["backstageAttachment", "quizRenderer"]) ?? std.json.Cursor.new("{}"))
+    let choices = json.items(poll, ["choices"], 20)
+    let options = std.text.join(["○ ${said(choice, ["text"])}" for choice in choices], "\n")
+    let story = content.Story {
+        text: words.joined([written(post), options, said(poll, ["totalVotes"])], "\n\n")
+        avatar: picture(post, ["authorThumbnail"]).map { move photo => photo.image.replace("=s76-", "=s240-") }
+        age: said(post, ["publishedTimeText"])
+        media: pictures(post, choices)
+        counts: content.Counts { likes: likes(post) }
+        ..(if username == "" { content.Story { title: name } } else { content.Story.by(.Some(name), username) })
+    }
+    if story.title == "" || story.text == "" && story.media.is_empty() { fail .Invalid }
+    content.Preview { story, extra: linked(post) }
+}
+
+priv fn said(c: std.json.Cursor, path: [str]) -> str {
+    let node = json.at(c, path) ?? return ""
+    json.text(node, ["simpleText"]) ?? std.text.join([json.text(run, ["text"]) ?? "" for run in json.items(node, ["runs"], 999)], "")
+}
+
+priv fn written(post: std.json.Cursor) -> str {
+    let text = ""
+    for run in json.items(post, ["contentText", "runs"], 999) {
+        let shown = json.text(run, ["text"]) ?? ""
+        let target = json.text(run, ["navigationEndpoint", "commandMetadata", "webCommandMetadata", "url"]) ?? ""
+        let is_cut = shown.starts_with("http") && shown.ends_with("...") && target != ""
+        text.push(if is_cut { address(target) } else { shown })
+    }
+    words.trimmed(text.replace("\r", ""))
+}
+
+priv fn address(target: str) -> str {
+    let url = if target.starts_with("/") { "$HOME$target" } else { "$target" }
+    if !url.starts_with("$HOME/redirect?") { return url }
+    links.query(words.cut(url, "?").1, "q") ?? url
+}
+
+priv fn picture(c: std.json.Cursor, path: [str], alt: str = "") -> Option<content.Media> {
+    let sizes = json.items(json.at(c, path)?, ["thumbnails"], 20)
+    let largest = sizes.get_view(sizes.len().saturating_sub(1))?
+    let found = json.text(largest, ["url"])?
+    let url = web.cdn_url(if found.starts_with("//") { "https:$found" } else { found }, PICTURES)?
+    let (whole, crop) = words.cut(url, "=")
+    if !crop.contains("-fcrop64") { return .Some(content.Media { image: url, size: json.size(largest, []), alt: "$alt" }) }
+    .Some(content.Media { image: "$whole=s1600-nd-v1", alt: "$alt" })
+}
+
+priv fn pictures(post: std.json.Cursor, choices: Vec<std.json.Cursor>) -> Vec<content.Media> {
+    let found: Vec<content.Media> = []
+    if picture(post, ["backstageAttachment", "backstageImageRenderer", "image"]) is .Some(photo) { found.push(photo) }
+    for item in json.items(post, ["backstageAttachment", "postMultiImageRenderer", "images"], 10) {
+        if picture(item, ["backstageImageRenderer", "image"]) is .Some(photo) { found.push(photo) }
+    }
+    for choice in choices { if picture(choice, ["image"], said(choice, ["text"])) is .Some(photo) { found.push(photo) } }
+    found
+}
+
+priv fn likes(post: std.json.Cursor) -> Option<u64> {
+    let button = json.at(post, ["actionButtons", "commentActionButtonsRenderer", "likeButton", "toggleButtonRenderer"])?
+    let label = json.text(button, ["accessibilityData", "accessibilityData", "label"])?
+    words.leading_number(words.cut(label, "along with ").1.replace(",", ""))
+}
+
+priv fn linked(post: std.json.Cursor) -> content.Extra {
+    if json.at(post, ["backstageAttachment", "videoRenderer"]) is .Some(video) {
+        let facts = [said(video, ["longBylineText"]), said(video, ["lengthText"]), said(video, ["viewCountText"])]
+        return card("$HOME/watch?v=${json.text(video, ["videoId"]) ?? return .Nothing}", video, words.dotted(facts), picture(video, ["thumbnail"]))
+    }
+    let list = json.at(post, ["backstageAttachment", "playlistRenderer"]) ?? return .Nothing
+    let cover = picture(json.at(list, ["thumbnailRenderer", "playlistVideoThumbnailRenderer"]) ?? list, ["thumbnail"])
+    card("$HOME/playlist?list=${json.text(list, ["playlistId"]) ?? return .Nothing}", list, words.dotted([said(list, ["shortBylineText"]), said(list, ["videoCountText"])]), cover)
+}
+
+priv fn card(url: str, node: std.json.Cursor, text: str, cover: Option<content.Media>) -> content.Extra {
+    let media: Vec<content.Media> = if cover is .Some(photo) { [photo.clone()] } else { [] }
+    .Quoted(content.Quote { url: "$url", story: content.Story { title: said(node, ["title"]), text: "$text", media } })
+}

@@ -9,6 +9,7 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 | Instagram Reels | `/r/Dg4LBFxBQFx` | A video if Instagram supplies one, otherwise a thumbnail |
 | TikTok | `/tt/scout2015/6718335390845095173` | The caption, public counts and a still from the video, or the photos in a photo post |
 | YouTube | `/jNQXAC9IVRw?t=65` | The YouTube player at 1:05 if the video allows embedding |
+| YouTube posts | `/post/Ugkx…` | The whole text, pictures and likes. A poll or quiz shows its choices and how many answered, never the right answer. A linked video or playlist gets its own card. |
 | YouTube Music | `/ytm/lYBUbBu4W08` | The same player. The link opens YouTube Music. Albums and playlists work too. |
 | Google Search | `/google/eiffel+tower` | The words, what Wikipedia says about them, and buttons for images, videos and news |
 | Google Maps | `/maps/dir/Malm%C3%B6/Lund` | A map with a pin and the name, or both ends of a route and the distance, with buttons for directions and Apple Maps |
@@ -175,6 +176,7 @@ Telegram often fails to play Instagram videos from a preview page, so its crawle
 - **Instagram** supplies captions, media and counts through its public embed. If that fails, the server checks the post's Open Graph tags.
 - **TikTok** supplies captions, photos, the video cover and counts in its public post page. TikTok only serves video files to its own player, so chat apps show a still and the link opens the video. If TikTok withholds a post or blocks the server, sharing.sh redirects to the original.
 - **YouTube** supplies the title and thumbnail through oEmbed. The server also checks the watch page for a description, likes and views. If that takes longer than 1.8 seconds, the player still works without counts.
+- **YouTube posts** come from the public page of the post. YouTube only says how long ago a post was made, so the preview has no exact date. If the page withholds the post, sharing.sh redirects to it.
 - **Reddit** supplies the post title and subreddit through oEmbed. If Reddit blocks or rate-limits a host such as Cloudflare Workers, sharing.sh redirects to the original post.
 - **SoundCloud** supplies artwork, titles and artist credits through oEmbed. A parallel request checks the same public page for the full duration, release date, genre, label, credits, follower count and available plays, likes, reposts and comments. When no release date is available, **Posted** shows SoundCloud’s displayed date or, if missing, the date the item was created. Albums and playlists show up to five linked tracks in their original order on Discord. If the set has no artwork, the card can use a public track’s cover.
 - **Bluesky** publishes posts, attachments and counts through its public API.

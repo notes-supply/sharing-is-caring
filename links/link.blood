@@ -10,6 +10,7 @@ pub enum Post {
     X(str)
     Instagram(str)
     YouTube(str)
+    YouTubePost(str)
     Bluesky { actor: str, key: str }
     HuggingFace(Hub, str)
     SoundCloud(str)
@@ -34,7 +35,7 @@ pub fn Post.site(post: Post) -> str {
         .Shared(share, _) => share.site(),
         .X(_) => "X",
         .Instagram(_) => "Instagram",
-        .YouTube(_) => "YouTube",
+        .YouTube(_) | .YouTubePost(_) => "YouTube",
         .Bluesky { .. } => "Bluesky",
         .HuggingFace(_, _) => "Hugging Face",
         .SoundCloud(_) => "SoundCloud",
@@ -73,6 +74,7 @@ pub fn Link.into_destination(move link: Link, user_agent: view str) -> str from 
     let phone = ["Android", "iPhone", "iPod"].any { token => user_agent.contains(token) }
     let mobile = match link.post {
         .YouTube(_) => !link.original.starts_with(MUSIC) && (phone || user_agent.contains("iPad")),
+        .YouTubePost(_) => phone || user_agent.contains("iPad"),
         .SoundCloud(_) => phone,
         _ => false,
     }
@@ -146,7 +148,7 @@ priv fn route(input: view str) -> Link fails { NotFound } {
         (4, "rd", id) if third == "comment" => reddit(id, url.at(3))?,
         (2, "r", code) => instagram("reel", code, url.params)?,
         (1, "watch", _) | (2, "shorts" | "live" | "embed", _) => youtube_path(url, YOUTUBE)?,
-        (1, "playlist", _) => youtube_path(url, YOUTUBE)?,
+        (1, "playlist", _) | (2, "post", _) => youtube_path(url, YOUTUBE)?,
         (1, id, _) if video_id(id) => youtube(id, url, YOUTUBE)?,
         (4, "profile", actor) if third == "post" => bluesky(actor, url.at(3))?,
         (n, _, "status" | "statuses") if n > 2 => x_path(url)?,
