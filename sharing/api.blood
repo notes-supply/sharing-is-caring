@@ -135,7 +135,7 @@ priv fn plainly(address: str) -> json.Object {
     let out = json.Object.new()
     out.text("url", address)
     out.text("original", address)
-    out.text("site", words.cut(words.cut(address, "://").1, "/").0)
+    if (try std.url.parse(address)) is .Ok(page) { out.text("site", page.host) }
     out.list("languages", [])
     out
 }

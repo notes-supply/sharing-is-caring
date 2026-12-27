@@ -10,6 +10,7 @@ priv const MODES: [(str, str, str); 5] = [
     ("9", "two-wheeler", "Motorcycle"),
 ]
 priv const LONG_LINK: u64 = 1_000
+priv const LONG_TITLE: u64 = 2_000
 priv const DIRECTIONS: str = "https://www.google.com/maps/dir/?api=1&destination="
 priv const APPLE: str = "https://maps.apple.com/?"
 
@@ -40,7 +41,7 @@ pub fn render(r: page.Reading, kind: links.Google, key: str) -> str {
 
 priv fn component(sheet: Sheet, about: str, url: str, accent: u32) -> str {
     let is_linked = words.is_label(sheet.title) && url.len() <= LONG_LINK
-    let title = if is_linked { "[${sheet.title}]($url)" } else { words.markdown(sheet.title) }
+    let title = if is_linked { "[${sheet.title}]($url)" } else { page.clipped(sheet.title, LONG_TITLE) }
     let heading = page.display("## $title\n${page.small(words.markdown(about))}")
     let links = sheet.buttons.clone()
     loop {
@@ -80,7 +81,7 @@ priv fn map(key: str, url: str) -> Sheet {
         return Sheet { title, facts, buttons: if near == "" { [open] } else { [open, ("Apple Maps", "$APPLE$near")] } }
     }
     let known = links.query(params, "query_place_id") ?? ""
-    let goal = if known != "" { "${words.encoded(name)}&destination_place_id=$known" } else if kind == "place" && place != "" { place } else { words.encoded(name) }
+    let goal = if known != "" { "${words.encoded(name)}&destination_place_id=${words.encoded(known)}" } else if path.contains("/data=") && place != "" { place } else { words.encoded(name) }
     let apple = words.joined(["q=${words.encoded(name)}", near], "&")
     Sheet { title: name, facts, buttons: [open, ("Directions", "$DIRECTIONS$goal"), ("Apple Maps", "$APPLE$apple")] }
 }

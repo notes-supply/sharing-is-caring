@@ -37,6 +37,10 @@ preview,discord /google/{{60*検}}
     {{60*検}}
 preview,discord /google/{{130*検}}
     {{130*検}}
+preview,discord /google/{{400*%3C}}
+    \\<\\<\\<
+preview https://www.google.com/maps/place/Stockholm/@59.32,17.84,11z
+    destination=Stockholm)
 asks 0
 
 # a lookup that Google refuses does not send anyone to an unknown page
