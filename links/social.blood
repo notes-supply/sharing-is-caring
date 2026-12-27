@@ -122,6 +122,8 @@ priv fn youtube(id: view str, url: Url, home: str) -> Link fails { NotFound } {
     link
 }
 
+priv fn is_channel(part: view str) -> bool { part.starts_with("@") || part is "channel" | "c" | "user" }
+
 priv fn youtube_post(id: view str, url: Url) -> Link fails { NotFound } {
     require(id.starts_with("Ug") && id.len() >= 20 && handle(id, 64, "-_"))?
     let link = Link { post: .YouTubePost("$id"), original: "${YOUTUBE}post/$id", share_path: "/post/$id" }
@@ -136,7 +138,7 @@ priv fn youtube_path(url: Url, home: str) -> Link fails { NotFound } {
         (1, "playlist") => youtube("list=${query(url.params, "list")?}", url, home)?,
         (2, "shorts" | "live" | "embed") => youtube(url.at(1), url, home)?,
         (2, "post") => youtube_post(url.at(1), url)?,
-        (n, _) if n > 1 && url.at(n - 1) is "community" | "posts" => youtube_post(query(url.params, "lb")?, url)?,
+        (n, channel) if n > 1 && is_channel(channel) => youtube_post(query(url.params, "lb")?, url)?,
         _ => fail NotFound {},
     }
 }

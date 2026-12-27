@@ -70,22 +70,23 @@ discord /jNQXAC9IVRw?t=5
 
 # a post shows its whole text, its pictures uncropped and what it links to
 web www.youtube.com/post/UgkxPicturesPicturesPictures ?hl=en&ucbcb=1
-    <script>var ytInitialData = {"contents":[{"backstagePostThreadRenderer":{"post":{"backstagePostRenderer":{"postId":"UgkxPicturesPicturesPictures","authorText":{"runs":[{"text":"Creator"}]},"authorThumbnail":{"thumbnails":[{"url":"//yt3.googleusercontent.com/me=s32-c"},{"url":"//yt3.googleusercontent.com/me=s76-c"}]},"authorEndpoint":{"browseEndpoint":{"canonicalBaseUrl":"/@creator"}},"contentText":{"runs":[{"text":"New video!\n\r\n"},{"text":"https://blood-lang.org/docs...","navigationEndpoint":{"commandMetadata":{"webCommandMetadata":{"url":"https://www.youtube.com/redirect?event=backstage&q=https%3A%2F%2Fblood-lang.org%2Fdocs%2Fguide"}}}},{"text":" and "},{"text":"https://youtu.be/jNQXAC9IVRw","navigationEndpoint":{"commandMetadata":{"webCommandMetadata":{"url":"/watch?v=jNQXAC9IVRw"}}}}]},"backstageAttachment":{"postMultiImageRenderer":{"images":[{"backstageImageRenderer":{"image":{"thumbnails":[{"url":"https://yt3.ggpht.com/one=s288-c-fcrop64=1,00000000ffffffff-nd-v1","width":288,"height":288}]}}},{"backstageImageRenderer":{"image":{"thumbnails":[{"url":"https://yt3.ggpht.com/two=s288-c-fcrop64=1,00c60000ff39ffff-nd-v1","width":288,"height":288}]}}},{"backstageImageRenderer":{"image":{"thumbnails":[{"url":"https://example.org/three.jpg"}]}}}]}},"publishedTimeText":{"runs":[{"text":"3 weeks ago (edited)"}]},"voteCount":{"simpleText":"2.2K"},"actionButtons":{"commentActionButtonsRenderer":{"likeButton":{"toggleButtonRenderer":{"accessibilityData":{"accessibilityData":{"label":"Like this post along with 2,271 other people"}}}}}}}}}}]};</script>
+    <script>var ytInitialData = {"contents":[{"backstagePostThreadRenderer":{"post":{"backstagePostRenderer":{"postId":"UgkxPicturesPicturesPictures","authorText":{"runs":[{"text":"Creator"}]},"authorThumbnail":{"thumbnails":[{"url":"//yt3.googleusercontent.com/me=s32-c"},{"url":"//yt3.googleusercontent.com/me=s76-c"}]},"authorEndpoint":{"browseEndpoint":{"canonicalBaseUrl":"/@creator"}},"contentText":{"runs":[{"text":"New video!\n\r\n"},{"text":"https://blood-lang.org/docs...","navigationEndpoint":{"commandMetadata":{"webCommandMetadata":{"url":"https://www.youtube.com/redirect?event=backstage&q=https%3A%2F%2Fblood-lang.org%2Fdocs%2Fguide"}}}},{"text":" and "},{"text":"https://youtu.be/jNQXAC9IVRw","navigationEndpoint":{"commandMetadata":{"webCommandMetadata":{"url":"/watch?v=jNQXAC9IVRw"}}}},{"text":" and https://music."},{"text":"youtube.com/playlist?list=PLa...","navigationEndpoint":{"commandMetadata":{"webCommandMetadata":{"url":"/playlist?list=PLabcdef"}}}}]},"backstageAttachment":{"postMultiImageRenderer":{"images":[{"backstageImageRenderer":{"image":{"thumbnails":[{"url":"https://yt3.ggpht.com/one=s288-c-fcrop64=1,00000000ffffffff-nd-v1","width":288,"height":288}]}}},{"backstageImageRenderer":{"image":{"thumbnails":[{"url":"https://yt3.ggpht.com/two=s288-c-fcrop64=1,00c60000ff39ffff-nd-v1","width":288,"height":288}]}}},{"backstageImageRenderer":{"image":{"thumbnails":[{"url":"https://example.org/three.jpg"}]}}}]}},"publishedTimeText":{"runs":[{"text":"3 weeks ago (edited)"}]},"voteCount":{"simpleText":"2.2K"},"actionButtons":{"commentActionButtonsRenderer":{"likeButton":{"toggleButtonRenderer":{"accessibilityData":{"accessibilityData":{"label":"Like this post along with 2,271 other people"}}}}}}}}}}]};</script>
 click https://m.youtube.com/post/UgkxPicturesPicturesPictures?si=x -> https://www.youtube.com/post/UgkxPicturesPicturesPictures
 phone /post/UgkxPicturesPicturesPictures?lc=Ugy.1 -> https://m.youtube.com/post/UgkxPicturesPicturesPictures?lc=Ugy.1
 link https://www.youtube.com/@creator/community?lb=UgkxPicturesPicturesPictures -> /post/UgkxPicturesPicturesPictures
+click /@creator/community?lb=UgkxPicturesPicturesPictures -> https://www.youtube.com/post/UgkxPicturesPicturesPictures
 link https://www.youtube.com/channel/UC123/posts?lb=UgkxPicturesPicturesPictures&lc=Ugy.1 -> /post/UgkxPicturesPicturesPictures?lc=Ugy.1
 click /youtube.com/@creator/posts -> 404
 click /youtube.com/post/abc -> 404
 discord /post/UgkxPicturesPicturesPictures
-    accent #ff0033\n## [Creator](https://www.youtube.com/post/UgkxPicturesPicturesPictures)\n-# @creator · YouTube · 3 weeks ago (edited)\nNew video!\n\n<https://blood-lang.org/docs/guide> and <https://youtu.be/jNQXAC9IVRw>\n[https://yt3.googleusercontent.com/me=s240-c]\n[https://yt3.ggpht.com/one=s1600-nd-v1]\n[https://yt3.ggpht.com/two=s1600-nd-v1]\n-# 2.3K likes
+    accent #ff0033\n## [Creator](https://www.youtube.com/post/UgkxPicturesPicturesPictures)\n-# @creator · YouTube · 3 weeks ago (edited)\nNew video!\n\n<https://blood-lang.org/docs/guide> and <https://youtu.be/jNQXAC9IVRw> and <https://music.youtube.com/playlist?list=PLabcdef>\n[https://yt3.googleusercontent.com/me=s240-c]\n[https://yt3.ggpht.com/one=s1600-nd-v1]\n[https://yt3.ggpht.com/two=s1600-nd-v1]\n-# 2.3K likes
     !og:video
     !example.org
 slack /post/UgkxPicturesPicturesPictures
     og:title New video!
     og:site_name Creator (@creator) · YouTube
     og:image https://yt3.ggpht.com/one=s1600-nd-v1
-    2.3K likes
+    2.3K likes · 3 weeks ago (edited)
 
 # a poll shows what you can choose, a quiz keeps its answer to itself
 web www.youtube.com/post/UgkxPollPollPollPoll
@@ -100,11 +101,11 @@ discord /post/UgkxQuizQuizQuizQuiz
 
 # a video or playlist in a post has its own card with a link
 web www.youtube.com/post/UgkxVideoVideoVideoVideo
-    {"backstagePostRenderer":{"postId":"UgkxVideoVideoVideoVideo","authorText":{"runs":[{"text":"Creator"}]},"contentText":{"runs":[{"text":"Watch this"}]},"backstageAttachment":{"videoRenderer":{"videoId":"jNQXAC9IVRw","thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/vi/jNQXAC9IVRw/hq720.jpg?sqp=x","width":720,"height":404}]},"title":{"runs":[{"text":"Me at the zoo"}]},"longBylineText":{"runs":[{"text":"jawed"}]},"lengthText":{"simpleText":"0:19"},"viewCountText":{"simpleText":"321 views"}}}}}</script>
+    {"backstagePostRenderer":{"postId":"UgkxVideoVideoVideoVideo","authorText":{"runs":[{"text":"Creator"}]},"authorEndpoint":{"browseEndpoint":{"canonicalBaseUrl":"/@%EC%A0%84"}},"backstageAttachment":{"videoRenderer":{"videoId":"jNQXAC9IVRw","thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/vi/jNQXAC9IVRw/hq720.jpg?sqp=x","width":720,"height":404}]},"title":{"runs":[{"text":"Me at the zoo | 4K"}]},"longBylineText":{"runs":[{"text":"jawed"}]},"lengthText":{"simpleText":"0:19"},"viewCountText":{"simpleText":"321 views"}}}}}</script>
 web www.youtube.com/post/UgkxListListListListList
     {"backstagePostRenderer":{"postId":"UgkxListListListListList","authorText":{"runs":[{"text":"Creator"}]},"contentText":{"runs":[{"text":"Watch them"}]},"backstageAttachment":{"playlistRenderer":{"playlistId":"PLabc","title":{"simpleText":"Zoo"},"videoCountText":{"runs":[{"text":"209"},{"text":" videos"}]},"shortBylineText":{"runs":[{"text":"jawed"},{"text":" · "},{"text":"Playlist"}]},"thumbnailRenderer":{"playlistVideoThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/vi/a/hqdefault.jpg?sqp=x"}]}}}}}}}</script>
 discord /post/UgkxVideoVideoVideoVideo
-    Watch this\n>>> **[Me at the zoo](https://www.youtube.com/watch?v=jNQXAC9IVRw)**\njawed · 0:19 · 321 views\n[https://i.ytimg.com/vi/jNQXAC9IVRw/hq720.jpg?sqp=x]
+    -# @전 · YouTube\n>>> **Me at the zoo \\| 4K**  [Watch](https://www.youtube.com/watch?v=jNQXAC9IVRw)\njawed · 0:19 · 321 views\n[https://i.ytimg.com/vi/jNQXAC9IVRw/hq720.jpg?sqp=x]
     og:image https://i.ytimg.com/vi/jNQXAC9IVRw/hq720.jpg?sqp=x
 discord /post/UgkxListListListListList
     >>> **[Zoo](https://www.youtube.com/playlist?list=PLabc)**\njawed · Playlist · 209 videos\n[https://i.ytimg.com/vi/a/hqdefault.jpg?sqp=x]

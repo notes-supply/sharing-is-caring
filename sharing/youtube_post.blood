@@ -8,7 +8,7 @@ pub fn fetch_post(id: str) -> content.Preview needs { web.Upstream } fails { web
     let page = web.text(web.Get { url: "$HOME/post/$id?hl=en&ucbcb=1", header: .Some(("Accept", "text/html")), ms: 3_800, read })?
     let post = std.json.Cursor.new(page)
     if json.text(post, ["postId"]) != .Some("$id") { fail .Invalid }
-    let username = (json.text(post, ["authorEndpoint", "browseEndpoint", "canonicalBaseUrl"]) ?? "").strip_prefix("/@") ?? ""
+    let username = words.decoded((json.text(post, ["authorEndpoint", "browseEndpoint", "canonicalBaseUrl"]) ?? "").strip_prefix("/@") ?? "")
     let name = said(post, ["authorText"])
     let poll = json.at(post, ["backstageAttachment", "pollRenderer"]) ?? (json.at(post, ["backstageAttachment", "quizRenderer"]) ?? std.json.Cursor.new("{}"))
     let choices = json.items(poll, ["choices"], 20)
@@ -21,8 +21,9 @@ pub fn fetch_post(id: str) -> content.Preview needs { web.Upstream } fails { web
         counts: content.Counts { likes: likes(post) }
         ..(if username == "" { content.Story { title: name } } else { content.Story.by(.Some(name), username) })
     }
-    if story.title == "" || story.text == "" && story.media.is_empty() { fail .Invalid }
-    content.Preview { story, extra: linked(post) }
+    let extra = linked(post)
+    if story.title == "" || story.text == "" && story.media.is_empty() && extra is .Nothing { fail .Invalid }
+    content.Preview { story, extra }
 }
 
 priv fn said(c: std.json.Cursor, path: [str]) -> str {
@@ -35,10 +36,15 @@ priv fn written(post: std.json.Cursor) -> str {
     for run in json.items(post, ["contentText", "runs"], 999) {
         let shown = json.text(run, ["text"]) ?? ""
         let target = json.text(run, ["navigationEndpoint", "commandMetadata", "webCommandMetadata", "url"]) ?? ""
-        let is_cut = shown.starts_with("http") && shown.ends_with("...") && target != ""
-        text.push(if is_cut { address(target) } else { shown })
+        text.push(whole(shown, address(target)) ?? shown)
     }
     words.trimmed(text.replace("\r", ""))
+}
+
+priv fn whole(shown: str, url: str) -> Option<str> {
+    let kept = shown.strip_suffix("...") ?? return .None
+    let at = url.find(kept) ?? return .None
+    .Some("${url[at..]}")
 }
 
 priv fn address(target: str) -> str {

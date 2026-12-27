@@ -155,6 +155,7 @@ priv fn route(input: view str) -> Link fails { NotFound } {
         (4, "i", "web") if third == "status" => x_path(url)?,
         (2, "status", _) => x_path(url)?,
         (2, "p" | "reel" | "reels" | "tv", _) | (3, _, "p" | "reel" | "reels" | "tv") => instagram_path(url)?,
+        (n, channel, _) if n > 1 && is_channel(channel) => youtube_path(url, YOUTUBE)?,
         (_, "abs" | "html" | "pdf", _) => research("arxiv", url)?,
         (_, "overview", _) => research("alpha", url)?,
         (_, alias, _) => research(alias, url.skip(1))?,

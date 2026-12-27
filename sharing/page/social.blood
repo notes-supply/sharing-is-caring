@@ -39,7 +39,7 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
         media = quote.story.media.clone()
     }
     let length = if is_slack { page.slack.video_length(media) } else { "" }
-    let stats = words.dotted([length, page.counts_line(post.link.post, story.counts, is_slack)])
+    let stats = words.dotted([length, page.counts_line(post.link.post, story.counts, is_slack), story.age.clone()])
     let budget = if is_slack { SLACK_DESCRIPTION_BYTES } else { DESCRIPTION_BYTES }
     let room = budget.saturating_sub(stats.len() + 2)
     let above = context(post.story, post.reply_to, room / 3)
