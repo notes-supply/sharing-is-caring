@@ -147,6 +147,15 @@ pub fn element(tags: [Tag], start: u64) -> [Tag] from { tags } {
     tags[start..]
 }
 
-priv fn Tag.depth(tag: Tag, name: str, depth: u64) -> u64 {
+pub fn leave(source: str, mut at: u64, opened: Tag) -> str {
+    let depth: u64 = 1
+    while next_tag(source, mut at) is .Some(tag) {
+        depth = tag.depth(opened.name, depth)
+        if depth == 0 { return tag.text.clone() }
+    }
+    ""
+}
+
+pub fn Tag.depth(tag: Tag, name: str, depth: u64) -> u64 {
     if tag.is(name) && !tag.closed { depth + 1 } else if tag.is("/$name") { depth.saturating_sub(1) } else { depth }
 }

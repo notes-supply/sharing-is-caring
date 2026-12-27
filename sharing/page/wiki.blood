@@ -1,0 +1,75 @@
+namespace page.wiki
+
+priv const ACCENT: u32 = 0xa2a9b1
+priv const LONG_TITLE: u64 = 1_000
+priv const LONG_LINE: u64 = 300
+priv const LONG_ALT: u64 = 120
+priv const MAP: str = "https://www.google.com/maps/search/?api=1&query="
+
+priv struct Sheet { title: str, line: str, url: str, media: Vec<content.Media>, links: Vec<(str, str)> }
+
+pub fn render(r: page.Reading, preview: content.Preview, details: content.Wiki) -> str {
+    let .Wiki(key) = r.link.post else { return page.social.render(r, preview) }
+    let story = preview.story
+    let title = words.joined([story.title.clone(), details.section.clone()], " › ")
+    let facts = words.dotted([links.wiki_language(key), details.summary.clone(), words.dotted(details.facts)])
+    let first = std.num.min(1, story.media.len())
+    let pictures = [wiki.on_paper(media, r.origin) for media in story.media]
+    let media = pictures.slice(0, first)
+    let buttons = [(link.label.clone(), link.url.clone()) for link in details.links]
+    if details.place is .Some(place) {
+        if card_link.address(r.layout(), r.origin, r.link, preview) is .Some(image) { media.push(content.Media { image, alt: "Map · ${story.title}" }) }
+        buttons.push(("Map", "$MAP${place.stops[0].lat()},${place.stops[0].lng()}"))
+    }
+    media.append_move(pictures.slice(first, pictures.len()))
+    let sheet = Sheet { title, line: words.excerpt(facts, LONG_LINE, 1), url: r.link.original.clone(), media, links: buttons }
+    let versions = page.versions(r.link, story, r.translations)
+    let text = page.Captions.new(story, versions)
+    page.Document {
+        site: r.link.site()
+        title: sheet.title.clone()
+        description: words.first([text.open_graph(std.u64.MAX), sheet.line.clone()])
+        accent: ACCENT
+        media: sheet.media.clone()
+        component: if r.crawler.is_discord() { sheet.component(r.link.site(), text, if versions.is_empty() { story.text } else { "" }, details) } else { .None }
+    }.answer(r)
+}
+
+priv fn Sheet.component(sheet: Sheet, site: str, versions: page.Captions, text: str, details: content.Wiki) -> Option<str> {
+    let full = if text == "" { versions.full() } else { marked(text, details) }
+    for few in [sheet.media.len(), 2, 1] {
+        let count = std.num.min(few, sheet.media.len())
+        if words.json_len(full) + sheet.card(site, count, "").len() <= page.MAX_BYTES { return .Some(sheet.card(site, count, full)) }
+    }
+    let count = std.num.min(2, sheet.media.len())
+    let more = " [Read more](${sheet.url})"
+    let room = page.MAX_BYTES.saturating_sub(sheet.card(site, count, "").len() + more.len() + details.headings.len() * "****".len())
+    if text == "" { return .Some(sheet.card(site, count, "${versions.fit(room, "")?}$more")) }
+    let shown = words.excerpt(text, room)
+    while words.json_len(marked(shown, details)) > room { shown = words.excerpt(text, shown.len() - (words.json_len(marked(shown, details)) - room)) }
+    .Some(sheet.card(site, count, "${marked(shown, details)}$more"))
+}
+
+priv fn Sheet.card(sheet: Sheet, site: str, count: u64, text: str) -> str {
+    let title = page.clipped(sheet.title, LONG_TITLE)
+    let is_linked = !title.contains("\\")
+    let heading = if is_linked { "## [$title](${sheet.url})" } else { "## $title" }
+    let source = if is_linked { "$site" } else { "[$site](${sheet.url})" }
+    let parts: Vec<str> = [page.display("$heading\n${page.small(words.dotted([source, words.markdown(sheet.line)]))}")]
+    page.show(mut parts, if text == "" { " " } else { text })
+    let pictures = [page.picture(media.video.clone() ?? media.image.clone(), words.excerpt(media.alt, LONG_ALT, 1)) for media in sheet.media.view_of()[..count]]
+    if !pictures.is_empty() { parts.push(page.gallery(pictures)) }
+    let row = page.buttons(sheet.links)
+    if row != "" { parts.push(row) }
+    page.component(parts, ACCENT)
+}
+
+priv fn marked(text: str, details: content.Wiki) -> str {
+    let quote = details.quote
+    if quote == "" {
+        return std.text.join([if details.headings.contains(line) { "**${words.markdown(line)}**" } else { words.markdown(line) } for line in text.split("\n")], "\n")
+    }
+    let (before, after) = words.cut(text, quote)
+    let is_part = text.contains(quote) && quote.len() * 4 < text.len() * 3
+    ">>> ${if is_part { "${words.markdown(before)}**${words.markdown(quote)}**${words.markdown(after)}" } else { words.markdown(text) }}"
+}

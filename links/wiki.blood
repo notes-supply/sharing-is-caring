@@ -1,0 +1,148 @@
+namespace links
+
+priv const FAMILIES: [(str, str); 8] = [
+    ("wikipedia.org", "Wikipedia"), ("wiktionary.org", "Wiktionary"), ("wikivoyage.org", "Wikivoyage"), ("wikiquote.org", "Wikiquote"),
+    ("wikibooks.org", "Wikibooks"), ("wikisource.org", "Wikisource"), ("wikinews.org", "Wikinews"), ("wikiversity.org", "Wikiversity"),
+]
+priv const WIKIS: [(str, str, str); 15] = [
+    ("commons.wikimedia.org", "wiki", "Wikimedia Commons"), ("species.wikimedia.org", "wiki", "Wikispecies"),
+    ("www.wikidata.org", "wiki", "Wikidata"), ("www.mediawiki.org", "wiki", "MediaWiki"), ("wiki.archlinux.org", "title", "ArchWiki"),
+    ("wiki.gentoo.org", "wiki", "Gentoo Wiki"), ("wiki.nixos.org", "wiki", "NixOS Wiki"), ("wiki.openstreetmap.org", "wiki", "OpenStreetMap Wiki"),
+    ("minecraft.wiki", "w", "Minecraft Wiki"), ("runescape.wiki", "w", "RuneScape Wiki"), ("oldschool.runescape.wiki", "w", "Old School RuneScape Wiki"),
+    ("bulbapedia.bulbagarden.net", "wiki", "Bulbapedia"), ("stardewvalleywiki.com", "", "Stardew Valley Wiki"),
+    (".wiki.gg", "wiki", "wiki.gg"), (".fandom.com", "wiki", "Fandom"),
+]
+priv const WIKIPEDIA: str = ".wikipedia.org"
+priv const LONG_PAGE: u64 = 700
+priv const LONG_QUOTE: u64 = 1_000
+
+pub fn wiki_site(key: str) -> str {
+    let host = cut(key, '/').0
+    for (family, name) in FAMILIES { if host.ends_with(family) { return "$name" } }
+    for (known, _, name) in WIKIS { if is_host(host, known) { return "$name" } }
+    ""
+}
+
+pub fn is_wikimedia(host: str) -> bool {
+    FAMILIES.any({ family => host.ends_with(family.0) }) || host.ends_with(".wikimedia.org") || host is "www.wikidata.org" | "www.mediawiki.org"
+}
+
+pub fn wiki_language(key: str) -> str {
+    let (code, rest) = cut(cut(key, '/').0, '.')
+    if code == "en" || !FAMILIES.any({ family => family.0 == rest }) { return "" }
+    if code == "simple" { return "Simple English" }
+    if (try Language.parse(code)) is .Ok(language) { language.name.clone() } else { code.to_owned() }
+}
+
+priv fn is_host(host: view str, known: view str) -> bool {
+    if !known.starts_with(".") { return host == without_www(known) || host == known }
+    let label = host.strip_suffix(known) ?? return false
+    handle(label, 63, "-")
+}
+
+priv fn wiki_page(host: view str, url: Url) -> Link fails { NotFound } {
+    for (family, _) in FAMILIES {
+        if host == family { return wiki("en.$family", "wiki", url)? }
+        let (language, rest) = cut(host, '.')
+        if (rest.strip_prefix("m.") ?? rest.to_owned()) == family {
+            require(handle(language, 24, "-"))?
+            return wiki("$language.$family", "wiki", url)?
+        }
+    }
+    for (known, folder, _) in WIKIS {
+        if is_host(host, known) { return wiki(if known.starts_with(".") { "$host" } else { "$known" }, folder, url)? }
+    }
+    fail NotFound {}
+}
+
+priv fn wikipedia(url: Url) -> Link fails { NotFound } {
+    let (language, rest) = cut(url.at(0), ':')
+    let letters = cut(language, '-').0
+    let bytes: [u8] = language
+    let is_language = !rest.is_empty() && (letters.len() is 2 | 3 || language == "simple") && bytes.all({ b => b >= 'a' && b <= 'z' || b == '-' })
+    if !is_language { return paged("en$WIKIPEDIA", "/wiki/", url.path, url)? }
+    paged("$language$WIKIPEDIA", "/wiki/", url.path[language.len() + 1..], url)?
+}
+
+priv fn wiki(host: str, folder: view str, url: Url) -> Link fails { NotFound } {
+    let (first, second) = (url.at(0), url.at(1))
+    if folder.is_empty() && !first.ends_with(".php") && first != "mediawiki" { return paged(host, "/", url.path, url)? }
+    if first == folder && url.len() > 1 { return paged(host, "/$folder/", url.skip(1).path, url)? }
+    if host.ends_with(".fandom.com") && second == folder && url.len() > 2 && handle(first, 8, "-") {
+        return paged(host, "/$first/$folder/", url.skip(2).path, url)?
+    }
+    if url.len() > 1 && first.starts_with("${cut(host, '.').0}-") && handle(first, 16, "-") {
+        return paged(host, "/$folder/", url.skip(1).path, url)?
+    }
+    require(url.path.is_empty() || first == "index.php" || second == "index.php" && url.len() == 2)?
+    let title = percent_encode(query(url.params, "title")?)
+    paged(host, if folder.is_empty() { "/" } else { "/$folder/" }, title, url)?
+}
+
+priv fn paged(host: str, folder: str, raw: view str, url: Url) -> Link fails { NotFound } {
+    for name in ["action", "diff", "search", "curid"] { require((try query(url.params, name)).is_err())? }
+    let title = titled(raw)?
+    if host.ends_with(WIKIPEDIA) && title.byte(0) >= 'a' && title.byte(0) <= 'z' {
+        title = "${std.text.from_scalar((title.byte(0) - 32).to_u32())}${title[1..]}"
+    }
+    let page = "$host$folder$title"
+    let language = host.strip_suffix(WIKIPEDIA) ?? ""
+    let link = Link {
+        post: .Wiki("")
+        original: "https://$page"
+        share_path: if language == "" { "/$page" } else if language == "en" { "/wiki/$title" } else { "/wiki/$language:$title" }
+    }
+    let edition = query(url.params, "oldid") ?? ""
+    if digits(edition) && edition.len() <= 16 { append(mut link, "?oldid=$edition", "oldid=$edition") }
+    let spot = url.fragment.strip_prefix("#") ?? ""
+    let (_, quoted) = words.cut(spot, ":~:text=")
+    let quote = quotable(if quoted == "" { parameter(url.params, "text") } else { quoted })
+    let file = titled(spot.strip_prefix("/media/") ?? (spot.strip_prefix("mediaviewer/") ?? parameter(url.params, "file"))) ?? ""
+    let section = percent_decode(if spot == "" { parameter(url.params, "section") } else { "$spot" }) ?? ""
+    if quote != "" {
+        append(mut link, "#:~:text=$quote", "text=$quote")
+    } else if file.contains(":") {
+        append(mut link, "#/media/$file", "file=$file")
+    } else if section != "" && section.len() <= LONG_PAGE && !section.starts_with("/") {
+        let id = percent_encode(section, "-_.~:,")
+        append(mut link, "#$id", "section=$id")
+    }
+    link.post = .Wiki("${link.original["https://".len()..]}")
+    link
+}
+
+priv fn titled(raw: view str) -> str fails { NotFound } {
+    let title = words.without_end(percent_decode(raw)?.replace(" ", "_"), "_").to_owned()
+    require(title != "" && title.len() <= LONG_PAGE && !lower(title).starts_with("special:"))?
+    for c in title.chars() { require(c >= 32 && c != 127 && !"<>[]{}|#\\".contains(std.text.from_scalar(c)))? }
+    for part in split(title, '/') { require(!(part is "." | ".."))? }
+    let page = percent_encode(title, "/-_.~:,@")
+    let last = page[page.len() - 1..]
+    if last is "." | "," | ":" { "${page[..page.len() - 1]}${percent_encode(last, "")}" } else { page }
+}
+
+priv fn parameter(params: view str, key: view str) -> str {
+    for pair in split(params, '&') {
+        let (name, value) = cut(pair, '=')
+        if name == key { return value.to_owned() }
+    }
+    ""
+}
+
+priv fn quotable(raw: str) -> str {
+    let first = cut(raw, '&').0
+    if first.len() > LONG_QUOTE { "" } else { percent_encode(first, "-_.~,%") }
+}
+
+pub struct Spot { pub page: str, pub section: str = "", pub start: str = "", pub end: str = "", pub is_file: bool = false }
+
+pub fn Spot.of(key: str) -> Spot {
+    let (page, rest) = words.cut(key, "#")
+    if (try rest.strip_prefix("/media/")) is .Ok(file) {
+        return Spot { page: "https://${cut(page, '/').0}/wiki/$file", is_file: true }
+    }
+    let is_file = words.cut(page, "/wiki/").1.starts_with("File:")
+    let quoted = rest.strip_prefix(":~:text=") ?? return Spot { page: "https://$page", section: words.decoded(rest), is_file }
+    let parts = [part.to_owned() for part in split(quoted, ',') if !part.starts_with("-") && !part.ends_with("-")]
+    Spot { page: "https://$page", start: words.decoded(parts.get_cloned(0) ?? ""), end: words.decoded(parts.get_cloned(1) ?? "") }
+}

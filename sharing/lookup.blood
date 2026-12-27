@@ -60,6 +60,7 @@ priv fn fetch(post: links.Post) -> content.Preview needs { web.Upstream, x.Posts
             .HuggingFace(kind, key) => hub.fetch(kind, key)?,
             .Research(site, id) => research.fetch(site, id)?,
             .Google(kind, key) => places.fetch(kind, key),
+            .Wiki(key) => wiki.fetch(key)?,
         }
     }
 }

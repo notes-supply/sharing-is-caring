@@ -1,0 +1,60 @@
+namespace links
+
+priv fn shortened(input: str, path: str, original: str) fails { NotFound } {
+    let link = Link.parse(input)?
+    assert link.share_path == path
+    assert link.original == original
+    let again = Link.parse(path)?
+    assert again == link
+}
+
+test "Wikipedia links keep the article, the language and the place in it" {
+    shortened("https://en.wikipedia.org/wiki/Eiffel_Tower?wprov=sfla1", "/wiki/Eiffel_Tower", "https://en.wikipedia.org/wiki/Eiffel_Tower")?
+    shortened("https://en.m.wikipedia.org/wiki/eiffel_Tower", "/wiki/Eiffel_Tower", "https://en.wikipedia.org/wiki/Eiffel_Tower")?
+    shortened("wikipedia.org/wiki/Water", "/wiki/Water", "https://en.wikipedia.org/wiki/Water")?
+    shortened("https://sv.wikipedia.org/wiki/Malmö", "/wiki/sv:Malm%C3%B6", "https://sv.wikipedia.org/wiki/Malm%C3%B6")?
+    shortened("https://zh.wikipedia.org/zh-tw/水", "/wiki/zh:%E6%B0%B4", "https://zh.wikipedia.org/wiki/%E6%B0%B4")?
+    shortened("https://simple.wikipedia.org/wiki/Water", "/wiki/simple:Water", "https://simple.wikipedia.org/wiki/Water")?
+    shortened("https://en.wikipedia.org/w/index.php?title=Water&oldid=123", "/wiki/Water?oldid=123", "https://en.wikipedia.org/wiki/Water?oldid=123")?
+    shortened("https://en.wikipedia.org/wiki/Star_Trek:_Discovery", "/wiki/Star_Trek:_Discovery", "https://en.wikipedia.org/wiki/Star_Trek:_Discovery")?
+    shortened("https://en.wikipedia.org/wiki/AC/DC", "/wiki/AC/DC", "https://en.wikipedia.org/wiki/AC/DC")?
+}
+
+test "a wiki title survives chat apps that cut brackets and dots off a link" {
+    shortened("https://en.wikipedia.org/wiki/Python_(programming_language)", "/wiki/Python_%28programming_language%29", "https://en.wikipedia.org/wiki/Python_%28programming_language%29")?
+    shortened("https://en.wikipedia.org/wiki/Washington,_D.C.", "/wiki/Washington,_D.C%2E", "https://en.wikipedia.org/wiki/Washington,_D.C%2E")?
+    shortened("https://en.wikipedia.org/wiki/Who%27s_Afraid_of_Virginia_Woolf%3F", "/wiki/Who%27s_Afraid_of_Virginia_Woolf%3F", "https://en.wikipedia.org/wiki/Who%27s_Afraid_of_Virginia_Woolf%3F")?
+}
+
+test "a wiki link can point at a section, a picture or a quote" {
+    let page = "https://en.wikipedia.org/wiki/Eiffel_Tower"
+    shortened("$page#History", "/wiki/Eiffel_Tower?section=History", "$page#History")?
+    shortened("$page#Lifts_(2020–2024)", "/wiki/Eiffel_Tower?section=Lifts_%282020%E2%80%932024%29", "$page#Lifts_%282020%E2%80%932024%29")?
+    shortened("$page#/media/File:Tour_Eiffel_(cropped).jpg", "/wiki/Eiffel_Tower?file=File:Tour_Eiffel_%28cropped%29.jpg", "$page#/media/File:Tour_Eiffel_%28cropped%29.jpg")?
+    shortened("$page#:~:text=The%20tower%20is%20330%20metres,tall%2C%20about", "/wiki/Eiffel_Tower?text=The%20tower%20is%20330%20metres,tall%2C%20about", "$page#:~:text=The%20tower%20is%20330%20metres,tall%2C%20about")?
+    shortened("$page?oldid=5#History", "/wiki/Eiffel_Tower?oldid=5&section=History", "$page?oldid=5#History")?
+}
+
+test "other wikis keep their address" {
+    shortened("https://en.wiktionary.org/wiki/serendipity#Noun", "/en.wiktionary.org/wiki/serendipity?section=Noun", "https://en.wiktionary.org/wiki/serendipity#Noun")?
+    shortened("https://commons.wikimedia.org/wiki/File:A_b.jpg", "/commons.wikimedia.org/wiki/File:A_b.jpg", "https://commons.wikimedia.org/wiki/File:A_b.jpg")?
+    shortened("https://wikidata.org/wiki/Q42", "/www.wikidata.org/wiki/Q42", "https://www.wikidata.org/wiki/Q42")?
+    shortened("https://wiki.archlinux.org/title/Pacman", "/wiki.archlinux.org/title/Pacman", "https://wiki.archlinux.org/title/Pacman")?
+    shortened("https://minecraft.wiki/w/Creeper", "/minecraft.wiki/w/Creeper", "https://minecraft.wiki/w/Creeper")?
+    shortened("https://terraria.wiki.gg/wiki/Zenith", "/terraria.wiki.gg/wiki/Zenith", "https://terraria.wiki.gg/wiki/Zenith")?
+    shortened("https://minecraft.fandom.com/sv/wiki/Creeper", "/minecraft.fandom.com/sv/wiki/Creeper", "https://minecraft.fandom.com/sv/wiki/Creeper")?
+    shortened("https://stardewvalleywiki.com/Parsnip", "/stardewvalleywiki.com/Parsnip", "https://stardewvalleywiki.com/Parsnip")?
+    assert Link.parse("https://sv.wiktionary.org/wiki/hund")?.site() == "Wiktionary"
+    assert Link.parse("https://terraria.wiki.gg/wiki/Zenith")?.site() == "wiki.gg"
+}
+
+test "pages that are not articles are left alone" {
+    for input in [
+        "https://en.wikipedia.org/", "https://www.wikipedia.org/", "https://en.wikipedia.org/wiki/", "https://en.wikipedia.org/wiki/Special:Random",
+        "https://en.wikipedia.org/w/index.php?title=Water&action=history", "https://en.wikipedia.org/w/index.php?title=Water&diff=2&oldid=1",
+        "https://en.wikipedia.org/w/index.php?search=water", "https://en.wikipedia.org/wiki/A|b", "https://en.wikipedia.org/wiki/../w/api.php",
+        "https://evil.example/wiki/Water", "https://wikipedia.org.evil.example/wiki/Water", "https://a.b.fandom.com/wiki/X", "https://evilwiki.gg/wiki/X",
+        "/wiki", "/wiki/",
+    ] { assert (try Link.parse(input)).is_err() }
+    assert Link.parse("/wiki/status/20")?.site() == "X"
+}

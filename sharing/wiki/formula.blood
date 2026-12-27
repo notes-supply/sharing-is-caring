@@ -1,0 +1,82 @@
+namespace wiki
+
+priv const RAISED: [(str, str); 15] = [
+    ("0", "⁰"), ("1", "¹"), ("2", "²"), ("3", "³"), ("4", "⁴"), ("5", "⁵"), ("6", "⁶"), ("7", "⁷"), ("8", "⁸"), ("9", "⁹"),
+    ("+", "⁺"), ("−", "⁻"), ("-", "⁻"), ("n", "ⁿ"), ("i", "ⁱ"),
+]
+priv const LOWERED: [(str, str); 14] = [
+    ("0", "₀"), ("1", "₁"), ("2", "₂"), ("3", "₃"), ("4", "₄"), ("5", "₅"), ("6", "₆"), ("7", "₇"), ("8", "₈"), ("9", "₉"),
+    ("+", "₊"), ("−", "₋"), ("-", "₋"), ("n", "ₙ"),
+]
+priv const SPACED: [str; 14] = ["=", "≠", "<", ">", "≤", "≥", "≈", "≡", "→", "∈", "+", "−", "⇒", "∼"]
+priv const LEAVES: [str; 5] = ["mi", "mn", "mo", "mtext", "ms"]
+
+pub fn raised(text: str, is_formula: bool = true) -> str { small(RAISED, text) ?? (if is_formula { "^${grouped(text)}" } else { "$text" }) }
+
+pub fn lowered(text: str, is_formula: bool = true) -> str { small(LOWERED, text) ?? (if is_formula { "_${grouped(text)}" } else { "$text" }) }
+
+priv fn small(letters: [(str, str)], text: str) -> Option<str> {
+    let shown = ""
+    for c in text.chars() {
+        let letter = std.text.from_scalar(c)
+        let at = letters.find_index { pair => pair.0 == letter }?
+        shown.push(letters[at].1)
+    }
+    .Some(shown)
+}
+
+priv fn grouped(text: str) -> str {
+    let is_number = words.skip(text, 0, { c => c >= '0' && c <= '9' || c == '.' }) == text.len()
+    if text == "" || is_number || text.next_grapheme(0) == text.len() { "$text" } else { "($text)" }
+}
+
+pub fn formula(source: str, mut at: u64, name: str) -> (str, str) {
+    let parts: Vec<str> = []
+    while markup.next_tag(source, mut at) is .Some(tag) {
+        if tag.is("/$name") { return (composed(name, parts), tag.text.clone()) }
+        if tag.name.starts_with("/") || tag.closed { continue }
+        if tag.name.starts_with("annotation") {
+            markup.leave(source, mut at, tag)
+        } else if has(LEAVES, tag.name) {
+            parts.push(symbol(tag))
+        } else {
+            let (shown, _) = formula(source, mut at, tag.name)
+            parts.push(shown)
+        }
+    };
+    (composed(name, parts), "")
+}
+
+priv fn symbol(tag: markup.Tag) -> str {
+    let text = words.on_one_line(markup.decode_entities(tag.text)).replace("\u{2061}", " ")
+    if tag.is("mo") && has(SPACED, text) { " $text " } else { text }
+}
+
+priv fn composed(name: str, parts: Vec<str>) -> str {
+    let (first, second, third) = (nth(parts, 0), nth(parts, 1), nth(parts, 2))
+    match name {
+        "msup" => "$first${raised(second)}",
+        "msub" | "munder" => "$first${lowered(second)}",
+        "msubsup" | "munderover" => "$first${lowered(second)}${raised(third)}",
+        "mfrac" => "${grouped(first)}/${grouped(second)}",
+        "mroot" => "${raised(second)}√${grouped(first)}",
+        "msqrt" => "√${grouped(words.trimmed(run(parts)))}",
+        "mover" => first.clone(),
+        "mtr" => "${run(parts)} ",
+        "mtd" => "${run(parts)} ",
+        _ => run(parts),
+    }
+}
+
+priv fn nth(parts: Vec<str>, i: u64) -> str { words.trimmed(parts.get_cloned(i) ?? "") }
+
+priv fn run(parts: Vec<str>) -> str {
+    let out = ""
+    for part in parts {
+        let is_sign = part is " − " | " + "
+        let is_word = part.len() > 1 && words.skip(part, 0, { c => c < 128 && std.text.is_alphabetic(c) }) == part.len()
+        if is_word && out != "" && !out.ends_with(" ") && !out.ends_with("(") { out.push(" ") }
+        if is_sign && (words.trimmed(out) == "" || out.ends_with(" ") || out.ends_with("(")) { out.push(part.trim()) } else { out.push(part) }
+    }
+    out
+}

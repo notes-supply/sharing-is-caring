@@ -22,6 +22,7 @@ pub enum Extra {
     Music(Music)
     Paper(Paper)
     Place(Place)
+    Wiki(Wiki)
 }
 
 @derive(bind.Pack, std.Json, Eq, Show)

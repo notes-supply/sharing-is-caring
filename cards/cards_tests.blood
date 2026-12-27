@@ -12,6 +12,17 @@ test "every language mark is visible" {
     assert !c.mark(0.0, 50.0, MARK, "Not a language")
 }
 
+test "a drawing without a background gets white paper around it, others stay as they are" {
+    let ink = image.png_encode(image.Image { w: 1, h: 1, pixels: [0, 0, 0, 128] })?
+    let sheet = image.png_decode(on_paper(ink) ?? [], image.Caps {}, .Libpng)?
+    assert sheet.w == 81 && sheet.h == 81
+    assert sheet.pixels[0] == 255 && sheet.pixels[3] == 255
+    assert sheet.pixels[(40 * 81 + 40) * 4] == 127
+    let solid = image.png_encode(image.Image { w: 1, h: 1, pixels: [9, 9, 9, 255] })?
+    assert on_paper(solid) == .Some(solid)
+    assert on_paper(b"not a picture").is_none()
+}
+
 test "a language comes from the ending of a file name" {
     for (file, name) in [("src/main.rs", "Rust"), ("Dockerfile", "Dockerfile"), ("a.b/c.TSX", "TypeScript")] {
         assert Language.of(file).name == name

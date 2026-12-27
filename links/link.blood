@@ -17,6 +17,7 @@ pub enum Post {
     Research(Research, str)
     TikTok(str)
     Google(Google, str)
+    Wiki(str)
 }
 
 pub fn Post.can_translate(post: Post) -> bool {
@@ -42,6 +43,7 @@ pub fn Post.site(post: Post) -> str {
         .TikTok(_) => "TikTok",
         .Google(.Search, _) => "Google Search",
         .Google(.Map, _) => "Google Maps",
+        .Wiki(key) => wiki_site(key),
     }
 }
 
@@ -120,6 +122,7 @@ priv fn route(input: view str) -> Link fails { NotFound } {
         (2, "google", _) => google_search("q=$second&${url.params}")?,
         (_, "maps", "place" | "search" | "dir") | (1, "maps", _) => google_map(url.skip(1))?,
         (_, "maps", view) if view.starts_with("@") => google_map(url.skip(1))?,
+        (n, "wiki", _) if n > 1 && !(n == 3 && second is "status" | "statuses") => wikipedia(url.skip(1))?,
         (_, "gh", _) => github(url.skip(1), true)?,
         (_, "gist", _) => gist(url.skip(1))?,
         (2, "x", id) => x("i", id, "")?,
@@ -185,7 +188,7 @@ priv fn platform(host: view str, url: Url) -> Link fails { NotFound } {
         ("chatgpt.com", 2, "s") => shared(.Thread, second)?,
         ("chatgpt.com", 2, "share") => shared(.Chat, second)?,
         ("chatgpt.com", 3, "canvas") if second == "shared" => shared(.Canvas, third)?,
-        _ => research_host(name, url)?,
+        _ => wiki_page(name, url) ?? research_host(name, url)?,
     }
 }
 

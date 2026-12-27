@@ -78,6 +78,9 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
     if (try route.strip_prefix("/media/instagram/")) is .Ok(file) {
         return attachment(file, mut stale) ?? plain(404, "Media unavailable.")
     }
+    if (try route.strip_prefix("/media/wiki/")) is .Ok(file) {
+        return drawing(file) ?? plain(404, "Media unavailable.")
+    }
     if v.body.len() > links.LIMIT { return plain(413, "Invalid request body.") }
     let sent = std.text.from_utf8_slice(v.body) ?? return plain(400, "Invalid request body.")
     let found = seek(if posted { sent } else { v.path }) catch {
@@ -118,13 +121,13 @@ priv fn card(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outside 
     let saved = web.Cache.get("cards", key) ?? {
         let .Some(preview) = lookup(request.link.post, mut stale) else { return plain(404, "Post unavailable.") }
         let drawn = provide { web.Upstream.Within(4_000) } {
-            if preview.extra is .Place(place) { places.draw(place) } else {
+            if preview.place() is .Some(place) { places.draw(place) } else {
                 cards.draw(request.layout, request.link, preview, github.repository.owner_photo(preview))
             }
         }
         let .Some(body) = drawn else { return plain(404, "Image unavailable.") }
         let ttl_s = std.num.max(preview.keep_s, CARD_S)
-        let is_rough = preview.extra is .Place(place) && place.is_rough
+        let is_rough = preview.place() is .Some(place) && place.is_rough
         if !is_rough { web.Cache.put("cards", key, body, ttl_s) }
         web.Saved { body, ttl_s }
     }
@@ -156,6 +159,17 @@ priv fn frame(file: str, mut stale: Option<links.Post>) -> Option<Answer> needs 
         web.Saved { body, ttl_s: FILM_S }
     }
     .Some(drawn(if is_gif { "image/gif" } else { "image/jpeg" }, saved))
+}
+
+priv fn drawing(file: str) -> Option<Answer> needs { Outside } {
+    let url = wiki.drawing_url(file)?
+    let saved = web.Cache.get("drawings", file) ?? {
+        let reply = web.send(web.Get { url: url.clone(), ms: 4_000 }) ?? return .Some(go(url, FORGET))
+        let body = cards.on_paper(reply.body) ?? return .Some(go(url, FORGET))
+        web.Cache.put("drawings", file, body, FILM_S)
+        web.Saved { body, ttl_s: FILM_S }
+    }
+    .Some(drawn("image/png", saved))
 }
 
 priv fn drawn(kind: str, saved: web.Saved) -> Answer {

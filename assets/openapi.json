@@ -918,6 +918,10 @@
                 "type": "object",
                 "description": "A SoundCloud track, album or playlist."
               },
+              "wiki": {
+                "type": "object",
+                "description": "A page of Wikipedia or another wiki: the section or quote shown, a short summary, facts, links and the place on the map."
+              },
               "research": {
                 "type": "object",
                 "description": "Public paper or Internet Archive record. Missing details can be empty strings or arrays.",

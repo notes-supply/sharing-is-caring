@@ -67,7 +67,7 @@ priv fn page(head: str, text: str) -> Page fails { std.Malformed } {
                     page.query = "${word[1..]}"
                 } else if word.starts_with("sent:") {
                     page.sent = links.query(word.replace("sent:", "sent="), "sent") ?? ""
-                } else if word.contains(":") {
+                } else if word.contains(":") && !words.cut(word, ":").0.contains("/") {
                     page.header = "$word"
                 } else if word.starts_with("image/") {
                     page.reply.headers.push(("Content-Type", "$word"))
