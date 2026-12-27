@@ -58,7 +58,8 @@ priv fn located(key: str, sheet: page.google.Sheet, name: str, hint: Option<cont
     let (_, address) = words.cut(sheet.title, ", ")
     if page is .Some(known) && known.spot is .Some(spot) {
         let reach = if address == "" { CITY_KM } else if has_digit(address) { SAME_KM } else { NEAR_KM }
-        if spot.km_to(near) < reach { return .Some(content.Place { stops: [content.Stop { name: "$name", ..spot.clone() }], zoom_tenths }) }
+        let shown = if spot.km_to(near) < SAME_KM { zoom_tenths } else { std.num.min(zoom_tenths, ROUGH_ZOOM) }
+        if spot.km_to(near) < reach { return .Some(content.Place { stops: [content.Stop { name: "$name", ..spot.clone() }], zoom_tenths: shown }) }
         if address == "" { return .None }
     }
     let hit = if (try addressed(sheet.title, name, address, near)) is .Ok(.Some(stop)) { stop.clone() } else { near.clone() }
