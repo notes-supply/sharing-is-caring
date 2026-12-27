@@ -257,19 +257,20 @@ pub fn draw_map(sketch: Sketch, pins: [Pin], is_rough: bool = false) -> Canvas {
     }
     if is_rough { c.haze(WIDTH / 2.0, MAP_HEIGHT / 2.0, ROUGH_RADIUS, PIN) }
     let taken: Vec<(f64, f64, f64)> = []
-    let lift = if is_rough { 0.0 } else { 112.0 }
-    for pin in pins {
-        let (x, y) = sketch.view.place(pin.spot)
-        let half = if pin.name == "" { 30.0 } else { TAG.width(pin.name) / 2.0 + 30.0 }
-        crowd(mut taken, x, y - lift, 0.0, half)
+    let lifts: Vec<f64> = [if is_rough { 0.0 } else { 112.0 } for _ in pins]
+    if pins.len() > 1 && collide(sketch.view, pins[0], pins[pins.len() - 1]) { lifts[pins.len() - 1] = -48.0 }
+    for i in 0..pins.len() {
+        let (x, y) = sketch.view.place(pins[i].spot)
+        let half = if pins[i].name == "" { 30.0 } else { TAG.width(pins[i].name) / 2.0 + 30.0 }
+        crowd(mut taken, x, y - lifts[i], 0.0, half)
         taken.push((x, y, 50.0))
     }
     if pins.len() > 1 { c.dashes(sketch.view.place(pins[0].spot), sketch.view.place(pins[pins.len() - 1].spot), mut taken) }
     c.labels(sketch.labels, mut taken)
-    for pin in pins {
-        let (x, y) = sketch.view.place(pin.spot)
+    for i in 0..pins.len() {
+        let (x, y) = sketch.view.place(pins[i].spot)
         if !is_rough { c.pin(x, y) }
-        c.tag(x, y - lift, pin.name)
+        c.tag(x, y - lifts[i], pins[i].name)
     }
     let credit = sans(20.0, GREY)
     let start = RIGHT + PAD - 16.0 - credit.width(CREDIT)
@@ -299,11 +300,21 @@ priv fn Canvas.pin(mut c: Canvas, x: f64, y: f64) {
     c.dot(x, y - 46.0, 9.0, WHITE)
 }
 
-priv fn Canvas.tag(mut c: Canvas, x: f64, y: f64, name: str) {
-    if name == "" { return }
+priv fn tagged(x: f64, name: str) -> (str, f64, f64) {
     let shown = TAG.fit(name, WIDTH - 2.0 * PAD - 60.0, false)
     let width = TAG.width(shown) + 48.0
-    let left = (x - width / 2.0).clamp(20.0, WIDTH - 20.0 - width)
+    (shown, (x - width / 2.0).clamp(20.0, WIDTH - 20.0 - width), width)
+}
+
+priv fn collide(view: View, a: Pin, b: Pin) -> bool {
+    let ((ax, ay), (bx, by)) = (view.place(a.spot), view.place(b.spot))
+    let ((_, a_left, a_width), (_, b_left, b_width)) = (tagged(ax, a.name), tagged(bx, b.name))
+    (ay - by).abs() < 72.0 && a_left < b_left + b_width + 12.0 && b_left < a_left + a_width + 12.0
+}
+
+priv fn Canvas.tag(mut c: Canvas, x: f64, y: f64, name: str) {
+    if name == "" { return }
+    let (shown, left, width) = tagged(x, name)
     c.round(left, y - 30.0, width, 60.0, 16.0, PAPER)
     let _ = c.text(left + 24.0, y, TAG, shown)
 }

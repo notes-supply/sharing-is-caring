@@ -22,6 +22,23 @@ test "positions are read only when they are two sane numbers" {
     for bad in ["", "55.6", "Lund, Sweden", "95,10", "10,190", "1,2,3"] { assert numbers(bad) is .None }
 }
 
+test "a hit counts only when it is the place that was asked for" {
+    let cases: Vec<(bool, str, str, str)> = [
+        (true, "Lund C", "Lund C", "{\"name\":\"Lund Centralstation\"}"),
+        (true, "Tour Eiffel, Paris", "Tour Eiffel", "{\"name\":\"Tour Eiffel\"}"),
+        (true, "76 9th Ave, New York", "76 9th Ave", "{\"housenumber\":\"76\",\"street\":\"9th Avenue\"}"),
+        (true, "1 Mill Rd., Leeds", "", "{\"housenumber\":\"1\",\"street\":\"Mill Road\"}"),
+        (false, "Malmö Bistro", "Malmö Bistro", "{\"name\":\"Malmö\"}"),
+        (false, "Malmö", "", "{\"name\":\"Malmö\"}"),
+        (false, "York", "York", "{\"name\":\"Yorkshire\"}"),
+        (false, "76 9th Ave, New York", "76 9th Ave", "{\"name\":\"9th Avenue\",\"type\":\"street\"}"),
+        (false, "76 9th Ave, New York", "76 9th Ave", "{\"housenumber\":\"78\",\"street\":\"9th Avenue\"}"),
+        (false, "Starbucks, 1912 Pike Place, Seattle", "Starbucks", "{\"name\":\"Starbucks\",\"housenumber\":\"400\",\"street\":\"Pine Street\"}"),
+        (false, "", "", "{}"),
+    ]
+    for (is_right, asked, name, hit) in cases { assert is_same(std.json.Cursor.new(hit), asked, name) == is_right }
+}
+
 priv const WATER_TILE: str = "GhsKBXdhdGVyEhIYAyIOCQAAGoBAAACAQP8/AA8="
 
 priv layer web.Upstream.Tiles(move tile: Vec<u8>): web.Upstream {

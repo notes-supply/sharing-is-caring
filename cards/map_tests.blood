@@ -85,6 +85,17 @@ test "a line keeps its ends and loses the points nobody can see" {
     for x in [1u64, 640, 1278] { assert pixel(c, x, 640) == packed(AVENUE) }
 }
 
+test "the names of a route do not cover each other" {
+    let names = ("A rather long name for a place to go", "Another rather long name for a place")
+    let ends = [Pin { spot: Spot { lat: 40.0, lng: -100.0 }, name: names.0 }, Pin { spot: Spot { lat: 40.0, lng: -80.0 }, name: names.1 }]
+    let view = View.over(ends, 0.0)
+    assert collide(view, ends[0], ends[1])
+    assert !collide(view, Pin { name: "A", ..ends[0].clone() }, Pin { name: "B", ..ends[1].clone() })
+    let c = draw_map(Sketch.new(view), ends)
+    let (x, y) = view.place(ends[1].spot)
+    assert pixel(c, x.to_u64(), (y + 48.0 - 27.0).to_u64()) == packed(PAPER)
+}
+
 test "damaged map data draws less and never fails" {
     let whole = town()
     let view = View { zoom: 1, side: 1280.0, left: 0.0, top: 0.0 }

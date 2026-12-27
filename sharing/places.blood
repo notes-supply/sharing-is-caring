@@ -20,12 +20,16 @@ pub fn fetch(kind: links.Google, key: str) -> content.Preview needs { web.Upstre
         place = between(sheet.stops) ?? content.Place {}
         is_lost = place.stops.is_empty() && sheet.stops[sheet.stops.len() - 1] != ""
     } else {
-        let name = if kind is .Search { sheet.title.clone() } else if sheet.is_named && numbers(sheet.title).is_none() { words.cut(sheet.title, ",").0 } else { "" }
+        let near = hint(key, sheet)
+        let is_found = sheet.is_exact || near.is_some()
+        let name = if kind is .Search { sheet.title.clone() } else if is_found && sheet.is_named && numbers(sheet.title).is_none() { words.cut(sheet.title, ",").0 } else { "" }
         let about = try known(name)
-        let page: Option<About> = if about is .Ok(.Some(known)) { .Some(known.clone()) } else { .None }
-        if kind is .Map { place = located(key, sheet, name, page) ?? content.Place {} }
-        let is_there = page is .Some(known) && known.spot is .Some(spot) && place.stops.len() == 1 && spot.km_to(place.stops[0]) < SAME_KM
-        if page is .Some(known) && (kind is .Search || is_there) {
+        let article: Option<About> = if about is .Ok(.Some(known)) { .Some(known.clone()) } else { .None }
+        if kind is .Map { place = located(key, sheet, name, near, article) ?? content.Place {} }
+        if !place.stops.is_empty() && !place.is_rough { found.story.text = words.dotted(page.google.Sheet.of(kind, key, "", place.stops).facts) }
+        let reach = SAME_KM * std.f64.exp2((115.0 - place.zoom_tenths.to_f64()) / 10.0).max(1.0)
+        let is_there = article is .Some(known) && known.spot is .Some(spot) && place.stops.len() == 1 && spot.km_to(place.stops[0]) < reach
+        if article is .Some(known) && (kind is .Search || is_there) {
             found.story.text = known.text.clone()
             found.story.avatar = known.photo.clone()
             place.link = known.url.clone()
@@ -36,27 +40,38 @@ pub fn fetch(kind: links.Google, key: str) -> content.Preview needs { web.Upstre
     found.partial(is_lost)
 }
 
-priv fn is_place(key: str) -> bool { key.starts_with("/maps/place/") }
+priv fn hint(key: str, sheet: page.google.Sheet) -> Option<content.Stop> {
+    if !key.starts_with("/maps/place/") { .None } else if hinted(key) is .Some(stop) { .Some(stop) } else { viewed(sheet) }
+}
 
 priv fn viewed(sheet: page.google.Sheet) -> Option<content.Stop> {
     let (lat, lng) = numbers(sheet.spot)?
     .Some(content.Stop.at("", lat, lng))
 }
 
-priv fn located(key: str, sheet: page.google.Sheet, name: str, page: Option<About>) -> Option<content.Place> needs { web.Upstream } {
+priv fn located(key: str, sheet: page.google.Sheet, name: str, hint: Option<content.Stop>, page: Option<About>) -> Option<content.Place> needs { web.Upstream } {
     let zoom_tenths = zoomed(key)
     let exact = if numbers(sheet.title).is_some() { sheet.title } else if sheet.is_exact { sheet.spot } else { "" }
     if numbers(exact) is .Some((lat, lng)) { return .Some(content.Place { stops: [content.Stop.at(name, lat, lng)], zoom_tenths }) }
-    if !is_place(key) { return .None }
-    let near = hinted(key) ?? viewed(sheet)?
-    if page is .Some(known) && known.spot is .Some(spot) && spot.km_to(near) < NEAR_KM {
+    let near = hint?
+    let (_, address) = words.cut(sheet.title, ", ")
+    if page is .Some(known) && known.spot is .Some(spot) && spot.km_to(near) < if has_digit(address) { SAME_KM } else { NEAR_KM } {
         return .Some(content.Place { stops: [content.Stop { name: "$name", ..spot.clone() }], zoom_tenths })
     }
-    let (_, address) = words.cut(sheet.title, ", ")
-    let hit = searched(sheet.title, name, .Some(near.clone())) ?? (searched(address, address, .Some(near.clone())) ?? near.clone())
-    if hit.km_to(near) > NEAR_KM { hit = near.clone() }
+    let hit = if (try addressed(sheet.title, name, address, near)) is .Ok(.Some(stop)) { stop.clone() } else { near.clone() }
     let is_rough = hit == near
     .Some(content.Place { stops: [content.Stop { name: "$name", ..hit }], zoom_tenths: if is_rough { ROUGH_ZOOM } else { zoom_tenths }, is_rough })
+}
+
+priv fn addressed(title: str, name: str, address: str, near: content.Stop) -> Option<content.Stop> needs { web.Upstream } fails { web.Refused } {
+    let named = close(searched(title, name, .Some(near.clone()))?, near)
+    if named.is_some() { return named }
+    close(searched(address, "", .Some(near.clone()))?, near)
+}
+
+priv fn close(hit: Option<content.Stop>, near: content.Stop) -> Option<content.Stop> {
+    let stop = hit?
+    if stop.km_to(near) > NEAR_KM { .None } else { .Some(stop.clone()) }
 }
 
 priv fn between(names: Vec<str>) -> Option<content.Place> needs { web.Upstream } {
@@ -72,7 +87,7 @@ priv fn between(names: Vec<str>) -> Option<content.Place> needs { web.Upstream }
 priv fn stopped(name: str, near: Option<content.Stop>) -> Option<content.Stop> needs { web.Upstream } {
     if numbers(name) is .Some((lat, lng)) { return .Some(content.Stop.at("", lat, lng)) }
     if (try known(name)) is .Ok(.Some(page)) && page.spot is .Some(spot) { return .Some(content.Stop { name: "$name", ..spot.clone() }) }
-    searched(name, name, near)
+    if (try searched(name, name, near)) is .Ok(found) { found.clone() } else { .None }
 }
 
 priv fn numbers(text: str) -> Option<(f64, f64)> {
@@ -89,10 +104,10 @@ priv fn zoomed(key: str) -> u64 {
     ((zoom - 1.5).clamp(2.0, 16.0) * 10.0).round().to_u64()
 }
 
-priv fn searched(asked: str, name: str, near: Option<content.Stop>) -> Option<content.Stop> needs { web.Upstream } {
+priv fn searched(asked: str, name: str, near: Option<content.Stop>) -> Option<content.Stop> needs { web.Upstream } fails { web.Refused } {
     if asked == "" { return .None }
     let bias = if near is .Some(stop) { "&lat=${stop.lat()}&lon=${stop.lng()}" } else { "" }
-    let answer = std.json.Cursor.new(web.text(web.Get { url: "$PHOTON${words.encoded(asked)}$bias", ms: ASK_MS }) ?? return .None)
+    let answer = std.json.Cursor.new(web.text(web.Get { url: "$PHOTON${words.encoded(asked)}$bias", ms: ASK_MS })?)
     let first = json.items(answer, ["features"], 1).get_cloned(0)?
     let spot = json.items(first, ["geometry", "coordinates"], 2)
     if spot.len() < 2 || !is_same(json.at(first, ["properties"])?, asked, name) { return .None }
@@ -100,13 +115,34 @@ priv fn searched(asked: str, name: str, near: Option<content.Stop>) -> Option<co
 }
 
 priv fn is_same(hit: std.json.Cursor, asked: str, name: str) -> bool {
-    let whole = " ${std.text.lower(asked).replace(",", " ")} "
-    let (found, street, number) = (lowered(hit, "name"), lowered(hit, "street"), lowered(hit, "housenumber"))
-    let first = std.text.lower(words.cut(name, " ").0)
-    let is_named = found != "" && (found == std.text.lower(name) || !name.contains(",") && !asked.contains(",") && found.starts_with(first))
-    let is_address = number != "" && street != "" && whole.contains(" $number ") && whole.contains(street)
-    is_named || is_address || json.text(hit, ["type"]) == .Some("street") && found != "" && whole.contains(found)
+    let wanted = spelled(asked)
+    let number = lowered(hit, "housenumber")
+    let has_number = number != "" && wanted.contains(number)
+    let street = spelled(lowered(hit, "street"))
+    if has_number { for i in 0..wanted.len() { if is_called(wanted[i..std.num.min(wanted.len(), i + street.len())], street) { return true } } }
+    is_called(spelled(name), spelled(lowered(hit, "name"))) && (number == "" || has_number || !has_digit(words.cut(asked, ",").1))
 }
+
+priv fn spelled(text: str) -> Vec<str> {
+    [part.clone() for part in std.text.lower(text).replace(",", " ").replace(".", "").split(" ") if part != ""]
+}
+
+priv fn is_called(said: [str], known: [str]) -> bool {
+    if known.is_empty() || said.len() != known.len() { return false }
+    if known.len() == 1 { return said[0] == known[0] }
+    for i in 0..known.len() { if !is_short_for(said[i], known[i]) { return false } }
+    true
+}
+
+priv fn is_short_for(short: str, whole: str) -> bool {
+    if short == whole { return true }
+    if short.len() > 4 || short.byte(0) != whole.byte(0) { return false }
+    let at: u64 = 0
+    for i in 0..whole.len() { if at < short.len() && short.byte(at) == whole.byte(i) { at += 1 } }
+    at == short.len()
+}
+
+priv fn has_digit(text: str) -> bool { std.bytes.of_str(text).any({ byte => byte >= '0' && byte <= '9' }) }
 
 priv fn lowered(hit: std.json.Cursor, key: str) -> str { std.text.lower(json.text(hit, ["$key"]) ?? "") }
 
@@ -185,7 +221,7 @@ priv fn stretched(n: u64) -> f64 {
 }
 
 pub fn draw(place: content.Place) -> Option<Vec<u8>> needs { web.Upstream, web.Cache } {
-    let pins = [cards.Pin { spot: cards.Spot { lat: stop.lat(), lng: stop.lng() }, name: if cards.Face.Sans.supports(stop.name) { stop.name.clone() } else { "" } } for stop in place.stops]
+    let pins = [cards.Pin { spot: cards.Spot { lat: stop.lat(), lng: stop.lng() }, name: if cards.Face.Sans.supports(stop.name) { words.cut(stop.name, ",").0 } else { "" } } for stop in place.stops]
     if pins.is_empty() { return .None }
     let view = cards.View.over(pins, place.zoom_tenths.to_f64() / 10.0)
     let sketch = cards.Sketch.new(view)
