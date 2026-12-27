@@ -5,6 +5,7 @@ priv const OPENINGS: [str; 6] = [
 ]
 
 priv const CLOSER_MS: u64 = 1_500
+priv const CLOSED: str = "{\"__typename\":\"ClosedEvent\""
 priv const ITEM: str = "•"
 priv const DONE: str = "✅"
 priv const TO_DO: str = "⬜"
@@ -15,8 +16,8 @@ priv fn issue(repo: str, id: str) -> content.Preview needs { web.Upstream } fail
     let route = ["payload", "issueViewerRoute", "data", "repository", "issue"]
     let found = json.at(std.json.Cursor.new(answer), route) ?? fail .Invalid
     let facts = [
-        content.Fact { text: words.excerpt(json.text(label, ["node", "name"]) ?? "", 50, 1) }
-        for label in json.items(found, ["labels", "edges"], 6)
+        content.Fact { text: words.excerpt(json.text(label, ["node", "name"]) ?? "", 200, 1) }
+        for label in json.items(found, ["labels", "edges"], 100)
     ]
     facts.append_move(counts([(json.count(found, ["totalCommentsCount"]), "comment")]))
     let body = Body.read(json.text(found, ["bodyHTML"]) ?? "")
@@ -60,9 +61,18 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
 }
 
 priv fn closing(answer: str, repo: str) -> Option<content.Ending> {
-    let at = answer.rfind("{\"__typename\":\"ClosedEvent\"") ?? return .None
-    let event = std.json.Cursor.new(answer[at..])
-    let by = "@${json.text(event, ["actor", "login"])?}"
+    let (last, newest): (u64, u64) = (0, 0)
+    let at = answer.find(CLOSED) ?? return .None
+    loop {
+        let id = json.count(std.json.Cursor.new(answer[at..]), ["databaseId"]) ?? 0
+        if id >= newest {
+            newest = id
+            last = at
+        }
+        at = answer.find_from(CLOSED, at + 1) ?? break
+    }
+    let event = std.json.Cursor.new(answer[last..])
+    let by = if json.text(event, ["actor", "login"]) is .Some(login) { "@$login" } else { "" }
     let how = match json.text(event, ["stateReason"]) ?? "" {
         "NOT_PLANNED" => "as not planned",
         "DUPLICATE" => "as a duplicate",
@@ -82,8 +92,11 @@ priv fn closer(page: str) -> str needs { web.Upstream } {
     let answer = web.text(web.Get { ms: CLOSER_MS, ..fragment("$page/timeline") }) ?? return ""
     let by = ""
     for item in json.items(std.json.Cursor.new(answer), ["items"], 100) {
-        let is_closing = json.text(item, ["additionalInfo", "issueEvent", "eventType"]) == .Some("closed")
-        if is_closing { by = json.text(item, ["user", "displayLogin"]) ?? by }
+        match json.text(item, ["additionalInfo", "issueEvent", "eventType"]) ?? "" {
+            "closed" => by = json.text(item, ["user", "displayLogin"]) ?? "",
+            "reopened" => by = "",
+            _ => {}
+        }
     }
     by
 }

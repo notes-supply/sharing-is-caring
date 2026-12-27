@@ -16,7 +16,7 @@ pub struct GitHub {
 }
 
 @derive(bind.Pack, std.Json, Eq, Show)
-pub struct Ending { pub by: str, pub how: str = "" }
+pub struct Ending { pub by: str = "", pub how: str = "" }
 
 @derive(bind.Pack, std.Json, Copy, Eq, Show)
 pub enum State { Open, Closed, Merged, Draft, Completed }
@@ -83,7 +83,7 @@ pub fn State.label(state: State) -> str {
 pub fn GitHub.ended(details: GitHub) -> str {
     let state = details.state ?? return ""
     let .Some(ending) = details.ending else { return "" }
-    words.joined(["${state.label()} by ${ending.by}", ending.how.clone()], " ")
+    words.joined([state.label(), if ending.by == "" { "" } else { "by ${ending.by}" }, ending.how.clone()], " ")
 }
 
 pub fn Metric.label(metric: Metric, n: u64) -> str {

@@ -1,7 +1,7 @@
 namespace github
 
 priv const BODY_LIMIT: u64 = 128 * 1024
-priv const ICON: u64 = 64
+priv const ICON_SIDES: [(str, u64); 2] = [("width", 64), ("height", 32)]
 priv const PICTURES: [str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "avif"]
 priv const HOSTS: [str; 5] = [
     "private-user-images.githubusercontent.com", "user-images.githubusercontent.com",
@@ -37,7 +37,7 @@ priv fn film(tag: markup.Tag) -> Option<content.Media> {
 priv fn picture(tag: markup.Tag, link: str) -> Option<content.Media> {
     let source = tag.attr("src")?
     let is_button = link != "" && link != source
-    let is_icon = (std.num.parse_u64(tag.attr("width") ?? "") ?? ICON) < ICON
+    let is_icon = ICON_SIDES.any { side => (std.num.parse_u64(words.without_end(tag.attr(side.0) ?? "", "px")) ?? side.1) < side.1 }
     let kind = std.text.lower(words.after_last(words.cut(tag.attr("data-canonical-src") ?? source, "?").0, "."))
     if is_button || is_icon || !PICTURES.any({ known => known == kind }) { return .None }
     let alt = words.excerpt(tag.attr("alt") ?? "", 100, 1)

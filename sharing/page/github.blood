@@ -6,7 +6,8 @@ priv const FEW_BUTTONS: u64 = 2
 priv const BESIDE_AVATAR: u64 = 400
 priv const MOST_LANGUAGES: u64 = 3
 priv const LEAST_TEXT: u64 = 900
-priv const TITLE: u64 = 300
+priv const MOST_FACTS: u64 = 600
+priv const OWN_PART: u64 = 30
 priv const DESCRIPTION: u64 = 3_000
 
 priv struct Sheet {
@@ -38,7 +39,7 @@ pub fn render(r: page.Reading, preview: content.Preview, details: content.GitHub
     pictures.append_move([media.clone() for media in details.attached if media.image != ""])
     let document = page.Document {
         site: sheet.site()
-        title: words.excerpt(sheet.title(), TITLE, 1)
+        title: words.excerpt(sheet.title(), github.TITLE_BYTES, 1)
         description: sheet.summary(DESCRIPTION, true)
         accent: sheet.accent
         media: pictures
@@ -65,10 +66,11 @@ priv fn Sheet.title(s: Sheet) -> str {
     words.dotted([s.story.title.clone(), if s.kind is .File | .Gist { s.snippet.location.clone() } else { "" }])
 }
 
+priv fn Sheet.ends(s: Sheet) -> str { if s.details.pull is .Some(pull) { "${pull.base} ← ${pull.head}" } else { "" } }
+
 priv fn Sheet.summary(s: Sheet, budget: u64, is_whole: bool) -> str {
-    let ends = if s.details.pull is .Some(pull) { "${pull.base} ← ${pull.head}" } else { "" }
     let said = if is_whole { s.story.text.clone() } else { "" }
-    let body = words.joined([words.joined([ends, said], "\n"), s.snippet.text.clone()], "\n\n")
+    let body = words.joined([words.joined([s.ends(), said], "\n"), s.snippet.text.clone()], "\n\n")
     let facts = [labels(s.fame()), words.dotted(s.facts()), labels(s.work())]
     let line = if s.kind is .File | .Gist { "" } else { words.dotted(facts) }
     let shown = words.excerpt(body, budget.saturating_sub(line.len() + 2))
@@ -81,7 +83,7 @@ priv fn Sheet.picture(s: Sheet, budget: u64) -> Option<content.Media> {
     }
     let head = words.dotted([s.site(), s.title(), s.day()])
     let body = s.summary(budget.saturating_sub(head.len()), s.kind is .Profile | .Repository)
-    let alt = words.joined([head, body], "\n")
+    let alt = words.excerpt(words.joined([head, body], "\n"), budget)
     .Some(content.Media { image: s.card.clone()?, alt })
 }
 
@@ -136,8 +138,8 @@ priv fn Sheet.component(s: Sheet) -> Option<str> {
     for fewer in 0..=most { plans.push((300, most - fewer)) }
     for (budget, items) in plans {
         let bare = s.draw("…", budget, items)
-        if bare.len() + wanted > page.MAX_BYTES { continue }
-        let text = page.Captions.new(story).fit(page.MAX_BYTES - bare.len(), s.link.original) ?? ""
+        if bare.len() + OWN_PART + wanted > page.MAX_BYTES { continue }
+        let text = page.Captions.new(story).fit(page.MAX_BYTES - OWN_PART - bare.len(), s.link.original) ?? ""
         return .Some(s.draw(text, budget, items))
     }
     .None
@@ -168,8 +170,8 @@ priv fn Sheet.draw(s: Sheet, text: str, budget: u64, items: u64) -> str {
         if !is_short { page.show(mut parts, text) }
         page.show(mut parts, s.fenced())
         if picture != "" { parts.push(picture) }
-        let facts = words.dotted([labels(s.fame()), words.dotted(s.facts())])
-        if s.card.is_none() { page.show(mut parts, page.small(words.markdown(facts))) }
+        let facts = words.dotted([s.ends(), labels(s.fame()), words.dotted(s.facts())])
+        if s.card.is_none() { page.show(mut parts, page.small(words.markdown(words.excerpt(facts, MOST_FACTS, 1)))) }
     }
     let attached = s.details.attached
     if items > 0 {

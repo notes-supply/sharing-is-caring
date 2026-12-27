@@ -7,13 +7,21 @@ priv fn seen(input: str, story: content.Story, details: content.GitHub) -> str f
 }
 
 test "a long text fills the message" {
-    let story = content.Story { title: "Fix it", handle: .Some("@ada"), text: "word ".repeat(500) }
     let details = content.GitHub { repo: "a/b", context: "Pull request #1", state: .Some(.Open) }
-    story.text = "a*b_<c> ".repeat(500)
-    let shown = seen("/gh/a/b/pr/1", story, details)?
-    assert shown.len() <= page.MAX_BYTES
-    assert shown.len() > page.MAX_BYTES - 200
-    assert shown.contains("… [Read full post](https://github.com/a/b/pull/1)")
+    details.pull = .Some(content.Pull { number: "1", base: "main", head: "fix" })
+    for title in ["Fix it", "🐛 Fix it", "修".repeat(256)] {
+        for text in ["a*b_<c> ", "word ", "正文 "] {
+            let story = content.Story { title: "$title", handle: .Some("@ada"), text: text.repeat(1_000) }
+            let shown = seen("/gh/a/b/pr/1", story, details)?
+            assert shown.len() <= page.MAX_BYTES
+            assert shown.len() > page.MAX_BYTES - 200
+            assert shown.contains("main ← fix")
+            assert shown.contains("… [Read full post](https://github.com/a/b/pull/1)")
+        }
+    }
+    details.facts = [content.Fact { text: "a long label number $i" } for i in 0u64..100]
+    assert seen("/gh/a/b/pr/1", content.Story { title: "Fix it", text: "word ".repeat(500) }, details)?.contains("word word")
+    assert seen("/gh/a/b/pr/1", content.Story { title: "修", text: "word ".repeat(500) }, details)?.contains("word word")
 }
 
 test "pictures and videos follow the text, as many as Discord takes" {

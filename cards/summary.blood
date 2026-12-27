@@ -55,7 +55,7 @@ pub fn Canvas.footer(mut c: Canvas, changes: Option<content.Changes>, facts: Vec
     c.rule(c.height - c.layout.footer())
     let left = c.signed()
     let style = sans(29.0, LIGHT)
-    let room = RIGHT
+    let room = RIGHT - 1.0
     for fact in facts { room -= 60.0 + style.px + 14.0 + style.width(fact.text) }
     let x = if changes is .Some(delta) { c.changes(left, y, delta, room) } else { left }
     let share = ((RIGHT - x) / (RIGHT - room).max(1.0)).min(1.0)
@@ -97,17 +97,18 @@ priv fn Canvas.bubble(mut c: Canvas, icon: Icon, comments: str, bottom: f64) {
     for x in [center - 62.0, center - 36.0, center - 10.0] { c.dot(x, y, 7.0, c.accent) }
 }
 
-priv fn Canvas.byline(mut c: Canvas, y: f64, handle: str, published: Option<i64>) {
+priv fn Canvas.byline(mut c: Canvas, y: f64, handle: str, published: Option<i64>, end: f64) {
     let style = sans(33.0, GREY)
     c.icon(PAD, y, 32.0, GREY, .Person)
     let x = c.text(PAD + 47.0, y, style, style.fit(handle, 800.0, false))
-    if published is .Some(at) { let _ = c.items(x, y, style, [Item { text: words.date(at) }], RIGHT) }
+    if published is .Some(at) { let _ = c.items(x, y, style, [Item { text: words.date(at) }], end) }
 }
 
 priv fn Canvas.branches(mut c: Canvas, y: f64, pull: content.Pull) {
     c.icon(PAD, y, 32.0, c.accent, .Branch)
     if is_stacked(pull) {
-        let _ = c.text(PAD + 46.0, y, narrowed(pull.base, c.accent), pull.base)
+        let base = narrowed(pull.base, c.accent)
+        let _ = c.text(PAD + 46.0, y, base, base.fit(pull.base, BRANCH_WIDTH, true))
         c.icon(PAD, y + BRANCH_STEP, 34.0, GREY, .ArrowLeft)
         let head = narrowed(pull.head, LIGHT)
         let _ = c.text(PAD + 46.0, y + BRANCH_STEP, head, head.fit(pull.head, BRANCH_WIDTH, true))
@@ -135,12 +136,12 @@ priv fn draw_summary(layout: Layout, kind: links.GitHub, story: content.Story, d
     let title = fitted(story.title, WHITE, beside, [(64.0, 3), (56.0, 4), (50.0, 5)])
     let is_drawn = title.whole
     if !is_drawn { title = fitted(story.title, WHITE, width, [(56.0, 4), (50.0, 5), (44.0, 6), (38.0, 8)]) }
-    let labels = [fact.text.clone() for fact in details.facts if fact.unit == ""]
+    let labels = [caption(fact.text) ?? "" for fact in details.facts if fact.unit == ""]
     let about = if kind == .Profile { story.text.clone() } else { "" }
     let text = if labels.is_empty() {
         fitted(about, LIGHT, if is_drawn { beside } else { width }, [(34.0, 4)])
     } else {
-        wrap(["$label · " for label in labels], sans(31.0, theme(kind, details, story.title)), if is_drawn { beside } else { width }, 3)
+        wrap(["$label · " for label in labels if label != ""], sans(31.0, theme(kind, details, story.title)), if is_drawn { beside } else { width }, 3)
     }
     let byline = 224.0 + title.height()
     let ending = details.ended()
@@ -161,6 +162,7 @@ priv fn draw_summary(layout: Layout, kind: links.GitHub, story: content.Story, d
     c.glow(820.0, 420.0)
     let center = c.badge(label, .Some(icon))
     let drawing = artwork(kind, icon)
+    let art_end = (bottom + BADGE_END + ART) / 2.0
     if is_drawn && kind is .Pull | .Files && drawing == "" {
         c.graph(icon, amount(facts, "commit"), bottom)
     } else if is_drawn {
@@ -172,11 +174,11 @@ priv fn draw_summary(layout: Layout, kind: links.GitHub, story: content.Story, d
     let owner = if details.repo == "" { "GitHub" } else { details.repo.clone() }
     let _ = c.header(c.opened(TOP), TOP, owner, context, center - 160.0)
     c.block(PAD, 206.0, title)
-    if story.handle is .Some(handle) { c.byline(byline, handle, story.published) }
+    if story.handle is .Some(handle) { c.byline(byline, handle, story.published, if is_drawn && byline < art_end { PAD + beside } else { RIGHT }) }
     if ending != "" {
         c.icon(PAD, ended, 32.0, c.accent, icon)
         let style = sans(33.0, LIGHT)
-        let room = if is_drawn && ended < (bottom + BADGE_END + ART) / 2.0 { beside } else { width }
+        let room = if is_drawn && ended < art_end { beside } else { width }
         let _ = c.text(PAD + 47.0, ended, style, style.fit(ending, room - 47.0, false))
     }
     if details.pull is .Some(pull) { c.branches(detail, pull) }

@@ -75,7 +75,8 @@ priv fn review(repo: str, id: str, anchor: str) -> content.Preview needs { web.U
     let (comment, title) = verdict(tags)
     let details = content.GitHub { repo: "$repo", context: "Pull request #$id", comment: .Some(comment) }
     let found = said(tags, details, title)?
-    if title == "Review" && found.story.text == "" { fail .Missing }
+    let has_media = found.extra is .GitHub(kept) && !kept.attached.is_empty()
+    if title == "Review" && found.story.text == "" && !has_media { fail .Missing }
     found
 }
 
