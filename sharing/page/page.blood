@@ -13,6 +13,7 @@ pub fn render(r: Reading, preview: content.Preview) -> str {
         .GitHub(details) => page.github.render(r, preview, details),
         .Hub(details) => page.hub.render(r, preview, details),
         .Paper(details) => page.research.render(r, preview, details),
+        .Wiki(details) => page.wiki.render(r, preview, details),
         _ => page.social.render(r, preview),
     }
 }

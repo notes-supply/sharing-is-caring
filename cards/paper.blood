@@ -1,0 +1,20 @@
+namespace cards
+
+priv const LARGEST: u64 = 2_000_000
+priv const EDGE: u64 = 40
+
+pub fn on_paper(drawing: [u8]) -> Option<Vec<u8>> {
+    let ink = image.png_decode(drawing, image.Caps { max_pixels: LARGEST }, .Libpng) ?? return .None
+    let (width, height) = (ink.w.to_u64(), ink.h.to_u64())
+    let is_clear = false
+    for i in 0..width * height { if ink.pixels[i * 4 + 3] < 255 { is_clear = true } }
+    if !is_clear { return .Some(drawing.to_vec()) }
+    let across = width + 2 * EDGE
+    let sheet = Vec.filled(across * (height + 2 * EDGE) * 4, 255u8)
+    for i in 0..width * height {
+        let to = ((i / width + EDGE) * across + i % width + EDGE) * 4
+        let cover = ink.pixels[i * 4 + 3].to_u64()
+        for channel in 0..3u64 { sheet[to + channel] = ((ink.pixels[i * 4 + channel].to_u64() * cover + 255 * (255 - cover)) / 255).to_u8() }
+    }
+    .Some(image.png_encode(image.Image { w: across.to_u32(), h: (height + 2 * EDGE).to_u32(), pixels: sheet }) ?? return .None)
+}

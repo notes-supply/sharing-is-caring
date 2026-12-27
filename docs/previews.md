@@ -12,6 +12,7 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 | YouTube Music | `/ytm/lYBUbBu4W08` | The same player. The link opens YouTube Music. Albums and playlists work too. |
 | Google Search | `/google/eiffel+tower` | The words, what Wikipedia says about them, and buttons for images, videos and news |
 | Google Maps | `/maps/dir/Malm%C3%B6/Lund` | A map with a pin and the name, or both ends of a route and the distance, with buttons for directions and Apple Maps |
+| Wikipedia and other wikis | `/wiki/Eiffel_Tower?section=History` | The introduction, a section or the words you highlighted, with pictures and a map |
 | SoundCloud | `/sc/excision/robokitty?t=83` | Artwork, artist, duration, credits and public counts. The link opens at 1:23. |
 | Reddit | `/rd/1b82ahh/comment/ktqi0g4` | Discussion title, subreddit and comment author when available. Open the link to read the comment. |
 | Bluesky | `/b/bsky.app/3n4dna47nzk2g` | Post text, the post it replies to, photos, link cards and video thumbnails |
@@ -31,6 +32,24 @@ The server draws the map itself, from [OpenStreetMap](https://www.openstreetmap.
 If [Wikipedia](https://www.mediawiki.org/wiki/API:Main_page) has an article with exactly the name of the place or the words of the search, its first sentences and picture come along. A place’s article must also lie within 3 km of the pin, or further away if the link is zoomed out, because the middle of a country is not the same for everyone.
 
 `google.com/url`, `google.com/amp` and `google.com/imgres` carry the real address, so the shortener takes it out by itself. For `google.com/goto`, `share.google`, `maps.app.goo.gl` and `goo.gl/maps` the server asks Google once and remembers the answer for a day. If the page behind a link is on a site we know, you get its usual sharing.sh link. Otherwise you get its own clean address, never a sharing.sh link, because that would let anyone hide a page behind our name.
+
+## Wikipedia and other wikis
+
+| Link | Preview |
+| --- | --- |
+| [Article](https://sharing.sh/wiki/Eiffel_Tower) | As much of the introduction as fits, its pictures, and a map if the article has a position |
+| [Section](https://sharing.sh/wiki/Eiffel_Tower?section=Etymology) | The text and pictures of that section |
+| [Highlighted text](https://sharing.sh/wiki/Eiffel_Tower?text=Its%20base%20is%20square) | The paragraph from the page, with your words in bold |
+| [Picture or video](https://sharing.sh/commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg) | The file, its description, author and license |
+| [Word](https://sharing.sh/en.wiktionary.org/wiki/serendipity) in Wiktionary | What it means in English, or in the language you linked to |
+
+To link to highlighted text, select it in Chrome, Edge or Safari and choose **Copy link to highlight**. The preview shows the words only if they really are on the page. Otherwise it shows the introduction, so nobody can make Wikipedia say something it does not.
+
+English Wikipedia is `/wiki/…` and other languages put their code first, as in [`/wiki/sv:Malmö`](https://sharing.sh/wiki/sv:Malm%C3%B6). A language code before that, as in `/sv/wiki/Malmö`, translates the preview instead. Every other wiki keeps its address: `/en.wiktionary.org/wiki/…`. Brackets and a dot at the end of a title are written as `%28`, `%29` and `%2E`, because many chat apps cut them off.
+
+Wikipedia, Wiktionary, Wikivoyage, Wikiquote, Wikibooks, Wikisource, Wikinews and Wikiversity work in every language. So do Wikimedia Commons, Wikidata, Wikispecies, MediaWiki.org, Fandom, wiki.gg, ArchWiki, Bulbapedia and the wikis of Minecraft, RuneScape, Stardew Valley, Gentoo, NixOS and OpenStreetMap. Only wikis on this list work, because a link to any page would let anyone hide it behind our name. `w.wiki` links work if they lead to one of them.
+
+The server reads the ordinary page, as Wikimedia [asks of robots](https://wikitech.wikimedia.org/wiki/Robot_policy), and stops at the first heading if it only needs the introduction. Fandom only lets robots use its API. Notes, boxes, tables and pronunciations are left out. Formulas become plain text, such as `e^(iπ) + 1 = 0`. Drawings are usually black on nothing, which can’t be seen in dark mode, so the server puts them on white paper.
 
 ## What survives shortening
 

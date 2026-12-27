@@ -30,8 +30,9 @@ priv fn destination(short: links.Short) -> str needs { web.Upstream } fails { we
     let target = std.url.resolve(short.url, ask(short.url)?) ?? fail .Missing
     if target.scheme != "https" && short.site != "Google" { fail .Missing }
     let address = target.href()
-    if (try links.Link.parse(address)) is .Ok(link) && (short.site == "Google" || link.post.site() == short.site) {
-        return link.share_path.clone()
+    if (try links.Link.parse(address)) is .Ok(link) {
+        let is_wiki = short.site == "Wikimedia" && link.post is .Wiki(_)
+        if short.site == "Google" || is_wiki || link.post.site() == short.site { return link.share_path.clone() }
     }
     let is_page = web.is_url(address) && !is_wall(target.host) && (try links.Short.parse(address)).is_err()
     if short.site != "Google" || !is_page { fail .Missing }

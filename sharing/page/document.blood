@@ -50,7 +50,7 @@ pub fn Document.answer(d: Document, r: Reading) -> str {
     }
     if video is .Some(url) {
         tag(mut out, "og:video", url)
-        tag(mut out, "og:video:type", "video/mp4")
+        tag(mut out, "og:video:type", if words.cut(url, "?").0.ends_with(".webm") { "video/webm" } else { "video/mp4" })
         tag(mut out, "og:video:secure_url", url)
     }
     out.push(d.player)

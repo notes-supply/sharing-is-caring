@@ -60,4 +60,7 @@ test "every request gets a plain answer, and a crawler always the link" {
     assert shown("GET", "/card/v7/x/20.png") == "404 Unknown card."
     assert shown("GET", "/card/v7/gh/o/r.png") == "404 Post unavailable."
     assert shown("GET", "/media/instagram/abc/0.jpg") == "404 Media unavailable."
+    for file in ["a/ab/x.jpg", "commons/a/ab/x.png", "commons/a/bc/x.svg.png", "commons/a/ab/c/x.svg.png", "../a/ab/x.svg.png"] {
+        assert shown("GET", "/media/wiki/$file") == "404 Media unavailable."
+    }
 }

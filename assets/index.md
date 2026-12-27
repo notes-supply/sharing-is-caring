@@ -1,6 +1,6 @@
 # Sharing is Caring
 
-[Sharing is Caring](https://sharing.sh/) makes short links for [papers and archive items](#papers-and-archive-items) and public posts on X, Instagram, TikTok, YouTube, Bluesky, Reddit, SoundCloud, Google, GitHub, Hugging Face, Claude and ChatGPT. A chat app can show a preview. People who open the link go to the original site.
+[Sharing is Caring](https://sharing.sh/) makes short links for [papers and archive items](#papers-and-archive-items) and public posts on X, Instagram, TikTok, YouTube, Bluesky, Reddit, SoundCloud, Google, Wikipedia, GitHub, Hugging Face, Claude and ChatGPT. A chat app can show a preview. People who open the link go to the original site.
 
 ## Make a link without an API call
 
@@ -42,10 +42,13 @@ A link has `url`, `original`, `site`, `languages` and `preview`, the address tha
 | `https://soundcloud.com/forss/flickermood` | `/sc/forss/flickermood` |
 | `https://www.google.com/search?q=blood+language` | `/google/blood+language` |
 | `https://music.youtube.com/watch?v=lYBUbBu4W08` | `/ytm/lYBUbBu4W08` |
+| `https://en.wikipedia.org/wiki/Eiffel_Tower#History` | `/wiki/Eiffel_Tower?section=History` |
 | `https://github.com/anomalyco/thorn/blob/dev/cli/ui.blood#L21-L23` | `/gh/anomalyco/thorn/b/dev/cli/ui.blood?L21-L23` |
 | `https://huggingface.co/Qwen/Qwen4-35B-A3B` | `/hf/Qwen/Qwen4-35B-A3B` |
 
 Share only public SoundCloud tracks and playlists. For `on.soundcloud.com`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/...`, `maps.app.goo.gl`, `share.google`, `google.com/goto` and Reddit `/r/.../s/...` links, the server follows one redirect without reading the post body and returns HTTP 503 if the site is unreachable.
+
+For Wikipedia and [other wikis](https://github.com/notes-supply/sharing-is-caring/blob/main/docs/previews.md#wikipedia-and-other-wikis), keep the section or the highlighted text, such as `#History` or `#:~:text=…`. The preview shows that part of the page.
 
 For GitHub, keep line ranges and comment anchors in the input. The API converts `#L21-L23` to `?L21-L23` so chat crawlers see the selection. Share the pull request for a summary or its `/files` URL for a diff. GitHub previews always use the original language. Only share public code.
 

@@ -1,0 +1,20 @@
+namespace content
+
+@derive(bind.Pack, std.Json, Eq, Show, Default)
+pub struct Wiki {
+    pub section: str = ""
+    pub summary: str = ""
+    pub quote: str = ""
+    pub headings: Vec<str> = []
+    pub facts: Vec<str> = []
+    pub links: Vec<Resource> = []
+    pub place: Option<Place> = .None
+}
+
+pub fn Preview.place(preview: Preview) -> Option<Place> {
+    match preview.extra {
+        .Place(place) if !place.stops.is_empty() => .Some(place.clone()),
+        .Wiki(wiki) => wiki.place.clone(),
+        _ => .None,
+    }
+}

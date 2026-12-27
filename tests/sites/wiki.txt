@@ -1,0 +1,109 @@
+# an article shows its introduction, its pictures, a map and buttons
+web en.wikipedia.org/wiki/Turning_Torso
+    <title>Turning Torso - Wikipedia</title><script>RLCONF={"wgNamespaceNumber":0,"wgPageName":"Turning_Torso","wgCoordinates":{"lat":55.6133,"lon":12.9764}};</script></head><h1 id="firstHeading"><span>Turning Torso</span></h1><a href="https://geohack.toolforge.org/geohack.php?pagename=Turning_Torso&amp;params=55_36_48_N_12_58_35_E_type:landmark">Coordinates</a><div id="mw-content-text"><div class="mw-content-ltr mw-parser-output" lang="en"><div class="shortdescription noprint" style="display:none">Skyscraper in Malmö, Sweden</div><table class="infobox"><tr><td class="infobox-image"><img src="//thumb.wikimedia.org/wikipedia/en/thumb/1/1a/Logo.svg/120px-Logo.svg.png?utm_source=x" width="120" height="90" data-file-width="200"/></td></tr><tr><td class="infobox-image"><img src="//thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Torso.jpg/250px-Torso.jpg?utm_source=x" width="250" height="375" data-file-width="3000"/><div class="infobox-caption">Seen from <a href="/wiki/X">the park</a></div></td></tr><tr><td><span class="official-website"><a href="https://turningtorso.se/">turningtorso.se</a></span></td></tr></table><p><b>Turning Torso</b> (<span class="IPA">/x/</span>; <i>vridna torson</i>) is a tower of 190 m<sup>2</sup>.<sup class="reference">[1]</sup></p><p>It has 54 floors &amp; <a href="/wiki/Y">147 flats</a>.</p><div class="mw-heading mw-heading2"><h2 id="History">History</h2></div><p>Later.</p>
+discord https://en.wikipedia.org/wiki/Turning_Torso?wprov=sfla1
+    ## [Turning Torso](https://en.wikipedia.org/wiki/Turning_Torso)\n-# Wikipedia · Skyscraper in Malmö, Sweden\nTurning Torso (vridna torson) is a tower of 190 m².\n\nIt has 54 floors & 147 flats.\n[https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Torso.jpg/1280px-Torso.jpg] Seen from the park\n[https://sharing.sh/card/v7/discord/wiki/Turning_Torso.png?r=
+    ] Map · Turning Torso\n[Website](https://turningtorso.se/) · [Map](https://www.google.com/maps/search/?api=1&query=55.6133,12.9764)
+    !Later
+    !Logo.svg
+slack /wiki/Turning_Torso
+    og:site_name Wikipedia
+    og:title Turning Torso
+    og:description Turning Torso (vridna torson) is a tower of 190 m².
+    og:image https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Torso.jpg/1280px-Torso.jpg
+click /wiki/Turning_Torso -> https://en.wikipedia.org/wiki/Turning_Torso
+asks 1 en.wikipedia.org
+
+# a section, a quote and a page without either
+web en.wikipedia.org/wiki/Tower
+    <title>Tower - Wikipedia</title><h1 id="firstHeading">Tower</h1><div id="mw-content-text"><div class="mw-parser-output" lang="en"><p>A tower is tall.</p><div class="mw-heading mw-heading2"><h2 id="Old_&amp;_new">Old &amp; new</h2><span class="mw-editsection">[edit]</span></div><p>The first towers stood in <b>Jericho</b> long ago, and nobody knows who built them.</p><div class="mw-heading mw-heading3"><h3 id="Uses">Uses</h3></div><ul><li>Bells</li><li>Clocks</li></ul><div class="mw-heading mw-heading2"><h2 id="End">End</h2></div><p>Bye.</p></div>
+click /wiki/Tower?section=Old_%26_new -> https://en.wikipedia.org/wiki/Tower#Old_%26_new
+discord /wiki/Tower?section=Old_%26_new
+    ## [Tower › Old & new](https://en.wikipedia.org/wiki/Tower#Old_%26_new)\n-# Wikipedia\nThe first towers stood in Jericho long ago, and nobody knows who built them.\n\n**Uses**\n• Bells\n• Clocks
+    !Bye
+discord https://en.wikipedia.org/wiki/Tower?text=the%20first%20towers,in%20jericho
+    -# Wikipedia\n>>> **The first towers stood in Jericho** long ago, and nobody knows who built them.
+discord /wiki/Tower?text=not%20on%20the%20page
+    ## [Tower](https://en.wikipedia.org/wiki/Tower#:~:text=not%20on%20the%20page)\n-# Wikipedia\nA tower is tall.
+    !not on
+discord /wiki/Tower?section=cite_note-3
+    A tower is tall.
+
+# a section with nothing but a table shows the introduction, and an old version says so
+web en.wikipedia.org/wiki/List
+    <title>List - Wikipedia</title><h1 id="firstHeading">List</h1><div id="mw-content-text"><div class="mw-parser-output" lang="en"><p>This is a list.</p><div class="mw-heading mw-heading2"><h2 id="Numbers">Numbers</h2></div><div class="mw-heading mw-heading3"><h3 id="Small">Small</h3></div><table><tr><td>1</td></tr></table><div class="mw-heading mw-heading2"><h2 id="Words">Words</h2></div><div class="mw-heading mw-heading3"><h3 id="Few">Few</h3></div><table><tr><td>one</td></tr></table><div class="mw-heading mw-heading3"><h3 id="Many">Many</h3></div><p>A word.</p></div>
+discord /wiki/List?section=Numbers
+    ## [List](https://en.wikipedia.org/wiki/List#Numbers)\n-# Wikipedia\nThis is a list.
+discord /wiki/List?section=Words
+    ## [List › Words](https://en.wikipedia.org/wiki/List#Words)\n-# Wikipedia\n**Many**\nA word.
+    !Few
+discord https://en.wikipedia.org/w/index.php?title=List&oldid=7
+    ## [List](https://en.wikipedia.org/wiki/List?oldid=7)\n-# Wikipedia · Old version\nThis is a list.
+
+# another language is named, and leads to the English article
+web sv.wikipedia.org/wiki/Malm%C3%B6
+    <title>Malmö – Wikipedia</title><h1 id="firstHeading">Malmö</h1><li class="interlanguage-link interwiki-en mw-list-item"><a href="https://en.wikipedia.org/wiki/Malm%C3%B6" hreflang="en">English</a></li><div id="mw-content-text"><div class="mw-parser-output" lang="sv"><p>Malmö är en stad.</p><div class="mw-heading">
+discord https://sv.m.wikipedia.org/wiki/Malmö
+    ## [Malmö](https://sv.wikipedia.org/wiki/Malm%C3%B6)\n-# Wikipedia · Svenska\nMalmö är en stad.\n[In English](https://en.wikipedia.org/wiki/Malm%C3%B6)
+click /wiki/sv:Malm%C3%B6 -> https://sv.wikipedia.org/wiki/Malm%C3%B6
+
+# a word shows what it means
+web en.wiktionary.org/wiki/set
+    <title>set</title><h1 id="firstHeading">set</h1><div id="mw-content-text"><div class="mw-parser-output" lang="en"><div class="mw-heading mw-heading2"><h2 id="Translingual">Translingual</h2></div><p>set</p><ol><li>A code.</li></ol><div class="mw-heading mw-heading2"><h2 id="English">English</h2></div><div class="mw-heading mw-heading3"><h3 id="Etymology">Etymology</h3></div><p>From Old English.</p><div class="mw-heading mw-heading3"><h3 id="Verb">Verb</h3></div><p><b>set</b> (<i>third-person</i> sets)</p><ol><li>To put down.<ul><li>He set it down.</li></ul></li><li>To harden.</li></ol><div class="mw-heading mw-heading2"><h2 id="Swedish">Swedish</h2></div><div class="mw-heading mw-heading3"><h3 id="Noun">Noun</h3></div><p>set n</p><ol><li>A game.</li></ol></div>
+discord /en.wiktionary.org/wiki/set
+    ## [set › English](https://en.wiktionary.org/wiki/set)\n-# Wiktionary\n**Verb**\nset (third-person sets)\n1. To put down.\n2. To harden.
+    !Old English
+    !A game
+    !He set
+discord /en.wiktionary.org/wiki/set?text=a%20game
+    ## [set › Noun](https://en.wiktionary.org/wiki/set#:~:text=a%20game)\n-# Wiktionary\n>>> 1. **A game**.
+    !To put down
+discord /en.wiktionary.org/wiki/set?text=nowhere
+    ## [set › English]
+    1. To put down.
+discord /en.wiktionary.org/wiki/set?section=Swedish
+    ## [set › Swedish](https://en.wiktionary.org/wiki/set#Swedish)\n-# Wiktionary\n**Noun**\nset n\n1. A game.
+
+# German lists meanings in its own way
+web de.wiktionary.org/wiki/Hund
+    <title>Hund</title><h1 id="firstHeading">Hund</h1><div id="mw-content-text"><div class="mw-parser-output" lang="de"><div class="mw-heading mw-heading2"><h2 id="Hund_(Deutsch)">Hund (Deutsch)</h2></div><div class="mw-heading mw-heading3"><h3 id="Substantiv">Substantiv</h3></div><p>Bedeutungen:</p><dl><dd>[1] ein Haustier</dd></dl></div>
+discord /de.wiktionary.org/wiki/Hund
+    ## [Hund › Substantiv](https://de.wiktionary.org/wiki/Hund)\n-# Wiktionary · Deutsch\nBedeutungen:\n\n\\[1\\] ein Haustier
+
+# a picture and a film show themselves, who made them and the license
+web commons.wikimedia.org/wiki/File:Chart.svg
+    <title>File:Chart.svg</title><script>RLCONF={"wgNamespaceNumber":6,"wgPageName":"File:Chart.svg"};</script></head><h1 id="firstHeading">File:Chart.svg</h1><div id="mw-content-text"><div class="fullImageLink" id="file"><a href="x"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Chart.svg/330px-Chart.svg.png?_=1" width="330" height="200" data-file-width="512"></a></div><div class="fullMedia"><a href="https://upload.wikimedia.org/wikipedia/commons/a/ab/Chart.svg?utm_source=x">Original</a></div><div class="mw-parser-output"><div class="mw-heading">Summary</div><table><tr><td id="fileinfotpl&#95;desc">Description</td><td><div class="description sv">Ett diagram</div><div class="description en"><span class="language en"><b>English: </b></span>A chart</div></td></tr><tr><td id="fileinfotpl&#95;date">Date</td><td>1 June 2009</td></tr><tr><td id="fileinfotpl&#95;aut">Author</td><td><a href="/wiki/User:Ada">Ada</a></td></tr></table><span class="licensetpl&#95;short">CC BY 4.0</span></div>
+web commons.wikimedia.org/wiki/File:Film.webm
+    <title>File:Film.webm</title><script>RLCONF={"wgNamespaceNumber":6,"wgPageName":"File:Film.webm"};</script><meta property="og:image" content="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Film.webm/1280px-Film.webm.jpg?utm_source=x"></head><h1 id="firstHeading">File:Film.webm</h1><div id="mw-content-text"><div class="fullImageLink" id="file"><video><source src="https://upload.wikimedia.org/t/Film.webm.480p.vp9.webm?utm_source=x" type="video/webm; codecs=x" data-height="480"><source src="https://upload.wikimedia.org/t/Film.webm.1080p.vp9.webm" type="video/webm" data-height="1080"></video></div><div class="mw-parser-output"></div>
+discord https://commons.wikimedia.org/wiki/File:Chart.svg
+    ## [Chart.svg](https://commons.wikimedia.org/wiki/File:Chart.svg)\n-# Wikimedia Commons · Ada · CC BY 4.0 · 1 June 2009\nA chart\n[https://sharing.sh/media/wiki/commons/a/ab/Chart.svg.png] A chart\n[Original file](https://upload.wikimedia.org/wikipedia/commons/a/ab/Chart.svg)
+discord https://commons.wikimedia.org/wiki/File:Film.webm
+    og:video https://upload.wikimedia.org/t/Film.webm.480p.vp9.webm?utm_source=x
+    og:video:type video/webm
+    og:image https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Film.webm/1280px-Film.webm.jpg\n
+
+# Fandom lets us read only through its API
+web harrypotter.fandom.com/api.php ?page=Severus_Snape&section=0
+    {"parse":{"title":"Severus Snape","text":"<div class=\"mw-parser-output\" lang=\"en\"><aside class=\"portable-infobox\"><img src=\"https://static.wikia.nocookie.net/a.png\" width=\"300\" height=\"400\"></aside><p>Snape was a wizard.</p></div>"}}
+discord https://harrypotter.fandom.com/wiki/Severus_Snape
+    ## [Severus Snape](https://harrypotter.fandom.com/wiki/Severus_Snape)\n-# Fandom\nSnape was a wizard.\n[https://static.wikia.nocookie.net/a.png]
+
+# a picture on Fandom comes from another part of its API
+web harrypotter.fandom.com/api.php ?prop=imageinfo&iiprop=url%7Csize&titles=File:Severus_Snape.jpg
+    {"query":{"pages":[{"ns":6,"title":"File:Severus Snape.jpg","imageinfo":[{"width":491,"height":733,"url":"https://static.wikia.nocookie.net/a.jpg/revision/latest?cb=1"}]}]}}
+discord https://harrypotter.fandom.com/wiki/File:Severus_Snape.jpg
+    ## [Severus Snape.jpg](https://harrypotter.fandom.com/wiki/File:Severus_Snape.jpg)\n-# Fandom\n[https://static.wikia.nocookie.net/a.jpg/revision/latest?cb=1] Severus Snape.jpg
+
+# a short link of Wikimedia leads to a wiki, and nowhere else
+web w.wiki/3Ab -> 301 https://en.wikipedia.org/wiki/Tower
+web w.wiki/3Ac -> 301 https://query.wikidata.org/#SELECT
+link https://w.wiki/3Ab -> /wiki/Tower
+click,discord https://w.wiki/3Ac -> 404
+discord https://en.wikipedia.org/wiki/Special:Random -> 404
+
+# a picture on a page opens in the folder of its own wiki
+web minecraft.wiki/w/File:Creeper.png
+    <title>File:Creeper.png</title><script>RLCONF={"wgNamespaceNumber":6,"wgPageName":"File:Creeper.png"};</script><meta property="og:image" content="https://minecraft.wiki/images/Creeper.png?1"></head><h1 id="firstHeading">File:Creeper.png</h1><div id="mw-content-text"><div class="fullImageLink" id="file"><a href="/images/Creeper.png?1"><img src="/images/thumb/Creeper.png/293px-Creeper.png?1" width="293" height="598"></a></div><div class="fullMedia"><a href="/images/Creeper.png?1" class="internal">Original file</a></div><div class="mw-parser-output"></div>
+discord https://minecraft.wiki/w/Creeper#/media/File:Creeper.png
+    ## [Creeper.png](https://minecraft.wiki/w/Creeper#/media/File:Creeper.png)
+    [https://minecraft.wiki/images/Creeper.png?1] Creeper.png\n[Original file](https://minecraft.wiki/images/Creeper.png)

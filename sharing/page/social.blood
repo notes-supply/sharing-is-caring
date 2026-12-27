@@ -144,5 +144,6 @@ priv fn accent(post: links.Post) -> u32 {
         .Research(_, _) => 0x3f82de,
         .TikTok(_) => 0xfe2c55,
         .Google(_, _) => 0x4285f4,
+        .Wiki(_) => 0xa2a9b1,
     }
 }

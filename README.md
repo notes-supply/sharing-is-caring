@@ -2,7 +2,7 @@
 
 **🩸 Written in [Blood](https://blood-lang.org/), from the server to the pictures in your chat.**
 
-Paste a public post, paper, video, GitHub link or Hugging Face URL into [sharing.sh](https://sharing.sh/). Copy the short link into Discord, Slack or Telegram to preview it. Clicking it opens the original.
+Paste a public post, paper, video, Wikipedia article, GitHub link or Hugging Face URL into [sharing.sh](https://sharing.sh/). Copy the short link into Discord, Slack or Telegram to preview it. Clicking it opens the original.
 
 Use **Discord preview** to check the card before sending it. **Copy link** and **Share** prepare the preview in the background. Each action sends the clean public path to sharing.sh. Pasting alone keeps the URL in the browser on sharing.sh.
 
@@ -22,6 +22,7 @@ The shortener runs in your browser. It strips tracking parameters like `si`, `s`
 | `https://redd.it/173399` | [sharing.sh/rd/173399](https://sharing.sh/rd/173399) |
 | `https://soundcloud.com/forss/flickermood` | [sharing.sh/sc/forss/flickermood](https://sharing.sh/sc/forss/flickermood) |
 | `https://www.google.com/search?q=blood+language&sca_esv=…` | [sharing.sh/google/blood+language](https://sharing.sh/google/blood+language) |
+| `https://en.wikipedia.org/wiki/Eiffel_Tower?wprov=sfla1#History` | [sharing.sh/wiki/Eiffel_Tower?section=History](https://sharing.sh/wiki/Eiffel_Tower?section=History) |
 | `https://github.com/anomalyco/thorn/blob/dev/cli/ui.blood#L21-L23` | [sharing.sh/gh/anomalyco/thorn/b/dev/cli/ui.blood?L21-L23](https://sharing.sh/gh/anomalyco/thorn/b/dev/cli/ui.blood?L21-L23) |
 | `https://huggingface.co/Qwen/Qwen4-35B-A3B` | [sharing.sh/hf/Qwen/Qwen4-35B-A3B](https://sharing.sh/hf/Qwen/Qwen4-35B-A3B) |
 | `https://www.alphaxiv.org/abs/2601.22040` | [sharing.sh/alpha/2601.22040](https://sharing.sh/alpha/2601.22040) |

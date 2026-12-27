@@ -1,0 +1,41 @@
+namespace wiki
+
+priv fn told(source: str) -> str {
+    std.text.join(["${block.mark}${block.text}" for block in read(source, 0, "en.wikipedia.org").blocks], "\n")
+}
+
+test "an article reads like its page, without notes, boxes and pronunciations" {
+    assert told("<p>The <b>Eiffel Tower</b> (<span class=\"IPA noexcerpt\">/x/</span> <a href=\"/wiki/Help:Pronunciation_respelling_key\"><i>EYE</i></a>; <a>French</a>: <i>Tour Eiffel</i> <span class=\"IPA\">[y]</span>) is tall.<sup class=\"reference\">[1]</sup></p>") == "The Eiffel Tower (French: Tour Eiffel) is tall."
+    assert told("<p>ABBA (<span class=\"IPA\">/x/</span> <a href=\"Help:Pronunciation_respelling_key\">AB</a>, Swedish: <span class=\"IPA\">[y]</span>) were a group.</p>") == "ABBA were a group."
+    assert told("<p>Obama (born August 4, 1961) is.</p><table><tr><td>No</td></tr></table><p>Then<br>this.</p>") == "Obama (born August 4, 1961) is.\nThen\nthis."
+    assert told("<ul><li>One</li><li>Two<ol><li>Deep</li></ol></li></ul>") == "• One\n• Two\n1. Deep"
+    assert told("<p>H<sub>2</sub>O at 10<sup>6</sup> m<sup>2</sup>, the 1<sup>st</sup></p>") == "H₂O at 10⁶ m², the 1st"
+}
+
+test "a formula is found behind either way to hide its first copy" {
+    for style in ["display:none", "display: none"] {
+        assert told("<p>So <span class=\"mwe-math-mathml-inline\" style=\"$style\"><math><mi>x</mi></math></span>.</p>") == "So x."
+        assert told("<p>So <span style=\"$style\">y</span>it is.</p>") == "So it is."
+    }
+}
+
+test "a page full of pronunciations and open brackets is read in one go" {
+    let span = "(<span class=\"IPA\">x</span> "
+    let text = told("<p>${std.text.repeat(span, 60_000)}end</p>")
+    assert text.starts_with("( ( (") && text.ends_with("( end")
+    assert told("<p>A (b (<span class=\"IPA\">x</span>; c) d) e (<span class=\"IPA\">x</span>) f</p>") == "A (b (c) d) e f"
+}
+
+test "a drawing is recognised on both of Wikimedia's picture hosts" {
+    for host in ["thumb", "upload"] {
+        let found = pictures("<img src=\"//$host.wikimedia.org/wikipedia/commons/thumb/a/ab/C.svg/330px-C.svg.png?x=1\" width=\"330\" height=\"200\" data-file-width=\"512\">", "en.wikipedia.org")
+        assert on_paper(found[0], "https://sharing.sh").image == "https://sharing.sh/media/wiki/commons/a/ab/C.svg.png"
+    }
+}
+
+test "formulas stay readable" {
+    let power = "<p>So <math><mrow><mstyle><msup><mi>e</mi><mrow><mi>i</mi><mi>π</mi></mrow></msup><mo>+</mo><mn>1</mn><mo>=</mo><mn>0</mn></mstyle></mrow><annotation>x</annotation></math>.</p>"
+    assert told(power) == "So e^(iπ) + 1 = 0."
+    assert told("<p><math><msup><mi>i</mi><mn>2</mn></msup><mo>=</mo><mo>−</mo><mn>1</mn></math></p>") == "i² = −1"
+    assert told("<p><math><mfrac><mi>a</mi><mrow><mi>b</mi><mo>+</mo><mi>c</mi></mrow></mfrac></math></p>") == "a/(b + c)"
+}

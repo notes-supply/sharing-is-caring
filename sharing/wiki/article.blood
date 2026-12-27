@@ -1,0 +1,258 @@
+namespace wiki
+
+priv const HIDDEN: [str; 31] = [
+    "reference", "noprint", "noexcerpt", "mw-editsection", "infobox", "navbox", "hatnote", "metadata", "thumb", "toc", "shortdescription",
+    "gallery", "sidebar", "ambox", "portable-infobox", "searchaux", "nomobile", "mw-empty-elt", "archwiki-template-meta-related-articles",
+    "message-box", "dablink", "rellink", "NavFrame", "floatright", "quotebox", "side-box", "mw-references-wrap", "references", "messagebox", "printfooter", "language",
+]
+priv const SPOKEN: [str; 5] = ["IPA", "ext-phonos", "audiolink", "haudio", "respell"]
+priv const BOXES: [str; 9] = ["table", "style", "script", "figure", "aside", "nav", "audio", "video", "noscript"]
+priv const VOID: [str; 9] = ["br", "img", "link", "meta", "input", "hr", "wbr", "source", "track"]
+priv const PROSE: [str; 7] = ["p", "li", "dd", "dt", "blockquote", "pre", "center"]
+priv const GAP: str = "\u{1}"
+priv const BREAK: str = "\u{2}"
+priv const SMALLEST: u64 = 100
+
+pub struct Block {
+    pub level: u64 = 0
+    pub id: str = ""
+    pub text: str = ""
+    pub mark: str = ""
+    pub depth: u64 = 0
+    pub end: u64 = 0
+}
+
+pub struct Article {
+    pub blocks: Vec<Block> = []
+    pub pictures: Vec<content.Media> = []
+}
+
+@derive(Copy)
+priv struct List { is_ordered: bool, count: u64 }
+
+priv struct Pen { line: str = "", is_prose: bool = false, is_code: bool = false, mark: str = "", lists: Vec<List> = [] }
+
+pub fn read(source: str, from: u64, host: str, level: u64 = 1) -> Article {
+    let article = Article {}
+    let pen = Pen {}
+    let at = from
+    while markup.next_tag(source, mut at) is .Some(tag) {
+        let name = tag.name.ascii_lower_str()
+        if heading_level(name) is .Some(n) {
+            article.write(mut pen)
+            if n <= level { break }
+            article.blocks.push(headed(source, mut at, tag, n))
+            continue
+        }
+        let classes = if tag.source.contains("class=") { (tag.attr("class") ?? "").split(" ") } else { [] }
+        if name == "div" && (classes.contains("printfooter") || tag.attr("id") == .Some("catlinks")) { break }
+        if name == "math" {
+            let (shown, after) = formula(source, mut at, "math")
+            let edge = if tag.attr("display") == .Some("block") { BREAK } else { "" }
+            pen.line.push("$edge${words.trimmed(shown)}$edge${markup.decode_entities(after)}")
+            continue
+        }
+        if !name.starts_with("/") && !tag.closed && !has(VOID, name) {
+            let is_spoken = SPOKEN.any({ class => classes.contains(class) }) || name == "a" && is_spelling(tag)
+            if is_spoken || has(BOXES, name) || HIDDEN.any({ class => classes.contains(class) }) || is_invisible(tag, classes) {
+                if is_spoken { pen.line.push(GAP) }
+                pen.line.push(markup.decode_entities(article.pass(source, mut at, tag, host)))
+                continue
+            }
+            if name == "sup" || name == "sub" || classes.contains("texhtml") {
+                let (inside, after) = inner(source, mut at, tag, classes.contains("texhtml"))
+                pen.line.push(inside)
+                pen.line.push(after)
+                continue
+            }
+        }
+        match name {
+            "ul" | "ol" | "dl" => {
+                article.write(mut pen)
+                pen.lists.push(List { is_ordered: name == "ol", count: 0 })
+            }
+            "/ul" | "/ol" | "/dl" => {
+                article.write(mut pen)
+                pen.lists.truncate(pen.lists.len().saturating_sub(1))
+            }
+            "br" => pen.line.push(BREAK),
+            "p" | "/p" | "div" | "/div" | "li" | "/li" | "dd" | "/dd" | "dt" | "/dt" | "blockquote" | "/blockquote" | "pre" | "/pre" | "center" | "/center" | "section" | "/section" => {
+                article.write(mut pen)
+                pen.is_prose = has(PROSE, name)
+                pen.is_code = name == "pre"
+                if name == "li" { pen.number() }
+            }
+            _ => {}
+        }
+        let text = markup.decode_entities(tag.text)
+        pen.line.push(if pen.is_code { text.replace("\n", BREAK) } else { text })
+    }
+    article.write(mut pen)
+    article
+}
+
+priv fn has(names: [str], name: str) -> bool { names.any({ known => known == name }) }
+
+priv fn Pen.number(mut pen: Pen) {
+    let last = pen.lists.len()
+    if last == 0 { return }
+    let list = pen.lists[last - 1]
+    pen.lists[last - 1] = List { count: list.count + 1, ..list }
+    pen.mark = if list.is_ordered { "${list.count + 1}. " } else { "• " }
+}
+
+priv fn Article.write(mut article: Article, mut pen: Pen) {
+    let line = std.mem.take(mut pen.line)
+    let mark = std.mem.take(mut pen.mark)
+    if pen.is_prose {
+        let text = tidied(line)
+        if text != "" { article.blocks.push(Block { text, mark, depth: pen.lists.len() }) }
+    }
+    pen.is_prose = false
+    pen.is_code = false
+}
+
+priv fn heading_level(name: str) -> Option<u64> {
+    if name.len() != 2 || name.byte(0) != 'h' { return .None }
+    let digit = name.byte(1)
+    if digit >= '1' && digit <= '6' { .Some((digit - '0').to_u64()) } else { .None }
+}
+
+priv fn headed(source: str, mut at: u64, tag: markup.Tag, level: u64) -> Block {
+    let id = tag.attr("id") ?? ""
+    let probe = at
+    if markup.next_tag(source, mut probe) is .Some(next) && id == "" { id = next.attr("id") ?? "" }
+    if id.contains(".") && markup.next_tag(source, mut probe) is .Some(closing) && closing.is("/span") {
+        if markup.next_tag(source, mut probe) is .Some(named) && named.has_class("mw-headline") { id = named.attr("id") ?? id }
+    }
+    let text = tidied(inner(source, mut at, tag).0)
+    Block { level, id, text, end: at }
+}
+
+priv fn is_spelling(tag: markup.Tag) -> bool { tag.source.contains("Help:Pronunciation_respelling") || tag.source.contains("Help:IPA") }
+
+priv fn is_invisible(tag: markup.Tag, classes: Vec<str>) -> bool {
+    (tag.source.contains("display:none") || tag.source.contains("display: none")) && !classes.any({ class => class.starts_with("mwe-math") })
+}
+
+pub fn inner(source: str, mut at: u64, tag: markup.Tag, is_formula: bool = false) -> (str, str) {
+    let text = markup.decode_entities(tag.text)
+    let after = ""
+    while markup.next_tag(source, mut at) is .Some(next) {
+        after = markup.decode_entities(next.text)
+        if next.is("/${tag.name}") { break }
+        if next.name.starts_with("/") || next.closed || has(VOID, next.name) {
+            text.push(if next.is("br") { " $after" } else { after })
+        } else if has(BOXES, next.name) || HIDDEN.any({ class => next.has_class(class) }) {
+            text.push(markup.decode_entities(markup.leave(source, mut at, next)))
+        } else {
+            let (inside, rest) = inner(source, mut at, next, is_formula)
+            text.push(if next.is("p") || next.is("li") || next.is("div") { " $inside " } else { inside })
+            text.push(rest)
+        }
+    }
+    let shown = if tag.is("sup") { raised(tidied(text), is_formula) } else if tag.is("sub") { lowered(tidied(text), is_formula) } else { text };
+    (shown, after)
+}
+
+priv fn Article.pass(mut article: Article, source: str, mut at: u64, tag: markup.Tag, host: str) -> str {
+    let from = at
+    let after = markup.leave(source, mut at, tag)
+    let has_pictures = tag.is("figure") || tag.has_class("infobox") || tag.has_class("thumb") || tag.has_class("portable-infobox")
+    if has_pictures { article.pictures.append_move(pictures(source[from..at], host)) }
+    after
+}
+
+pub fn pictures(source: str, host: str) -> Vec<content.Media> {
+    let found: Vec<content.Media> = []
+    let at: u64 = 0
+    while markup.next_tag(source, mut at) is .Some(tag) {
+        if tag.is("img") { if pictured(tag, host) is .Some(media) { found.push(media) } }
+        let is_caption = tag.is("figcaption") || tag.is("div") && (tag.has_class("infobox-caption") || tag.has_class("thumbcaption"))
+        if is_caption && !found.is_empty() {
+            let caption = tidied(inner(source, mut at, tag).0)
+            let last = found.len() - 1
+            if caption != "" { found[last].alt = caption }
+        }
+    }
+    found
+}
+
+priv fn sized(tag: markup.Tag, key: str) -> u64 { std.num.parse_u64(tag.attr(key) ?? "") ?? 0 }
+
+priv fn pictured(tag: markup.Tag, host: str) -> Option<content.Media> {
+    let (width, height) = (sized(tag, "width"), sized(tag, "height"))
+    if width < SMALLEST || height == 0 || width > height * 3 { return .None }
+    let source = tag.attr("src")?
+    let whole = if source.starts_with("//") { "https:$source" } else if source.starts_with("/") { "https://$host$source" } else { source }
+    if !web.is_url(whole) || whole.starts_with("https://maps.wikimedia.org/") { return .None }
+    let full = sized(tag, "data-file-width")
+    let (image, wide) = enlarged(whole, full)
+    if words.cut(image, "?").0.ends_with(".svg") { return .None }
+    let tall = if wide == 0 { height } else { wide * height / width }
+    .Some(content.Media { image, size: content.Size.checked(.Some(if wide == 0 { width } else { wide }), .Some(tall)), alt: tag.attr("alt") ?? "" })
+}
+
+// https://www.mediawiki.org/wiki/Common_thumbnail_sizes
+priv const WIDTHS: [u64; 4] = [1280, 960, 500, 330]
+
+priv fn enlarged(url: str, full: u64) -> (str, u64) {
+    if !url.starts_with("https://thumb.wikimedia.org/") && !url.starts_with("https://upload.wikimedia.org/") { return ("$url", 0) }
+    let plain = words.cut(url, "?").0
+    let folder = plain.rsplit_once("/") ?? return (plain, 0)
+    let (before, name) = words.cut(folder.after, "px-")
+    if name == "" || !plain.contains("/thumb/") { return (plain, full) }
+    let place = folder.before.replace("https://upload.", "https://thumb.")
+    let digits = before.skip_bytes(0) { b => !std.text.is_ascii_digit(b) }
+    let is_drawing = name.ends_with(".svg.png")
+    for width in WIDTHS { if is_drawing || width < full { return ("$place/${before[..digits]}${width}px-$name", width) } }
+    (plain, std.num.parse_u64(before[digits..]) ?? 0)
+}
+
+pub fn tidied(raw: str) -> str {
+    words.joined([words.on_one_line(line) for line in unspoken(raw).split(BREAK)], "\n")
+}
+
+priv fn unspoken(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    for (open, close) in spoken_groups(text) {
+        out.push(words.trimmed_end(text[at..open]))
+        let kept = remarks(text[open + 1..close])
+        if kept != "" { out.push(" ($kept)") }
+        at = close + 1
+    }
+    out.push(text[at..])
+    out.replace(GAP, "")
+}
+
+priv fn spoken_groups(text: str) -> Vec<(u64, u64)> {
+    let found: Vec<(u64, u64)> = []
+    if !text.contains(GAP) { return found }
+    let open: Vec<(u64, bool)> = []
+    for i in 0..text.len() {
+        let last = open.len().saturating_sub(1)
+        match text.byte(i) {
+            '(' => open.push((i, false)),
+            1 => if !open.is_empty() { open[last].1 = true },
+            ')' => if !open.is_empty() {
+                let (start, is_spoken) = open[last]
+                open.truncate(last)
+                if !is_spoken { continue }
+                while !found.is_empty() && found[found.len() - 1].0 > start { found.truncate(found.len() - 1) }
+                found.push((start, i))
+            },
+            _ => {}
+        }
+    }
+    found
+}
+
+priv fn remarks(inside: str) -> str {
+    let kept: Vec<str> = []
+    for remark in inside.split(";") {
+        let parts = [words.on_one_line(part.replace(GAP, " ")) for part in remark.split(",")]
+        kept.push(words.joined([part.clone() for part in parts if !part.ends_with(":") && words.skip(part, 0, { c => !words.is_letter(c) }) < part.len()], ", "))
+    }
+    words.joined(kept, "; ")
+}

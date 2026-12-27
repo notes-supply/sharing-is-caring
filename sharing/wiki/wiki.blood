@@ -1,0 +1,338 @@
+namespace wiki
+
+priv const WHOLE: u64 = 4 * 1024 * 1024
+priv const KEEP_S: u64 = 3_600
+priv const LONGEST: u64 = 50_000
+priv const DEEPEST: u64 = 6
+priv const ZOOMS: [(str, u64); 13] = [
+    ("country", 38), ("adm1st", 60), ("adm2nd", 80), ("adm3rd", 95), ("city", 105), ("isle", 90), ("waterbody", 80), ("river", 70),
+    ("mountain", 105), ("airport", 120), ("forest", 90), ("glacier", 95), ("satellite", 20),
+]
+priv const THUMBS: str = "https://thumb.wikimedia.org/wikipedia/"
+priv const CLOSE_UP: u64 = 145
+priv const MOST_PASSAGES: u64 = 8
+priv const MOST_PORTRAITS: u64 = 2
+
+pub fn fetch(key: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let spot = links.Spot.of(key)
+    let host = words.cut(key, "/").0
+    let is_part = spot.section != "" || spot.start != ""
+    if host.ends_with(".fandom.com") && spot.is_file { return picture(host, spot.page)? }
+    if host.ends_with(".fandom.com") { return preview(spot, parsed(host, spot.page, is_part)?, true) ?? fail .Missing }
+    if !is_part && !spot.is_file && !host.ends_with(".wiktionary.org") && host != "www.wikidata.org" {
+        let lead: web.Read = .Between { start: "<title", end: "class=\"mw-heading", limit: web.BODY_LIMIT }
+        let page = try web.text(web.Get { url: spot.page.clone(), read: lead })
+        if page is .Err(why) && !(why is .TooLarge) { fail why }
+        if page is .Ok(body) { if preview(spot, body) is .Some(found) { return found } }
+    }
+    preview(spot, web.text(web.Get { url: spot.page.clone(), read: .First(WHOLE) })?, true) ?? fail .Missing
+}
+
+// https://www.mediawiki.org/wiki/API:Parsing_wikitext
+priv fn parsed(host: str, page: str, is_part: bool) -> str needs { web.Upstream } fails { web.Refused } {
+    let (folder, title) = words.cut(page[8 + host.len()..], "/wiki/")
+    let (name, edition) = words.cut(title, "?oldid=")
+    let wanted = if edition == "" { "redirects=1&page=$name" } else { "oldid=$edition" }
+    let url = "https://$host$folder/api.php?action=parse&format=json&formatversion=2&prop=text&$wanted"
+    let gets: Vec<web.Get> = [web.Get { url: "$url&section=0" }]
+    if is_part { gets.push(web.Get { url, read: .All(WHOLE) }) }
+    let replies = web.Upstream.send_all(gets)
+    if is_part && replies[1].is_err() { replies.truncate(1) }
+    let body = web.only(move replies)?.body
+    let answer = std.json.Cursor.new(body)
+    let text = json.text(answer, ["parse", "text"]) ?? fail .Missing
+    "<h1 id=\"firstHeading\">${html.escape_text(json.text(answer, ["parse", "title"]) ?? "")}</h1><div id=\"mw-content-text\">$text"
+}
+
+// https://www.mediawiki.org/wiki/API:Imageinfo
+priv fn picture(host: str, page: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let (folder, title) = words.cut(page[8 + host.len()..], "/wiki/")
+    let url = "https://$host$folder/api.php?action=query&format=json&formatversion=2&redirects=1&prop=imageinfo&iiprop=url%7Csize&titles=$title"
+    let file = json.items(std.json.Cursor.new(web.text(web.Get { url })?), ["query", "pages"], 1).get_cloned(0) ?? fail .Missing
+    let info = json.items(file, ["imageinfo"], 1).get_cloned(0) ?? fail .Missing
+    let image = json.text(info, ["url"]) ?? fail .Missing
+    if !web.is_url(image) { fail .Missing }
+    let title = words.cut(json.text(file, ["title"]) ?? "", ":").1
+    let media: Vec<content.Media> = [content.Media { image, size: json.size(info, []), alt: title.clone() }]
+    content.Preview { story: content.Story { title, media }, extra: .Wiki(content.Wiki {}), keep_s: KEEP_S }
+}
+
+pub fn preview(spot: links.Spot, page: str, is_whole: bool = false) -> Option<content.Preview> {
+    let host = words.cut(spot.page["https://".len()..], "/").0
+    let main = (try page.find("id=\"mw-content-text\"")).ok()?
+    let start = page.find_from("mw-parser-output", main) ?? main
+    let head = markup.head(page, main)
+    let story = content.Story { title: named(page)?, language: language(page, start) }
+    let details = content.Wiki { summary: text_of(page, "class=\"shortdescription") }
+    let is_picture = page.contains("\"wgNamespaceNumber\":6,")
+    if is_picture {
+        if !is_whole { return .None }
+        picture_page(page, host, mut story, mut details)
+    } else if host == "www.wikidata.org" {
+        story.media = portraits([], head, host)
+    } else {
+        article_page(spot, page, start, head, is_whole, mut story, mut details)
+    }
+    if story.text == "" { story.text = head.property("og:description") ?? (head.property("description") ?? "") }
+    if story.text == "" && (!is_whole || story.media.is_empty()) { return .None }
+    if host.ends_with(".wiki.gg") { details.facts.push(head.property("og:site_name") ?? "") }
+    if spot.page.contains("?oldid=") { details.facts.push("Old version") }
+    if story.language != .Some("en") && link_after(page, "interwiki-en ", host) is .Some(url) {
+        details.links.push(content.Resource { label: "In English", url })
+    }
+    .Some(content.Preview { story, extra: .Wiki(details), keep_s: KEEP_S })
+}
+
+priv fn article_page(
+    spot: links.Spot, page: str, start: u64, head: markup.Head, is_whole: bool, mut story: content.Story, mut details: content.Wiki,
+) {
+    let host = words.cut(spot.page["https://".len()..], "/").0
+    let part: Option<Article> = if is_whole { chosen(spot, page, start, host, mut details) } else { .None }
+    let article = part ?? read(page, start, host, DEEPEST)
+    let blocks = filled(article.blocks)
+    let last = blocks.len().saturating_sub(1)
+    if last > 0 && blocks[last].text.ends_with(":") { blocks.truncate(last) }
+    story.text = words.excerpt(prose(blocks), LONGEST)
+    story.media = article.pictures.clone()
+    details.headings = [block.text.clone() for block in blocks if block.level > 0]
+    if details.section != "" || details.quote != "" { return }
+    details.place = place(page, story.title)
+    story.media = portraits(article.pictures, head, host, details.place.is_some())
+    if link_after(page, "official-website", host) is .Some(url) { details.links.push(content.Resource { label: "Website", url }) }
+}
+
+priv fn filled(blocks: Vec<Block>) -> Vec<Block> {
+    let kept: Vec<Block> = []
+    let next: u64 = 0
+    for i in 0..blocks.len() {
+        let block = blocks[blocks.len() - 1 - i]
+        if block.level > 0 && (kept.is_empty() || next > 0 && next <= block.level) { continue }
+        next = block.level
+        kept.push(block.clone())
+    }
+    kept.reverse()
+    kept
+}
+
+priv fn tag_around(page: str, mark: str) -> Option<(markup.Tag, u64)> {
+    let spot = (try page.find(mark)).ok()?
+    let at = (try page[..spot].rfind("<")).ok()?
+    let tag = markup.next_tag(page, mut at)?
+    .Some((tag, at))
+}
+
+priv fn text_of(page: str, mark: str) -> str {
+    let .Some((tag, start)) = tag_around(page, mark) else { return "" }
+    let at = start
+    tidied(inner(page, mut at, tag).0)
+}
+
+priv fn named(page: str) -> Option<str> {
+    let title = text_of(page, "id=\"firstHeading\"")
+    if title != "" { return .Some(title) }
+    let mark = "\"wgPageName\":"
+    let at = (try page.find(mark)).ok()? + mark.len()
+    let name = std.json.Cursor.new(page[at..page.floor_char_boundary(std.num.min(page.len(), at + 2_000))]).as_str() ?? return .None
+    .Some(name.replace("_", " "))
+}
+
+priv fn language(page: str, start: u64) -> Option<str> {
+    let at = (try page[..start].rfind("<")).ok()?
+    let code = words.cut(markup.next_tag(page, mut at)?.attr("lang")?, "-").0
+    if code.len() == 2 { .Some(code) } else { .None }
+}
+
+priv fn link_after(page: str, mark: str, host: str) -> Option<str> {
+    let at = (try page.find(mark)).ok()?
+    while markup.next_tag(page, mut at) is .Some(tag) {
+        if !tag.is("a") { continue }
+        let target = tag.attr("href")?
+        let url = if target.starts_with("/") && !target.starts_with("//") { "https://$host$target" } else { target }
+        return if web.is_url(url) { .Some(url) } else { .None }
+    }
+    .None
+}
+
+priv fn chosen(spot: links.Spot, page: str, start: u64, host: str, mut details: content.Wiki) -> Option<Article> {
+    let all = read(page, start, host).blocks
+    if spot.start != "" { if quoted(all, spot, mut details) is .Some(part) { return .Some(part) } }
+    if host.ends_with(".wiktionary.org") {
+        let meanings = entries(all, spot.section, mut details)
+        if !meanings.is_empty() { return .Some(Article { blocks: meanings }) }
+    }
+    let first = all.find_index { block => block.level == 0 }?
+    let at = if spot.section != "" { all.find_index { block => block.level > 0 && block.id == spot.section }? } else if first > 0 { first - 1 } else { return .None }
+    let part = read(page, all[at].end, host, all[at].level)
+    if filled(part.blocks).is_empty() && part.pictures.is_empty() { return .None }
+    details.section = all[at].text.clone()
+    .Some(part)
+}
+
+priv fn entries(all: Vec<Block>, section: str, mut details: content.Wiki) -> Vec<Block> {
+    let wanted = if section == "" { "English" } else { section }
+    let from = all.find_index { block => block.level > 0 && block.id == wanted } ?? (all.find_index { block => block.level == 2 } ?? 0)
+    let shown: Vec<Block> = []
+    if from >= all.len() { return shown }
+    let (kind, word) = (from, all.len())
+    for i in from + 1..all.len() {
+        let block = all[i]
+        if block.level > 0 && block.level <= all[from].level { break }
+        if block.level > 0 { kind = i }
+        if block.level == 0 && block.mark == "" && block.depth == 0 { word = i }
+        if !block.mark.ends_with(". ") || block.depth != 1 { continue }
+        if kind != all.len() {
+            if kind != from { shown.push(all[kind].clone()) }
+            if word != all.len() && word > kind { shown.push(all[word].clone()) }
+            kind = all.len()
+        }
+        shown.push(block.clone())
+    }
+    if !shown.is_empty() { details.section = all[from].text.clone() }
+    shown
+}
+
+priv fn quoted(all: Vec<Block>, spot: links.Spot, mut details: content.Wiki) -> Option<Article> {
+    let (start, end) = (spoken(spot.start), spoken(spot.end))
+    let heading = ""
+    for i in 0..all.len() {
+        let text = all[i].text
+        if all[i].level > 0 { heading = text.clone() }
+        let from = text.find_fold_from(start, 0) ?? continue
+        for j in i..std.num.min(all.len(), i + MOST_PASSAGES) {
+            let last = all[j].text
+            let begin = if j == i { from } else { 0 }
+            let to = if end == "" { from + start.len() } else { (last.find_fold_from(end, begin) ?? continue) + end.len() }
+            if !last.is_char_boundary(to) { return .None }
+            details.section = heading.clone()
+            if j == i {
+                details.quote = "${text[from..to]}"
+                return .Some(Article { blocks: [all[i].clone()] })
+            }
+            let blocks = all.slice(i, j + 1)
+            blocks[0] = Block { text: "${text[from..]}" }
+            blocks[j - i] = Block { text: "${last[..to]}", mark: all[j].mark.clone() }
+            details.quote = prose(blocks)
+            return .Some(Article { blocks })
+        }
+    }
+    .None
+}
+
+priv fn spoken(text: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < text.len() {
+        let end = if text.byte(at) == '[' { text.find_from("]", at) ?? at } else { at }
+        if end > at && end - at < 5 { at = end + 1 } else {
+            let next = text.decode_char(at)
+            out.push_char(next.c)
+            at += next.len
+        }
+    }
+    words.on_one_line(out)
+}
+
+priv fn prose(blocks: Vec<Block>) -> str {
+    let out = ""
+    for i in 0..blocks.len() {
+        let block = blocks[i]
+        if i > 0 { out.push(if block.mark != "" || blocks[i - 1].level > 0 && blocks[i - 1].text != "" { "\n" } else { "\n\n" }) }
+        out.push("${block.mark}${block.text}")
+    }
+    out
+}
+
+priv fn portraits(found: Vec<content.Media>, head: markup.Head, host: str, has_map: bool = false) -> Vec<content.Media> {
+    let shown = [media.clone() for media in found if !is_drawing(media)]
+    for media in found { if is_drawing(media) && (!has_map || shown.is_empty()) { shown.push(media.clone()) } }
+    shown.truncate(MOST_PORTRAITS)
+    let is_wikimedia = links.is_wikimedia(host)
+    let image = head.property("og:image") ?? return shown
+    if !web.is_url(image) || is_wikimedia && !shown.is_empty() { return shown }
+    [content.Media { image: if is_wikimedia { words.cut(image, "?").0 } else { image }, alt: if shown.is_empty() { "" } else { shown[0].alt.clone() } }]
+}
+
+pub fn is_drawing(media: content.Media) -> bool { media.image.starts_with(THUMBS) && media.image.ends_with(".svg.png") }
+
+pub fn on_paper(media: content.Media, origin: str) -> content.Media {
+    if origin == "" || !is_drawing(media) { return media.clone() }
+    let (site, rest) = words.cut(media.image[THUMBS.len()..], "/thumb/")
+    let folder = rest.rsplit_once("/") ?? return media.clone()
+    let file = "$site/${folder.before}.png"
+    if drawing_url(file).is_none() { return media.clone() }
+    content.Media { image: "$origin/media/wiki/$file", size: .None, ..media.clone() }
+}
+
+pub fn drawing_url(file: str) -> Option<str> {
+    let parts = file.split("/")
+    if parts.len() != 4 || parts[1].len() != 1 || parts[2].len() != 2 || !parts[2].starts_with(parts[1]) { return .None }
+    let name = parts[3].strip_suffix(".png") ?? return .None
+    let is_plain = parts[0].skip_bytes(0) { b => b >= 'a' && b <= 'z' || b == '-' || b == '_' } == parts[0].len()
+    if !is_plain || !name.ends_with(".svg") { return .None }
+    let url = "$THUMBS${parts[0]}/thumb/${parts[1]}/${parts[2]}/$name/960px-$name.png"
+    if web.is_url(url) { .Some(url) } else { .None }
+}
+
+priv fn place(page: str, name: str) -> Option<content.Place> {
+    let mark = "\"wgCoordinates\":"
+    let at = (try page.find(mark)).ok()? + mark.len()
+    let end = page.find_from("}", at) ?? return .None
+    let spot = std.json.Cursor.new(page[at..end + 1])
+    let stop = content.Stop.at(name, json.at(spot, ["lat"])?.as_f64() ?? return .None, json.at(spot, ["lon"])?.as_f64() ?? return .None)
+    if stop.lat().abs() > 85.0 || stop.lng().abs() > 180.0 { return .None }
+    let params = page.find("params=") ?? 0
+    let kind = page[params..std.num.min(page.len(), page.floor_char_boundary(params + 200))]
+    let known = ZOOMS.find_index { zoom => kind.contains("type:${zoom.0}") }
+    .Some(content.Place { stops: [stop], zoom_tenths: if known is .Some(i) { ZOOMS[i].1 } else { CLOSE_UP } })
+}
+
+priv fn cell(page: str, name: str) -> str {
+    for mark in ["id=\"fileinfotpl_$name\"", "id=\"fileinfotpl&#95;$name\""] {
+        let at = page.find(mark) ?? continue
+        while markup.next_tag(page, mut at) is .Some(tag) {
+            if !tag.is("td") { continue }
+            let from = at
+            markup.leave(page, mut at, tag)
+            let whole = page[from..at]
+            let english = text_of(whole, "class=\"description en\"")
+            return if english != "" { english } else { tidied(inner(page, mut from, tag).0) }
+        }
+    }
+    ""
+}
+
+priv fn picture_page(page: str, host: str, mut story: content.Story, mut details: content.Wiki) {
+    story.title = words.cut(story.title, ":").1.replace("_", " ")
+    let about = cell(page, "desc")
+    story.text = if about.ends_with(":") { "" } else { about }
+    let license = words.first([text_of(page, "class=\"licensetpl_short"), text_of(page, "class=\"licensetpl&#95;short")])
+    details.facts = [fact.clone() for fact in [cell(page, "aut"), license, cell(page, "date")] if fact != ""]
+    let .Some((_, start)) = tag_around(page, "id=\"file\"") else { return }
+    let end = page.find_from("id=\"filelinks\"", start) ?? page.len()
+    let shown = page[start..end]
+    let video = film(shown)
+    let head = markup.head(page, start)
+    let found = pictures(shown, host)
+    let pick = portraits(found.slice(0, std.num.min(1, found.len())), head, host)
+    let original = link_after(page, "class=\"fullMedia\"", host) ?? ""
+    if pick.is_empty() { return }
+    pick[0].alt = words.first([story.text.clone(), story.title.clone()])
+    pick[0].video = video
+    story.media = pick
+    if original.ends_with(".gif") { story.media[0].image = original.clone() }
+    if original != "" { details.links.push(content.Resource { label: "Original file", url: words.cut(original, "?").0 }) }
+}
+
+priv fn film(source: str) -> Option<str> {
+    let (at, best): (u64, u64) = (0, 0)
+    let found: Option<str> = .None
+    while markup.next_tag(source, mut at) is .Some(tag) {
+        if !tag.is("source") || !(tag.attr("type") ?? "").starts_with("video/webm") { continue }
+        let height = sized(tag, "data-height")
+        if height > best && height <= 720 {
+            best = height
+            found = tag.attr("src")
+        }
+    }
+    found
+}

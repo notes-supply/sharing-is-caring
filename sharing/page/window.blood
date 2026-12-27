@@ -57,7 +57,8 @@ priv fn anchor(label: str, url: str) -> str {
 priv fn media(item: std.json.Cursor, films: Vec<str>) -> str {
     let url = json.text(item, ["media", "url"]) ?? ""
     let (source, alt) = (html.escape_attr(url), html.escape_attr(field(item, "description")))
-    if words.cut(url, "?").0.ends_with(".mp4") || films.contains(url) {
+    let file = words.cut(url, "?").0
+    if file.ends_with(".mp4") || file.ends_with(".webm") || films.contains(url) {
         "<video src=\"$source\" aria-label=\"${if alt == "" { "Video" } else { alt }}\" controls playsinline preload=\"metadata\"></video>"
     } else {
         "<img src=\"$source\" alt=\"$alt\" referrerpolicy=\"no-referrer\">"
