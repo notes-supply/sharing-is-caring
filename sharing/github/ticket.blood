@@ -52,7 +52,7 @@ priv fn pull(repo: str, id: str) -> content.Preview needs { web.Upstream } fails
         })
         attached: body.media
     }
-    let by = json.text(found, ["mergedBy"]) ?? (if details.state == .Some(.Closed) { closer(page) } else { "" })
+    let by = json.text(found, ["mergedBy"]) ?? (if details.state == .Some(.Closed) { closer(page, json.text(found, ["closedTime"]) ?? "") } else { "" })
     if by != "" { details.ending = .Some(content.Ending { by: "@$by" }) }
     let title = json.text(found, ["title"]) ?? fail .Invalid
     let opened = words.seconds(json.text(found, ["createdTime"]) ?? "")
@@ -85,20 +85,17 @@ priv fn closing(answer: str, repo: str) -> Option<content.Ending> {
     } else if json.text(event, ["closer", "abbreviatedOid"]) is .Some(commit) {
         how = "in $commit"
     }
+    if by == "" && how == "" { return .None }
     .Some(content.Ending { by, how })
 }
 
-priv fn closer(page: str) -> str needs { web.Upstream } {
+priv fn closer(page: str, closed: str) -> str needs { web.Upstream } {
     let answer = web.text(web.Get { ms: CLOSER_MS, ..fragment("$page/timeline") }) ?? return ""
-    let by = ""
     for item in json.items(std.json.Cursor.new(answer), ["items"], 100) {
-        match json.text(item, ["additionalInfo", "issueEvent", "eventType"]) ?? "" {
-            "closed" => by = json.text(item, ["user", "displayLogin"]) ?? "",
-            "reopened" => by = "",
-            _ => {}
-        }
+        let is_closing = json.text(item, ["additionalInfo", "issueEvent", "eventType"]) == .Some("closed")
+        if is_closing && json.text(item, ["timestamp"]) == .Some("$closed") { return json.text(item, ["user", "displayLogin"]) ?? "" }
     }
-    by
+    ""
 }
 
 priv fn state(ticket: std.json.Cursor) -> Option<content.State> {

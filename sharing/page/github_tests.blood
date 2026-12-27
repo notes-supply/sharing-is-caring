@@ -21,7 +21,7 @@ test "a long text fills the message" {
     }
     details.facts = [content.Fact { text: "a long label number $i" } for i in 0u64..100]
     assert seen("/gh/a/b/pr/1", content.Story { title: "Fix it", text: "word ".repeat(500) }, details)?.contains("word word")
-    assert seen("/gh/a/b/pr/1", content.Story { title: "修", text: "word ".repeat(500) }, details)?.contains("word word")
+    assert seen("/gh/a/b/pr/1", content.Story { title: "修".repeat(256), text: "word ".repeat(500) }, details)?.contains("word word")
 }
 
 test "pictures and videos follow the text, as many as Discord takes" {

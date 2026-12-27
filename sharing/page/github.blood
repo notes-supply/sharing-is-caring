@@ -72,7 +72,7 @@ priv fn Sheet.summary(s: Sheet, budget: u64, is_whole: bool) -> str {
     let said = if is_whole { s.story.text.clone() } else { "" }
     let body = words.joined([words.joined([s.ends(), said], "\n"), s.snippet.text.clone()], "\n\n")
     let facts = [labels(s.fame()), words.dotted(s.facts()), labels(s.work())]
-    let line = if s.kind is .File | .Gist { "" } else { words.dotted(facts) }
+    let line = if s.kind is .File | .Gist { "" } else { words.excerpt(words.dotted(facts), MOST_FACTS, 1) }
     let shown = words.excerpt(body, budget.saturating_sub(line.len() + 2))
     words.joined([if shown == "…" { "" } else { shown }, line], "\n\n")
 }
@@ -138,7 +138,8 @@ priv fn Sheet.component(s: Sheet) -> Option<str> {
     for fewer in 0..=most { plans.push((300, most - fewer)) }
     for (budget, items) in plans {
         let bare = s.draw("…", budget, items)
-        if bare.len() + OWN_PART + wanted > page.MAX_BYTES { continue }
+        let is_last = (budget, items) == (300, 0)
+        if bare.len() + OWN_PART + (if is_last { 0 } else { wanted }) > page.MAX_BYTES { continue }
         let text = page.Captions.new(story).fit(page.MAX_BYTES - OWN_PART - bare.len(), s.link.original) ?? ""
         return .Some(s.draw(text, budget, items))
     }

@@ -157,9 +157,9 @@ web github.com/BurntSushi/ripgrep/issues/1000 Accept:application/json
 web github.com/a/b/issues/1 Accept:application/json
     {"payload":{"issueViewerRoute":{"data":{"repository":{"issue":{"title":"Dark mode","state":"CLOSED","stateReason":"NOT_PLANNED","bodyHTML":"","events":[{"__typename":"ClosedEvent","databaseId":3,"actor":{"login":"early"},"closer":null},{"__typename":"ClosedEvent","databaseId":4,"actor":{"login":"ada"},"stateReason":"NOT_PLANNED","closer":null}]}}}}}}
 web github.com/a/b/pull/2/page_data/header
-    {"pullRequest":{"title":"Light mode","state":"CLOSED","baseBranch":"main","headBranch":"sun","mergedBy":null}}
+    {"pullRequest":{"title":"Light mode","state":"CLOSED","closedTime":"2026-01-02T00:00:00Z","baseBranch":"main","headBranch":"sun","mergedBy":null}}
 web github.com/a/b/pull/2/page_data/timeline
-    {"items":[{"user":{"displayLogin":"bob"},"additionalInfo":{"issueEvent":{"eventType":"closed"}}},{"user":{"displayLogin":"bob"},"additionalInfo":{"issueEvent":{"eventType":"reopened"}}},{"user":{"displayLogin":"ada"},"additionalInfo":{"issueEvent":{"eventType":"closed"}}}]}
+    {"items":[{"timestamp":"2026-01-01T00:00:00Z","user":{"displayLogin":"bob"},"additionalInfo":{"issueEvent":{"eventType":"closed"}}},{"timestamp":"2026-01-02T00:00:00Z","user":{"displayLogin":"ada"},"additionalInfo":{"issueEvent":{"eventType":"closed"}}}]}
 saved github.json
 preview https://github.com/BurntSushi/ripgrep/issues/1000
     Completed by @BurntSushi in #7
