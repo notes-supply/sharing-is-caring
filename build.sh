@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 
+grep -qF "refs/tags/v$(blood --version | cut -d' ' -f2)\"" package.lock || blood pkg update
 blood pkg fetch
 mkdir -p build/browser
 rm -f build/*.js build/*.wasm
