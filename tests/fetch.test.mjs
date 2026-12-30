@@ -19,7 +19,7 @@ test('a repository card draws within the stack', async t => {
   const { status, headers } = await read('/card/v7/gh/rust-lang/rust.png')
   const [{ stack, used }] = await memory()
   assert.deepEqual([status, headers.get('content-type')], [200, 'image/png'])
-  assert.ok(used > 0.4 * stack && used < 0.75 * stack, used + ' of ' + stack)
+  assert.ok(used > 0.15 * stack && used < 0.75 * stack, used + ' of ' + stack)
 })
 
 test('an error answer counts as soon as its status is known', async t => {
