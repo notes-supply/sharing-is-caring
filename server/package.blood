@@ -6,5 +6,6 @@ Package {
         Dep { name: "links" }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
         Dep { name: "cache", source: .Blood }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
     ]
 }
