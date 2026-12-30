@@ -132,7 +132,7 @@ priv fn gave_up(why: str) -> bool needs { std.sys.Stdio } {
     false
 }
 
-priv fn run() needs { std.sys.Host, std.tasks.Tasks, http.HostLookup }
+priv fn run() needs { std.sys.Host, std.tasks.Tasks, http.HostLookup, tls.Tls }
     fails { Stop, std.sys.IoError, cache.Error }
 {
     let raw = setting("PUBLIC_ORIGIN", "")
@@ -154,7 +154,7 @@ priv fn run() needs { std.sys.Host, std.tasks.Tasks, http.HostLookup }
     defer stale.release()
     let stop: std.sync.Channel<()> = std.sync.Channel.new(1)
     defer stop.release()
-    provide { http.HostLookup.Cached(HOST_TTL), tls.Unaudited, http.Client.Live, http.Client.Decompress(web.BODY_LIMIT), web.Cache.Memory } {
+    provide { http.HostLookup.Cached(HOST_TTL), http.Client.Live, http.Client.Decompress(web.BODY_LIMIT), web.Cache.Memory } {
         std.sys.Stdio.eprintln("Sharing is Caring listening on $bind")
         scope {
             let refreshes = fork { provide { web.Upstream.Http, x.Posts.Unavailable, web.Film.None } { refresh(stale) } }
@@ -178,7 +178,7 @@ priv fn run() needs { std.sys.Host, std.tasks.Tasks, http.HostLookup }
 }
 
 pub fn main() -> u8 fails { cache.Error } {
-    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup } {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, tls.awslc.Sys, tls.awslc.Live } {
         try { run()?; 0 } catch {
             Stop { why } => { std.sys.Stdio.eprintln(why); 1 },
             std.sys.IoError { kind, path } => { std.sys.Stdio.eprintln("cannot start: ${"$path $kind".trim()}"); 1 },
