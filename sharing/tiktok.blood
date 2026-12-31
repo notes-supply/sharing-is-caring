@@ -1,21 +1,39 @@
 namespace tiktok
 
 priv const CDNS: [str; 3] = ["tiktokcdn.com", "tiktokcdn-eu.com", "tiktokcdn-us.com"]
+priv const PLAYERS: [str; 4] = ["tiktok.com", "tiktokcdn.com", "tiktokcdn-eu.com", "tiktokcdn-us.com"]
+priv const TOKEN: str = "tt_chain_token"
+priv const GOOD_BYTES: u64 = 15 * 1024 * 1024
+priv const MOST_BYTES: u64 = 50 * 1024 * 1024
 
 pub fn fetch(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
     let script: web.Read = .Between { start: "\"webapp.video-detail\":", end: "</script>", limit: 256 * 1024 }
-    let detail = web.text(web.Get { url: "https://www.tiktok.com/@/video/$id", read: script })?
-    content.Preview { story: story(detail, id) ?? fail .Missing }
+    let reply = web.send(web.Get { url: "https://www.tiktok.com/@/video/$id", read: script })?
+    content.Preview { story: story(reply.text(), id, reply.cookie(TOKEN) ?? "") ?? fail .Missing }
 }
 
-pub fn story(detail: str, id: str) -> Option<content.Story> {
+pub fn dress(link: links.Link, move preview: content.Preview, origin: str) -> content.Preview needs { web.Film } {
+    let .TikTok(id) = link.post else { return preview }
+    let can_play = origin != "" && web.Film.is_ready()
+    for item in mut preview.story.media {
+        if item.video.is_some() { item.video = if can_play { .Some("$origin/media/tiktok/$id.mp4") } else { .None } }
+    }
+    preview
+}
+
+pub fn film(item: content.Media) -> Option<sharing.Relay> {
+    let headers: Vec<(str, str)> = [("Cookie", item.cookie.clone()), ("Referer", "https://www.tiktok.com/")]
+    .Some(sharing.Relay { url: item.video.clone()?, headers })
+}
+
+pub fn story(detail: str, id: str, token: str = "") -> Option<content.Story> {
     let data = std.json.Cursor.new(detail)
     let post = json.at(data, ["itemInfo", "itemStruct"])?
     let is_hidden = ["privateItem", "secret"].any { key => json.flag(post, ["$key"]) == .Some(true) }
     if is_hidden || json.count(data, ["statusCode"]) != .Some(0) || json.text(post, ["id"])? != id { return .None }
     let user = json.text(post, ["author", "uniqueId"])?
     let media = [photo for image in json.items(post, ["imagePost", "images"], 35) if picture(image) is .Some(photo)]
-    if media.is_empty() && cover(post, user) is .Some(still) { media.push(still) }
+    if media.is_empty() && cover(post, user, token) is .Some(still) { media.push(still) }
     let title = json.text(post, ["imagePost", "title"]) ?? ""
     let description = json.text(post, ["desc"]) ?? ""
     .Some(content.Story {
@@ -46,12 +64,34 @@ priv fn picture(image: std.json.Cursor) -> Option<content.Media> {
     })
 }
 
-priv fn cover(post: std.json.Cursor, user: str) -> Option<content.Media> {
+priv fn cover(post: std.json.Cursor, user: str, token: str) -> Option<content.Media> {
     .Some(content.Media {
         image: first_image([json.text(post, ["video", "cover"]), json.text(post, ["video", "originCover"])])?,
+        video: if token == "" { .None } else { best_mp4(json.at(post, ["video"])?) },
         size: json.size(post, ["video"]),
         alt: "Video by @$user",
+        cookie: if token == "" { "" } else { "$TOKEN=$token" },
     })
+}
+
+priv fn best_mp4(video: std.json.Cursor) -> Option<str> {
+    let files: Vec<(Option<str>, Option<u64>)> = [(json.text(video, ["playAddr"]), json.count(video, ["size"]))]
+    for file in json.items(video, ["bitrateInfo"], 20) {
+        if json.text(file, ["CodecType"]) != .Some("h264") { continue }
+        for address in json.items(file, ["PlayAddr", "UrlList"], 1) {
+            files.push((json.text(address, []), json.count(file, ["PlayAddr", "DataSize"])))
+        }
+    }
+    let best: Option<str> = .None
+    let top = std.i64.MIN
+    for (address, bytes) in files {
+        let size = (bytes ?? continue).to_i64()
+        let rank = if size <= GOOD_BYTES.to_i64() { size } else { 0 - size }
+        if size > MOST_BYTES.to_i64() || rank <= top { continue }
+        best = .Some(web.cdn_url(address ?? "", PLAYERS) ?? continue)
+        top = rank
+    }
+    best
 }
 
 priv fn first_image(urls: [Option<str>]) -> Option<str> {

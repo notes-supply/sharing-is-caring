@@ -25,6 +25,10 @@ priv fn visit(reader: str, path: str, sent: Option<str> = .None, accept: str = "
     }
     let found = sharing.redirect(visit) ?? sharing.answer(visit)
     if found.stale is .Some(post) { sharing.refresh(post) }
+    if found.relay is .Some(from) {
+        let headers = std.text.join(["${pair.0}: ${pair.1}" for pair in from.headers], ", ")
+        return web.Reply { status: found.status, headers: found.headers, body: std.bytes.of_str("${from.url} with $headers") }
+    }
     web.Reply { status: found.status, headers: found.headers, body: found.body }
 }
 

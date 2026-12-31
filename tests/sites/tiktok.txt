@@ -1,17 +1,24 @@
 # a video shares its caption, counts and cover across link forms
-web www.tiktok.com/@/video/6718335390845095173
-    <script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{"__DEFAULT_SCOPE__":{"webapp.i18n-translation":{},"webapp.video-detail":{"statusCode":0,"itemInfo":{"itemStruct":{"id":"6718335390845095173","desc":"Guess the name","createTime":"1564234358","author":{"uniqueId":"scout2015","nickname":"Scout"},"video":{"width":576,"height":1024,"cover":"https://p16-common-sign.tiktokcdn-eu.com/cover.image?x-signature=a","playAddr":"https://v16.tiktok.com/video.mp4"},"statsV2":{"diggCount":"35500","commentCount":"5615","shareCount":"1","collectCount":"669","playCount":"161500"}}}}}}</script>
+web www.tiktok.com/@/video/6718335390845095173 cookie:ttwid=1 cookie:tt_chain_token=C2G+9q==
+    <script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{"__DEFAULT_SCOPE__":{"webapp.i18n-translation":{},"webapp.video-detail":{"statusCode":0,"itemInfo":{"itemStruct":{"id":"6718335390845095173","desc":"Guess the name","createTime":"1564234358","author":{"uniqueId":"scout2015","nickname":"Scout"},"video":{"playAddr":"https://v16-webapp-prime.tiktok.com/play/","size":"16000000","bitrateInfo":[{"CodecType":"h264","PlayAddr":{"DataSize":"16000000","UrlList":["https://v16-webapp-prime.tiktok.com/large/?a=1&&b=~2","https://www.tiktok.com/aweme/v1/play/"]}},{"CodecType":"h265_hvc1","PlayAddr":{"DataSize":"14000000","UrlList":["https://v16-webapp-prime.tiktok.com/h265/","https://www.tiktok.com/aweme/v1/play/"]}},{"CodecType":"h264","PlayAddr":{"DataSize":"9000000","UrlList":["https://v16-webapp-prime.tiktok.com/good/?a=1&&b=~2&tk=tt_chain_token","https://www.tiktok.com/aweme/v1/play/"]}},{"CodecType":"h264","PlayAddr":{"DataSize":"9500000","UrlList":["https://evil.test/video/","https://www.tiktok.com/aweme/v1/play/"]}},{"CodecType":"h264","PlayAddr":{"DataSize":"3000000","UrlList":["https://v16-webapp-prime.tiktok.com/small/","https://www.tiktok.com/aweme/v1/play/"]}}],"width":576,"height":1024,"cover":"https://p16-common-sign.tiktokcdn-eu.com/cover.image?x-signature=a","playAddr":"https://v16.tiktok.com/video.mp4"},"statsV2":{"diggCount":"35500","commentCount":"5615","shareCount":"1","collectCount":"669","playCount":"161500"}}}}}}</script>
 click /https://www.tiktok.com/@scout2015/video/6718335390845095173?_d=secret -> https://www.tiktok.com/@scout2015/video/6718335390845095173
 discord /https://www.tiktok.com/@scout2015/video/6718335390845095173?_d=secret
     accent #fe2c55
     ## [Scout](https://www.tiktok.com/@scout2015/video/6718335390845095173)\n-# @scout2015 · TikTok · <t:1564234358:R>\nGuess the name
-    [https://p16-common-sign.tiktokcdn-eu.com/cover.image?x-signature=a] Video by @scout2015
+    [https://sharing.sh/media/tiktok/6718335390845095173.mp4] Video by @scout2015
     -# 35.5K likes · 5.6K comments · 1 share · 669 bookmarks · 161.5K views
     !secret
-    !.mp4
+    !tt_chain_token
 slack /tt/6718335390845095173
     og:site_name Scout (@scout2015) · TikTok
     og:title Guess the name
+telegram /tt/6718335390845095173
+    og:video https://sharing.sh/media/tiktok/6718335390845095173.mp4
+    og:video:type video/mp4
+    og:image https://p16-common-sign.tiktokcdn-eu.com/cover.image?x-signature=a
+image /media/tiktok/6718335390845095173.mp4 -> https://v16-webapp-prime.tiktok.com/good/?a=1&&b=~2&tk=tt_chain_token with Cookie: tt_chain_token=C2G+9q==, Referer: https://www.tiktok.com/
+image /media/tiktok/6718335390845095173.jpg -> 404
+image /media/tiktok/video.mp4 -> 404
 asks 1 www.tiktok.com
 
 # a photo post shows what fits and links to the rest
@@ -21,6 +28,7 @@ discord /tt/hullcity/photo/75533
     [https://p16-common-sign.tiktokcdn-eu.com/0.jpeg
     [https://p16-common-sign.tiktokcdn-eu.com/4.jpeg
     [View all 35 items](https://www.tiktok.com/@hullcity/photo/75533)
+image /media/tiktok/75533.mp4 -> 404
 
 # a removed post sends the crawler to the original
 web www.tiktok.com/@/video/123

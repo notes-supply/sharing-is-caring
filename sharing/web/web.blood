@@ -152,6 +152,14 @@ pub fn Reply.header(r: Reply, name: str) -> Option<view str> {
     .None
 }
 
+pub fn Reply.cookie(r: Reply, name: str) -> Option<str> {
+    for (key, value) in r.headers {
+        let (found, rest) = words.cut(value, "=")
+        if key.eq_ignore_ascii_case("Set-Cookie") && found == name { return .Some(words.cut(rest, ";").0) }
+    }
+    .None
+}
+
 pub fn Reply.max_age(r: Reply) -> u64 {
     let value = r.header("Cache-Control") ?? return 0
     let at = value.find("max-age=") ?? return 0
