@@ -185,7 +185,7 @@ priv fn platform(host: view str, url: Url) -> Link fails { NotFound } {
         _ if is_google(name) => google(name, url)?,
         _ if name.starts_with("maps.google.") => google(name, url)?,
         _ if is_reddit(name) => reddit_path(url)?,
-        ("bsky.app" | "fxbsky.app", 4, "profile") if third == "post" => bluesky(second, url.at(3))?,
+        ("bsky.app" | "fxbsky.app" | "xsky.app" | "bskx.app" | "bskyx.app", 4, "profile") if third == "post" => bluesky(second, url.at(3))?,
         ("claude.ai", 2, "artifact") => shared(.Artifact, second)?,
         ("claude.ai", 3, "public") if second == "artifacts" => shared(.PublishedArtifact, third)?,
         ("chatgpt.com", 2, "s") => shared(.Thread, second)?,
