@@ -86,7 +86,9 @@ pub fn Link.into_destination(move link: Link, user_agent: view str) -> str from 
 pub fn Link.with_x_author(link: Link, handle: view str) -> Link from {} fails { NotFound } {
     let .X(id) = link.post else { fail NotFound {} }
     require(link.media_index.is_none() && link.original.starts_with("https://x.com/i/") && handle.starts_with("@"))?
-    Link { languages: link.languages.clone(), ..x(handle[1..], id, "")? }
+    let direct = x(handle[1..], id, "")?
+    direct.translate(link.languages.clone())
+    direct
 }
 
 pub fn Link.translate(mut link: Link, move languages: Vec<Language>) {

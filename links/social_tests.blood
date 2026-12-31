@@ -344,6 +344,7 @@ test "an ID-only X link gains its author once the preview arrives" {
     let direct = link.with_x_author("@jack")?
     assert direct.original == "https://x.com/jack/status/20"
     assert direct.languages == link.languages
+    assert direct.share_path == "/sv/x/jack/20"
     assert (try link.with_x_author("jack")).is_err()
     assert (try Link.parse("/x/i/20/p1")?.with_x_author("@jack")).is_err()
     assert (try Link.parse("/x/sam/20")?.with_x_author("@jack")).is_err()
