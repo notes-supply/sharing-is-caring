@@ -56,9 +56,9 @@ The server reads the ordinary page, as Wikimedia [asks of robots](https://wikite
 
 The browser form and API rebuild the link from the post ID, any required account name and the options below. This drops tracking parameters such as `si`, `s`, `igsh`, `cnvx` and `utm_source`. YouTube links keep the playlist, index and highlighted comment. A SoundCloud timestamp such as `#t=1:23` becomes `?t=83` for chat and returns to a timestamp when opened. Opening a link still takes you to the original platform, where its usual cookies and analytics apply.
 
-Keep the query string when you paste a link. The shortener converts `t=1m5s` to `t=65` and `img_index=2` to `i=2`. An X link to a specific attachment ends with a selector, as in `/x/elonmusk/1585341984679469056/v1`.
+Keep the query string when you paste a link. The shortener converts `t=1m5s` to `t=65` and `img_index=2` to `i=2`. An X link to a specific attachment ends with a selector, as in `/x/elonmusk/1585341984679469056/v1`. So does a FxBluesky or VixBluesky link that picks a picture, as in `/b/nicholaskole.bsky.social/3moxuigdrfc2f/p2`. A language at the end of such a link moves to the front.
 
-You can also replace the hostname with `sharing.sh` or paste a full URL after `https://sharing.sh/`. The shortener accepts FixupX, FixVX, FxTwitter, VxTwitter, ddInstagram, uuInstagram, FxBluesky, xsky.app and VixBluesky (`bskx.app` and `bskyx.app`) links.
+You can also replace the hostname with `sharing.sh` or paste a full URL after `https://sharing.sh/`. The shortener accepts FixupX, FixVX, FxTwitter, VxTwitter, ddInstagram, uuInstagram, FxBluesky, xsky.app and VixBluesky (`bskx.app` and `bskyx.app`) links, also with letters in front that choose a layout, as in `g.bskx.app`.
 
 In browsers with WebMCP, [`create_share_link`](https://sharing.sh/llms.txt) returns the full link without changing the clipboard.
 

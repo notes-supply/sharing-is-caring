@@ -36,7 +36,8 @@ priv fn story(post: std.json.Cursor) -> Option<content.Story> {
         if gif.is_some() { break }
         if picture(node, key) is .Some(item) { media.push(item) }
     }
-    for photo in json.items(embed, ["images"], 4) {
+    let photos = json.at(embed, ["images"]) ?? json.at(embed, ["items"]) ?? std.json.Cursor.new("[]")
+    for photo in json.items(photos, [], 20) {
         if picture(photo, "fullsize") is .Some(item) { media.push(item) }
     }
     let spoken = json.items(post, ["record", "langs"], 2)

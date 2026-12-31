@@ -19,7 +19,7 @@ pub fn Field.read(raw: view str, wish: Wish) -> Field from {} fails { NotFound }
     let chosen = if wish.languages == "" { own } else if wish.languages == "-" { [] } else { targets(wish.languages)? }
     if (try route(text)) is .Ok(found) {
         let link = if wish.lines == "" { found.clone() } else { select(found, wish.lines, text.contains("plain=1"))? }
-        translate(mut link, chosen)
+        if wish.languages != "" || !chosen.is_empty() { translate(mut link, chosen) }
         return Field {
             path: link.share_path.clone()
             kind: if !link.post.can_translate() { if link.is_file() { "file" } else { "repository" } } else { "post" }
