@@ -54,3 +54,31 @@ web public.api.bsky.app/xrpc/app.bsky.feed.getPostThread
 discord /b/a.test/xyz
     ~-# Replying to **[another post](https://bsky.app/profile/did:plc:jim/post/abc)**\n## [@a.test]
     og:description Hello\n\nReplying to another post
+
+# a gallery shows its first ten pictures, or only the chosen one
+web public.api.bsky.app/xrpc/app.bsky.feed.getPostThread
+    {
+      "thread": {
+        "post": {
+          "author": {"handle": "a.test"}, "record": {"text": "Sketches"},
+          "embed": {
+            "$type": "app.bsky.embed.gallery#view",
+            "items": [
+              {"fullsize": "https://cdn.bsky.app/1", "alt": "A cat"}, {"fullsize": "https://cdn.bsky.app/2", "alt": "A dog"},
+              {{9*{"fullsize": "https://cdn.bsky.app/more", "alt": ""},}}
+              {"fullsize": "https://cdn.bsky.app/12", "alt": "A bird"}
+            ]
+          }
+        }
+      }
+    }
+discord /b/a.test/xyz
+    [https://cdn.bsky.app/1] A cat\n[https://cdn.bsky.app/2] A dog\n[https://cdn.bsky.app/more]
+    [View all 12 items](https://bsky.app/profile/a.test/post/xyz)
+    !cdn.bsky.app/12
+discord /https://g.bskx.app/profile/a.test/post/xyz/11
+    [https://cdn.bsky.app/12] A bird
+    !cdn.bsky.app/1]
+    !View all
+click /b/a.test/xyz/p12 -> https://bsky.app/profile/a.test/post/xyz
+link https://bskx.app/profile/a.test/post/xyz/1/en -> /en/b/a.test/xyz/p2

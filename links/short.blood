@@ -42,7 +42,7 @@ pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
 
 pub fn Short.apply(short: Short, mut link: Link) {
     if short.start_seconds is .Some(seconds) { start_track(mut link, seconds) }
-    translate(mut link, short.languages.clone())
+    if !short.languages.is_empty() { translate(mut link, short.languages.clone()) }
 }
 
 pub fn Short.input(short: Short) -> str {
