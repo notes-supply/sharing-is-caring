@@ -86,12 +86,13 @@ pub fn packaged(shown: str, now_s: u64) -> content.Media {
         let until_s = std.num.parse_u64(links.query(words.cut(url, "?").1, "e") ?? "") ?? 0
         if json.text(clip, ["source", "videoCodec"]) != .Some("H264") || until_s < now_s + LASTING_S { continue }
         item.size = json.size(clip, ["source", "dimensions"])
-        item.add(url, json.count(clip, ["source", "bitrateBps"]) ?? 0)
+        item.add(url, json.count(clip, ["source", "bitrateBps"]) ?? 0, SOUND_BITS)
     }
     item
 }
 
 pub fn listed(list: str, folder: str) -> content.Media {
+    let sound_bits = if list.contains("codecs=\"mp4a") { SOUND_BITS } else { 0 }
     let item = content.Media { image: "" }
     let part = markup.Tag { name: "" }
     let at: u64 = 0
@@ -107,7 +108,7 @@ pub fn listed(list: str, folder: str) -> content.Media {
         }
         if !codec.starts_with("avc1") { continue }
         item.size = content.Size.checked(number(part, "width"), number(part, "height"))
-        item.add(url, number(part, "bandwidth") ?? 0)
+        item.add(url, number(part, "bandwidth") ?? 0, sound_bits)
     }
     item
 }
@@ -125,6 +126,6 @@ priv fn seconds(length: str) -> Option<u64> {
     .Some(total)
 }
 
-priv fn content.Media.add(mut item: content.Media, url: str, bits: u64) {
-    item.cuts.push(content.Cut { url: "$url", bytes: bits.saturating_add(SOUND_BITS).saturating_mul((item.seconds ?? 0).saturating_add(1)) / 8 })
+priv fn content.Media.add(mut item: content.Media, url: str, bits: u64, sound_bits: u64) {
+    item.cuts.push(content.Cut { url: "$url", bytes: bits.saturating_add(sound_bits).saturating_mul((item.seconds ?? 0).saturating_add(1)) / 8 })
 }

@@ -115,7 +115,7 @@ web embed.reddit.com/r/reddit/comments/abc3/
     <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_abc3&quot;,&quot;url&quot;:&quot;https://v.redd.it/abc&quot;,&quot;nsfw&quot;:false,&quot;type&quot;:&quot;gif&quot;},&quot;subreddit&quot;:{&quot;name&quot;:&quot;pics&quot;}}"></shreddit-screenview-data>
     <shreddit-player src="https://v.redd.it/abc/HLSPlaylist.m3u8?f=sd%2CsubsAll&amp;v=1" autoplay packaged-media-json="{&quot;playbackMp4s&quot;:{&quot;duration&quot;:21,&quot;permutations&quot;:[{&quot;source&quot;:{&quot;bitrateBps&quot;:617410,&quot;dimensions&quot;:{&quot;height&quot;:638,&quot;width&quot;:360},&quot;url&quot;:&quot;https://packaged-media.redd.it/abc/pb/m2-res_638p.mp4?m=DASHPlaylist.mpd&amp;v=1&amp;e=60&amp;s=5a&quot;,&quot;videoCodec&quot;:&quot;H264&quot;}}]} }" poster="https://external-preview.redd.it/a-v0-x.png?format=pjpg&amp;auto=webp&amp;s=ad"></shreddit-player>
 web v.redd.it/abc/DASHPlaylist.mpd
-    <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" mediaPresentationDuration="PT9S" type="static"><Period>
+    <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" mediaPresentationDuration="PT2M58S" type="static"><Period>
     <Representation bandwidth="1085614" codecs="avc1.4d401e" height="646" id="4" mimeType="video/mp4" width="480"><BaseURL>CMAF_480.mp4</BaseURL></Representation>
     <Representation bandwidth="2300000" codecs="avc1.4d401e" height="968" id="4" mimeType="video/mp4" width="720"><BaseURL>CMAF_720.mp4</BaseURL></Representation>
     <Representation bandwidth="182552" codecs="avc1.4d401e" height="296" id="4" mimeType="video/mp4" width="220"><BaseURL>CMAF_220.mp4</BaseURL></Representation>
@@ -123,6 +123,8 @@ web v.redd.it/abc/DASHPlaylist.mpd
     </Period></MPD>
 discord /rd/abc3
     [https://sharing.sh/media/reddit/abc3/1.mp4]
+telegram /rd/abc3
+    og:video https://v.redd.it/abc/CMAF_360.mp4
 image /media/reddit/abc3/1.mp4 -> https://v.redd.it/abc/CMAF_720.mp4
 
 # a crosspost plays the video of the original and shows a frame of it
