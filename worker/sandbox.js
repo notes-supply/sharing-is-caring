@@ -157,10 +157,10 @@ export function run(name, sandbox) {
   const { job, wasm, input, length } = sandbox
   const answered = new Promise(resolve => { sandbox.answered = resolve })
   busy.add(sandbox)
-  const finished = WebAssembly.promising(wasm[name])(input, length).then(() => sandbox.end(), error => {
+  const finished = WebAssembly.promising(wasm[name])(input, length).finally(() => busy.delete(sandbox)).then(() => sandbox.end(), error => {
     sandbox.trapped(error)
     throw error
-  }).finally(() => busy.delete(sandbox))
+  })
   job.waitUntil(finished.catch(() => {}))
   return Promise.race([answered, finished])
 }

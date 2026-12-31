@@ -14,15 +14,14 @@ pub fn fetch(id: str) -> content.Preview needs { web.Upstream } fails { web.Refu
 
 pub fn dress(link: links.Link, move preview: content.Preview, origin: str) -> content.Preview needs { web.Film } {
     let .TikTok(id) = link.post else { return preview }
-    let can_play = origin != "" && web.Film.is_ready()
     for item in mut preview.story.media {
-        if item.video.is_some() { item.video = if can_play { .Some("$origin/media/tiktok/$id.mp4") } else { .None } }
+        if item.video.is_some() { item.video = if web.Film.is_ready() { .Some("$origin/media/tiktok/$id.mp4") } else { .None } }
     }
     preview
 }
 
 pub fn film(item: content.Media) -> Option<sharing.Relay> {
-    let headers: Vec<(str, str)> = [("Cookie", item.cookie.clone()), ("Referer", "https://www.tiktok.com/")]
+    let headers: Vec<(str, str)> = [("Cookie", "$TOKEN=${item.cookie}"), ("Referer", "https://www.tiktok.com/")]
     .Some(sharing.Relay { url: item.video.clone()?, headers })
 }
 
@@ -70,12 +69,13 @@ priv fn cover(post: std.json.Cursor, user: str, token: str) -> Option<content.Me
         video: if token == "" { .None } else { best_mp4(json.at(post, ["video"])?) },
         size: json.size(post, ["video"]),
         alt: "Video by @$user",
-        cookie: if token == "" { "" } else { "$TOKEN=$token" },
+        cookie: "$token",
     })
 }
 
 priv fn best_mp4(video: std.json.Cursor) -> Option<str> {
-    let files: Vec<(Option<str>, Option<u64>)> = [(json.text(video, ["playAddr"]), json.count(video, ["size"]))]
+    let files: Vec<(Option<str>, Option<u64>)> = []
+    if json.text(video, ["codecType"]) == .Some("h264") { files.push((json.text(video, ["playAddr"]), json.count(video, ["size"]))) }
     for file in json.items(video, ["bitrateInfo"], 20) {
         if json.text(file, ["CodecType"]) != .Some("h264") { continue }
         for address in json.items(file, ["PlayAddr", "UrlList"], 1) {

@@ -59,7 +59,7 @@ test('every request says that it accepts any type', async t => {
 
 test('a TikTok video passes through with the cookie its file server wants, whole or in parts', async t => {
   const film = Buffer.from(Array.from({ length: 5000 }, (_, i) => i % 251))
-  const video = { playAddr: 'https://v16-webapp-prime.tiktok.com/film/?a=1&&b=~2', size: 5000, cover: 'https://p16.tiktokcdn.com/a.jpg' }
+  const video = { codecType: 'h264', playAddr: 'https://v16-webapp-prime.tiktok.com/film/?a=1&&b=~2', size: 5000, cover: 'https://p16.tiktokcdn.com/a.jpg' }
   const detail = JSON.stringify({ statusCode: 0, itemInfo: { itemStruct: { id: '123', author: { uniqueId: 'ana' }, video } } })
   const asked = []
   let refused = false
