@@ -133,7 +133,8 @@ priv fn labels(tabs: [(str, str)]) -> str { words.dotted([label.clone() for (lab
 priv fn Sheet.component(s: Sheet) -> Option<str> {
     let story = s.story
     let wanted = std.num.min(words.json_len(story.text), LEAST_TEXT)
-    let most = std.num.min(s.details.attached.len(), page.social.MAX_MEDIA)
+    let own: u64 = if s.gallery(300) == "" { 0 } else { 1 }
+    let most = std.num.min(s.details.attached.len(), page.social.MAX_MEDIA - own)
     let plans: Vec<(u64, u64)> = [(900, most), (450, most)]
     for fewer in 0..=most { plans.push((300, most - fewer)) }
     for (budget, items) in plans {

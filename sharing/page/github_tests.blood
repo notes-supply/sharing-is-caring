@@ -41,6 +41,10 @@ test "pictures and videos follow the text, as many as Discord takes" {
     assert many.contains("https://s.test/3/")
     assert many.contains("[View all 12 items](https://github.com/a/b/pull/1)")
     assert many.contains("word word")
+    details.attached = [content.Media { image: "https://s.test/$i" } for i in 0u64..12]
+    let full = seen("/gh/a/b/pr/1", story, details)?
+    assert full.split("\"media\"").len() == 11
+    assert full.contains("https://s.test/8\"") && full.contains("[View all 12 items]")
 }
 
 test "a title the card cannot draw is written out" {
@@ -110,6 +114,8 @@ test "a folder button carries the name of the folder" {
 }
 
 test "a button that Discord would refuse is left out" {
+    let six = [("$i", "https://github.com/$i") for i in 0u64..6]
+    assert page.buttons(six) == page.buttons(six.slice(0, 5))
     let long = "https://github.com/${"a".repeat(500)}"
     assert page.buttons([("Long", long.clone())]) == ""
     let row = page.buttons([("Long", long), ("n".repeat(90), "https://github.com")])

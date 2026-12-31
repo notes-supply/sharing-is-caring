@@ -35,6 +35,13 @@ test('the builder picks lines and languages, copies and shows a preview', async 
   await run(type('https://github.com/o/r/blob/dev/cli%2Fui.blood#L21-L23', 'insertFromPaste'))
   await shows('document.querySelector("#lines span").textContent', 'Lines 21–23')
   assert.deepEqual(await run(`[${visible('#translate')}, ${visible('#lines')}]`), [false, true])
+  await run(`{
+    document.querySelector('#start').value = 100
+    document.querySelector('#start').dispatchEvent(new Event('input'))
+  }`)
+  await run(type('https://github.com/o/r/blob/dev/cli%2Fui.blood#L2-L9', 'insertFromPaste'))
+  await shows('document.querySelector("#lines span").textContent', 'Lines 2–9')
+  assert.equal(await run('document.querySelector("#range form").checkValidity()'), true)
   await run(click('#lines'))
   await run('document.querySelector("#start").value = 3; document.querySelector("#end").value = ""')
   await run(click('#range [type=submit]'))

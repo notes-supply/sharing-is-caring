@@ -2,6 +2,7 @@ namespace page
 
 pub const MAX_BYTES: u64 = 3_000
 priv const BUTTON_URL: u64 = 512
+priv const MOST_BUTTONS: u64 = 5
 
 pub fn component(parts: Vec<str>, accent: u32) -> str {
     let json = "{\"component\":{\"accent_color\":$accent,\"components\":[${std.text.join(parts, ",")}],\"type\":17}}"
@@ -26,6 +27,7 @@ pub fn buttons(links: [(str, str)]) -> str {
         "{\"label\":${std.json.encode(words.excerpt(label, 80, 1))},\"style\":5,\"type\":2,\"url\":${std.json.encode(url)}}"
         for (label, url) in links if url.len() <= BUTTON_URL
     ]
+    row.truncate(MOST_BUTTONS)
     if row.is_empty() { "" } else { "{\"components\":[${std.text.join(row, ",")}],\"type\":1}" }
 }
 

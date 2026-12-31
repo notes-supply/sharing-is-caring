@@ -1,6 +1,6 @@
 namespace sharing
 
-priv const MOST_SENT: u64 = 64 * 1024
+pub const API_LIMIT: u64 = 64 * 1024
 priv const MOST_LINKS: u64 = 25
 priv const LINKS_MS: u64 = 8_000
 priv const SITES: str = "X, Instagram, TikTok, YouTube, Bluesky, Reddit, SoundCloud, Google, GitHub, Hugging Face, arXiv and other papers, Internet Archive, Claude and ChatGPT"
@@ -80,7 +80,7 @@ priv fn heard(v: Visit) -> Call fails { Trouble } {
         let query = words.cut(v.path, "?").1
         call.read_form(query)
     } else {
-        if v.body.len() > MOST_SENT { fail trouble(413, "too_large", "Send at most 64 KB.", "Split a long list into several requests.") }
+        if v.body.len() > API_LIMIT { fail trouble(413, "too_large", "Send at most ${API_LIMIT / 1024} KB.", "Split a long list into several requests.") }
         let sent = std.text.from_utf8_slice(v.body) ?? fail trouble(400, "not_text", "The body is not UTF-8 text.")
         let text = sent.trim()
         if v.kind.contains("json") || text.starts_with("{") {

@@ -458,6 +458,7 @@
       at('lines').hidden = kind !== 'file'
       at('lines').querySelector('span').textContent = !from ? 'Choose lines' : from === to ? 'Line ' + from : 'Lines ' + from + '–' + to
       start.value = from ?? ''
+      start.oninput()
       end.value = from === to ? '' : to
     }
 

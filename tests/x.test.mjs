@@ -130,12 +130,16 @@ test('a post that X denies is shown as far as its public page goes, and remember
 
 const failures = {
   'fails': source => source.replace('async refresh(id) {', "$& throw Error('failed')"),
-  'has another layout': source => source.replace('Response((saved', "Response('{}' + (saved"),
+  'has another layout': source => source.replace('Response(found?.entry', "Response('{}'"),
   'never answers': source => source.replace('async refresh(id) {', '$& await new Promise(() => {})')
+}
+const changed = change => source => {
+  assert.notEqual(change(source), source)
+  return change(source)
 }
 for (const [name, change] of Object.entries(failures)) {
   test('the site reads the public page itself when the X object ' + name, async t => {
-    const { read } = await site(t, { browser: () => new Response(null, { status: 503 }), web: pages, patch: { 'post.js': change } })
+    const { read } = await site(t, { browser: () => new Response(null, { status: 503 }), web: pages, patch: { 'post.js': changed(change) } })
     const { status, body, ms } = await read('/x/' + thso)
     assert.equal(status, 200)
     assert.match(body.toString(), /@thsottiaux/)
