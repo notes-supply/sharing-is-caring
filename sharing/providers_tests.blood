@@ -88,6 +88,12 @@ test "Bluesky links are written out by byte offset and appear once" {
         "facets":[{"index":{"byteStart":4,"byteEnd":22},"features":[{"uri":"$url"}]}]}
         """
     assert bluesky_story(shortened, "null")?.text == "See $url now"
+    let backwards = """
+        {"text":"one two","facets":[
+        {"index":{"byteStart":4,"byteEnd":7},"features":[{"uri":"https://two.test/"}]},
+        {"index":{"byteStart":0,"byteEnd":3},"features":[{"uri":"https://one.test/"}]}]}
+        """
+    assert bluesky_story(backwards, "null")?.text == "https://one.test/ https://two.test/"
 }
 
 test "Bluesky quotes keep their link next to attached media" {

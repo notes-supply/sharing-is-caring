@@ -78,7 +78,9 @@ priv fn caption(record: std.json.Cursor, move card: str) -> Option<str> {
     let raw = json.text(record, ["text"])?
     let text = ""
     let at: u64 = 0
-    for facet in json.items(record, ["facets"], 100) {
+    let facets = json.items(record, ["facets"], 100)
+    facets.sort_by_key { facet => json.count(facet, ["index", "byteStart"]) ?? 0 }
+    for facet in facets {
         let start = json.count(facet, ["index", "byteStart"]) ?? continue
         let end = json.count(facet, ["index", "byteEnd"]) ?? continue
         let url = target(facet) ?? continue

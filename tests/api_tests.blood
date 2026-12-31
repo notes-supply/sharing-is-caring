@@ -37,6 +37,8 @@ test "a link in the address may stay as it is" {
             ("languages=sv,es&url=$LONG", "/sv,es/x/jack/20"),
             ("url=https%3A%2F%2Fx.com%2Fjack%2Fstatus%2F20&languages=sv", "/sv/x/jack/20"),
             ("languages=sv&url=https://hf.co/o/r", "/hf/o/r"),
+            ("languages=de&url=https://sharing.sh/sv/x/jack/20", "/de/x/jack/20"),
+            ("languages=sv&url=https%3A%2F%2Fx.com%2Fjack%2Fstatus%2F20%20", "/sv/x/jack/20"),
             ("url=$SHORT", "/x/jack/20"),
             ("url=/x/jack/20", "/x/jack/20"),
         ] { assert field(ask("link?$query"), ["url"]) == "https://sharing.sh$path" }
@@ -97,6 +99,7 @@ test "every mistake says what went wrong and what to try" {
             ("link", "{oops", 400, "bad_json"),
             ("link?url=https://example.org/a", "", 400, "unsupported_url"),
             ("link?languages=xx&url=$LONG", "", 400, "languages"),
+            ("link?languages=sv,es,de&url=$LONG", "", 400, "languages"),
             ("link", "{\"url\": \"https://x.com/${std.text.repeat("a", 4_096)}\"}", 413, "too_large"),
             ("link", "{\"url\": \"${std.text.repeat("a", 65_536)}\"}", 413, "too_large"),
             ("link?url=https://vm.tiktok.com/abc", "", 503, "unavailable"),

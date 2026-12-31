@@ -193,15 +193,18 @@ priv fn entries(all: Vec<Block>, section: str, mut details: content.Wiki) -> Vec
 
 priv fn quoted(all: Vec<Block>, spot: links.Spot, mut details: content.Wiki) -> Option<Article> {
     let (start, end) = (spoken(spot.start), spoken(spot.end))
+    if start == "" { return .None }
     let heading = ""
     for i in 0..all.len() {
         let text = all[i].text
         if all[i].level > 0 { heading = text.clone() }
         let from = text.find_fold_from(start, 0) ?? continue
+        let after = from + start.len()
+        if !text.is_char_boundary(after) { return .None }
         for j in i..std.num.min(all.len(), i + MOST_PASSAGES) {
             let last = all[j].text
-            let begin = if j == i { from } else { 0 }
-            let to = if end == "" { from + start.len() } else { (last.find_fold_from(end, begin) ?? continue) + end.len() }
+            let begin = if j == i { after } else { 0 }
+            let to = if end == "" { after } else { (last.find_fold_from(end, begin) ?? continue) + end.len() }
             if !last.is_char_boundary(to) { return .None }
             details.section = heading.clone()
             if j == i {

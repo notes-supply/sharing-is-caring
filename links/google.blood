@@ -135,9 +135,9 @@ priv fn official(place: str, params: view str, names: [str]) -> str fails { NotF
     for name in names {
         let value = query(params, name) ?? ""
         if value == "" { continue }
-        let parts: Vec<str> = []
         let is_list = name is "waypoints" | "waypoint_place_ids" | "avoid"
-        for part in value.split(if is_list { "|" } else { "\n" }) { parts.push(if part == "" { "" } else { named(part)? }) }
+        let asked: Vec<str> = if is_list { value.split("|") } else { [value] }
+        let parts = [if part == "" { "" } else { named(part)? } for part in asked]
         path.push("&$name=${std.text.join(parts, "%7C")}")
     }
     require(path.len() > bare)?

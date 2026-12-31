@@ -62,7 +62,7 @@ pub struct Link {
 pub fn Link.parse(input: view str) -> Link from {} fails { NotFound } {
     let (text, languages) = parse_input(input)?
     let link = route(text)?
-    if !languages.is_empty() { translate(mut link, move languages) }
+    if !languages.is_empty() { link.translate(move languages) }
     link
 }
 
@@ -89,7 +89,7 @@ pub fn Link.with_x_author(link: Link, handle: view str) -> Link from {} fails { 
     Link { languages: link.languages.clone(), ..x(handle[1..], id, "")? }
 }
 
-priv fn translate(mut link: Link, move languages: Vec<Language>) {
+pub fn Link.translate(mut link: Link, move languages: Vec<Language>) {
     if !link.post.can_translate() { return }
     let path: view str = link.share_path[language_prefix(link.languages).len()..]
     link.share_path = "${language_prefix(languages)}$path"

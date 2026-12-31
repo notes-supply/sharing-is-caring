@@ -96,6 +96,17 @@ test "Bluesky links from every mirror lead to the same post" {
     }
 }
 
+test "a Bluesky account may go by its number or its own website" {
+    for actor in ["a.test", "did:plc:z72i7hdynmk6r22z27h6tvur", "did:web:a.test"] {
+        let link = Link.parse("https://bsky.app/profile/$actor/post/abc")?
+        assert link.share_path == "/b/$actor/abc"
+        assert Link.parse(link.share_path)? == link
+    }
+    for actor in ["did:web:a", "did:web:", "did:key:a.test", "did:plc:a.test"] {
+        assert (try Link.parse("https://bsky.app/profile/$actor/post/abc")).is_err()
+    }
+}
+
 test "a Bluesky link keeps the picture and the language it asks for" {
     for (extra, short) in [
         ("0", "/b/a.test/abc/p1")
