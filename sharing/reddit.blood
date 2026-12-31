@@ -1,10 +1,10 @@
 namespace reddit
 
 priv const FOLDER: str = "https://v.redd.it/"
-priv const PAGE_BYTES: u64 = 64 * 1024
+priv const PAGE_BYTES: u64 = 256 * 1024
 priv const SOUND_BITS: u64 = 130_000
 priv const LASTING_S: u64 = 75 * 60
-priv const MOST_BYTES: u64 = 50 * 1024 * 1024
+pub const MOST_BYTES: u64 = 50 * 1024 * 1024
 priv const MOST_TELEGRAM_BYTES: u64 = 15 * 1024 * 1024
 
 // https://www.reddit.com/oembed needs /r/all/ in the address and names the real subreddit in its answer
@@ -17,7 +17,7 @@ pub fn fetch(id: str) -> content.Preview needs { web.Upstream, std.sys.Clock } f
     let (text, shown) = web.text_with(about, page)?
     let found = content.Preview { story: story(text, id) ?? fail .Missing }
     let .Some(name) = video(shown) else { return found.partial(shown == "") }
-    let item = packaged(shown, sharing.now_s())
+    let item = packaged(shown, (std.sys.Clock.wall().ns / 1_000_000_000).to_u64())
     if item.cuts.is_empty() {
         let list = web.text(web.Get { url: "$FOLDER$name/DASHPlaylist.mpd", ms: 1_500 }) ?? ""
         found = found.partial(list == "")
@@ -30,12 +30,13 @@ pub fn fetch(id: str) -> content.Preview needs { web.Upstream, std.sys.Clock } f
 
 pub fn dress(link: links.Link, move preview: content.Preview, crawler: page.Crawler, origin: str) -> content.Preview needs { web.Film } {
     let .Reddit(id) = link.post else { return preview }
-    if origin == "" || preview.story.media.is_empty() { return preview }
+    if preview.story.media.is_empty() { return preview }
     let folder = "$origin/media/reddit/$id/"
     let item = preview.story.media[0].clone()
-    let is_copied = crawler is .Telegram
-    let cut = item.fitting(if is_copied { MOST_TELEGRAM_BYTES } else { MOST_BYTES })
-    item.video = cut.map { move i => if is_copied && item.sound == "" { item.cuts[i].url.clone() } else { "$folder$i.mp4" } }
+    let is_telegram = crawler is .Telegram
+    let is_direct = origin == "" || is_telegram && item.sound == ""
+    let cut = item.fitting(if is_telegram { MOST_TELEGRAM_BYTES } else { MOST_BYTES })
+    item.video = cut.map { move i => if is_direct { item.cuts[i].url.clone() } else { "$folder$i.mp4" } }
     if item.image == "" && web.Film.is_ready() { item.image = "${folder}0.jpg" }
     preview.story.media = if item.image == "" && item.video.is_none() { [] } else { [item] }
     preview
@@ -118,12 +119,12 @@ priv fn seconds(length: str) -> Option<u64> {
     let total: u64 = 0
     for (unit, size) in [("H", 3_600u64), ("M", 60), ("S", 1)] {
         let part = rest.split_once(unit) ?? continue
-        total += (words.leading_number(part.before) ?? 0) * size
+        total = total.saturating_add((words.leading_number(part.before) ?? 0).saturating_mul(size))
         rest = part.after
     }
     .Some(total)
 }
 
 priv fn content.Media.add(mut item: content.Media, url: str, bits: u64) {
-    item.cuts.push(content.Cut { url: "$url", bytes: (bits + SOUND_BITS) * ((item.seconds ?? 0) + 1) / 8 })
+    item.cuts.push(content.Cut { url: "$url", bytes: bits.saturating_add(SOUND_BITS).saturating_mul((item.seconds ?? 0).saturating_add(1)) / 8 })
 }

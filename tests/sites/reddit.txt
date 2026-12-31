@@ -116,14 +116,14 @@ web embed.reddit.com/r/reddit/comments/abc3/
     <shreddit-player src="https://v.redd.it/abc/HLSPlaylist.m3u8?f=sd%2CsubsAll&amp;v=1" autoplay packaged-media-json="{&quot;playbackMp4s&quot;:{&quot;duration&quot;:21,&quot;permutations&quot;:[{&quot;source&quot;:{&quot;bitrateBps&quot;:617410,&quot;dimensions&quot;:{&quot;height&quot;:638,&quot;width&quot;:360},&quot;url&quot;:&quot;https://packaged-media.redd.it/abc/pb/m2-res_638p.mp4?m=DASHPlaylist.mpd&amp;v=1&amp;e=60&amp;s=5a&quot;,&quot;videoCodec&quot;:&quot;H264&quot;}}]} }" poster="https://external-preview.redd.it/a-v0-x.png?format=pjpg&amp;auto=webp&amp;s=ad"></shreddit-player>
 web v.redd.it/abc/DASHPlaylist.mpd
     <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" mediaPresentationDuration="PT9S" type="static"><Period>
-    <Representation bandwidth="182552" codecs="avc1.4d401e" height="296" id="4" mimeType="video/mp4" width="220"><BaseURL>CMAF_220.mp4</BaseURL></Representation>
-    <Representation bandwidth="651110" codecs="avc1.4d401e" height="484" id="4" mimeType="video/mp4" width="360"><BaseURL>CMAF_360.mp4</BaseURL></Representation>
     <Representation bandwidth="1085614" codecs="avc1.4d401e" height="646" id="4" mimeType="video/mp4" width="480"><BaseURL>CMAF_480.mp4</BaseURL></Representation>
     <Representation bandwidth="2300000" codecs="avc1.4d401e" height="968" id="4" mimeType="video/mp4" width="720"><BaseURL>CMAF_720.mp4</BaseURL></Representation>
+    <Representation bandwidth="182552" codecs="avc1.4d401e" height="296" id="4" mimeType="video/mp4" width="220"><BaseURL>CMAF_220.mp4</BaseURL></Representation>
+    <Representation bandwidth="651110" codecs="avc1.4d401e" height="484" id="4" mimeType="video/mp4" width="360"><BaseURL>CMAF_360.mp4</BaseURL></Representation>
     </Period></MPD>
 discord /rd/abc3
-    [https://sharing.sh/media/reddit/abc3/3.mp4]
-image /media/reddit/abc3/3.mp4 -> https://v.redd.it/abc/CMAF_720.mp4
+    [https://sharing.sh/media/reddit/abc3/1.mp4]
+image /media/reddit/abc3/1.mp4 -> https://v.redd.it/abc/CMAF_720.mp4
 
 # a crosspost plays the video of the original and shows a frame of it
 web www.reddit.com/oembed
@@ -214,6 +214,7 @@ discord /rd/abc9
 telegram /rd/abc9
     og:image https://external-preview.redd.it/a-v0-x.png?format=pjpg&auto=webp&s=ad
     !og:video
+image /media/reddit/abc9/0.mp4 -> 404
 
 # a crosspost too big for any app shows a frame of it
 web www.reddit.com/oembed

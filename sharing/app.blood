@@ -186,6 +186,7 @@ priv fn footage(v: Visit, file: str, mut stale: Option<links.Post>) -> Option<An
     if name.after != "mp4" { return .None }
     let wanted = std.num.parse_u64(name.before) ?? return .None
     let cut = item.cuts.get_cloned(std.num.min(wanted, item.cuts.len().saturating_sub(1)))?
+    if cut.bytes > reddit.MOST_BYTES { return .None }
     if item.sound == "" || !web.Film.is_ready() { return .Some(go(cut.url, FORGET)) }
     let .Ok(reel) = try reel.open(cut.url, item.sound) else { return .Some(go(cut.url, FORGET)) }
     .Some(played(v, reel))

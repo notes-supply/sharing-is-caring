@@ -122,7 +122,10 @@ pub fn Story.attachment(s: Story, index: u64) -> Option<view Media> {
 
 pub fn Media.fitting(item: Media, bytes: u64) -> Option<u64> {
     let best: Option<u64> = .None
-    for i in 0..item.cuts.len() { if item.cuts[i].bytes <= bytes { best = .Some(i) } }
+    for i in 0..item.cuts.len() {
+        let size = item.cuts[i].bytes
+        if size <= bytes && (best is .None || size >= item.cuts[best ?? 0].bytes) { best = .Some(i) }
+    }
     best
 }
 
