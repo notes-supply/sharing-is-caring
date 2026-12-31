@@ -74,6 +74,19 @@ test "a reply comes with the post it answers" {
     }
 }
 
+test "a translation is listed under its own language" {
+    let tweet = "{\"id_str\":\"20\",\"user\":{\"screen_name\":\"jack\"},\"text\":\"Hello\",\"lang\":\"en\"}"
+    let google = Page {
+        address: "translate.googleapis.com/translate_a/single"
+        reply: web.Reply { status: 200, body: std.bytes.of_str("[[[\"Hej\"]],null,\"en\"]") }
+    }
+    provide { Desk.With(Case { tweet, pages: [google] }), Fakes } {
+        let found = ask("preview?languages=en,sv&url=$LONG")
+        let shown = json.items(std.json.Cursor.new(found.body), ["translations"], 9)
+        assert ["${json.text(one, ["language"]) ?? ""} ${json.text(one, ["text"]) ?? ""}" for one in shown] == ["en Hello", "sv Hej"]
+    }
+}
+
 test "every mistake says what went wrong and what to try" {
     let known = provide { std.sys.SystemFs } { std.sys.Fs.read_text("assets/openapi.json")? }
     provide { Desk.With(Case {}), Fakes } {
