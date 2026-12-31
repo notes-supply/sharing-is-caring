@@ -75,6 +75,7 @@ priv fn Document.summary(d: Document) -> str {
 }
 
 priv fn picture_tags(mut out: str, key: str, item: content.Media) {
+    if item.image == "" { return }
     tag(mut out, key, item.image)
     if item.size is .Some(size) && key.starts_with("og:") { size_tags(mut out, key, size) }
     if item.alt != "" { tag(mut out, "$key:alt", words.excerpt(item.alt, 1024, 20)) }

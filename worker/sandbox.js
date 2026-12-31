@@ -1,4 +1,5 @@
 import module from './sharing.wasm'
+import { play } from './reel.js'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -38,6 +39,11 @@ class Sandbox {
     const env = {
       js_answer: (status, headers, headersLength, body, bodyLength) => {
         this.response = new Response(bodyLength ? this.bytes(body, bodyLength).slice() : null, { status, headers: fields(this.text(headers, headersLength)) })
+        this.answered?.(this.response)
+      },
+      js_play: (status, headers, headersLength, head, headLength, plan, planLength) => {
+        const init = { status, headers: fields(this.text(headers, headersLength)) }
+        this.response = play(this.bytes(head, headLength).slice(), this.text(plan, planLength).split('\n')).then(body => new Response(body, init))
         this.answered?.(this.response)
       },
       js_relay: (url, urlLength, sent, sentLength, headers, headersLength) => {

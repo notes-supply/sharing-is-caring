@@ -48,8 +48,13 @@ pub struct Media {
     pub seconds: Option<u64> = .None
     pub loops: bool = false
     pub alt: str = ""
+    pub cuts: Vec<Cut> = []
+    pub sound: str = ""
     pub cookie: str = ""
 }
+
+@derive(bind.Pack, std.Json, Eq, Show)
+pub struct Cut { pub url: str, pub bytes: u64 }
 
 @derive(bind.Pack, std.Json, Copy, Eq, Show)
 pub struct Size { pub width: u64, pub height: u64 }
@@ -113,6 +118,15 @@ pub fn Story.by(name: Option<str>, username: str) -> Story {
 pub fn Story.attachment(s: Story, index: u64) -> Option<view Media> {
     let .Some(indices) = s.attachments else { return s.media.get_view(index) }
     s.media.get_view(indices.find_index({ i => i == index })?)
+}
+
+pub fn Media.fitting(item: Media, bytes: u64) -> Option<u64> {
+    let best: Option<u64> = .None
+    for i in 0..item.cuts.len() {
+        let size = item.cuts[i].bytes
+        if size <= bytes && (best is .None || size >= item.cuts[best ?? 0].bytes) { best = .Some(i) }
+    }
+    best
 }
 
 pub fn Size.checked(width: Option<u64>, height: Option<u64>) -> Option<Size> {

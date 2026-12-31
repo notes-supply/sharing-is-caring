@@ -15,7 +15,7 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 | Google Maps | `/maps/dir/Malm%C3%B6/Lund` | A map with a pin and the name, or both ends of a route and the distance, with buttons for directions and Apple Maps |
 | Wikipedia and other wikis | `/wiki/Eiffel_Tower?section=History` | The introduction, a section or the words you highlighted, with pictures and a map |
 | SoundCloud | `/sc/excision/robokitty?t=83` | Artwork, artist, duration, credits and public counts. The link opens at 1:23. |
-| Reddit | `/rd/1b82ahh/comment/ktqi0g4` | Discussion title, subreddit and comment author when available. Open the link to read the comment. |
+| Reddit | `/rd/1b82ahh/comment/ktqi0g4` | Discussion title and subreddit, and the video if the post has one. A comment shows its author when available. Open the link to read it. |
 | Bluesky | `/b/bsky.app/3n4dna47nzk2g` | Post text, the post it replies to, photos, link cards and video thumbnails |
 
 A reply on X or Bluesky shows the start of the post it answers above it, with its first picture next to it. Discord gets up to 200 bytes of that post. Other chat apps get it as a line below the text, as long as their description has room. Pictures that the site marks as sensitive are left out. The names X puts in front of a reply are dropped, because the line above says who it goes to. In a thread by one author the line reads **Earlier in this thread**.
@@ -170,6 +170,18 @@ On X, Instagram, TikTok and Bluesky, Discord shows public counts below the post 
 
 Telegram often fails to play Instagram videos from a preview page, so its crawler is redirected to the video file. The video plays in the chat without the caption or counts. Photos, links with language codes and videos over 15 MB keep the usual card. So does any video whose size can't be checked.
 
+## Reddit videos
+
+A Reddit video plays in the chat, with its sound. The preview points to `https://sharing.sh/media/reddit/…`, because Reddit’s own addresses for finished videos stop working after a few hours. The server looks up a fresh one each time. Telegram keeps its own copy, so it gets Reddit’s address where there is one file.
+
+- **Up to about a minute**, Reddit has files with picture and sound together. The server redirects to them.
+- **Longer videos and crossposts** have picture and sound in separate files. The Worker puts them together while it sends them, without re-encoding, and adds an index so that players start at once and can jump. A [standalone server](self-hosting.md) cannot do that and plays them without sound.
+- **Videos without sound** and Reddit’s GIFs play from Reddit’s plain file.
+
+Discord and other apps get the best quality below about 50 MB, Telegram the best below 15 MB. Longer videos show only their picture. A crosspost has no picture of its own, so the server takes a frame from the video.
+
+Galleries and pictures show their title only. So do videos marked as adult content, which Reddit hides behind a warning too, and deleted posts.
+
 ## Where the data comes from
 
 - **X** supplies the post, the post it replies to, quoted text, media links and available counts through its [embedded post widget](https://docs.x.com/x-for-websites/embedded-posts/overview). X may provide only an excerpt of a long post or quote. When the widget is slow or fails, [X’s oEmbed response](https://docs.x.com/x-for-websites/oembed-api) and the public X page supply the text, one picture, a quoted post, the number of replies and the name a reply goes to. The server asks the widget again right after answering and shows the shorter preview for at most a minute. [Standalone servers](self-hosting.md#settings) use only the pages.
@@ -177,11 +189,11 @@ Telegram often fails to play Instagram videos from a preview page, so its crawle
 - **TikTok** supplies captions, photos, the video cover and counts in its public post page. TikTok only gives a video file to a visitor with the cookie from that page, so the preview points to `https://sharing.sh/media/tiktok/…` and the Worker passes the file on. It takes the best H.264 file below 15 MB, or else the smallest one. Videos over 50 MB, and all videos on a [standalone server](self-hosting.md), show a still. If TikTok withholds a post or blocks the server, sharing.sh redirects to the original.
 - **YouTube** supplies the title and thumbnail through oEmbed. The server also checks the watch page for a description, likes and views. If that takes longer than 1.8 seconds, the player still works without counts.
 - **YouTube posts** come from the public page of the post. YouTube only says how long ago a post was made, so the preview has no exact date. If the page withholds the post, sharing.sh redirects to it.
-- **Reddit** supplies the post title and subreddit through oEmbed. If Reddit blocks or rate-limits a host such as Cloudflare Workers, sharing.sh redirects to the original post.
+- **Reddit** supplies the post title and subreddit through oEmbed, and videos through the page behind its embeds, `embed.reddit.com`. The server asks for both at the same time. Without the second the post keeps its title, and the server asks again after answering. If Reddit blocks or rate-limits a host such as Cloudflare Workers, sharing.sh redirects to the original post.
 - **SoundCloud** supplies artwork, titles and artist credits through oEmbed. A parallel request checks the same public page for the full duration, release date, genre, label, credits, follower count and available plays, likes, reposts and comments. When no release date is available, **Posted** shows SoundCloud’s displayed date or, if missing, the date the item was created. Albums and playlists show up to five linked tracks in their original order on Discord. If the set has no artwork, the card can use a public track’s cover.
 - **Bluesky** publishes posts, attachments and counts through its public API.
 
-Browsers follow a [local or server redirect](redirects.md). Chat crawlers get HTML with Open Graph tags. The original platforms serve photos and videos directly, except TikTok videos.
+Browsers follow a [local or server redirect](redirects.md). Chat crawlers get HTML with Open Graph tags. The original platforms serve photos and videos directly, except TikTok videos and long Reddit videos.
 
 Share only public URLs. The path identifies the post and may appear in server logs.
 

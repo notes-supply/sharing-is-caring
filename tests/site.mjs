@@ -4,6 +4,21 @@ import { Miniflare } from 'miniflare'
 const build = new URL(process.env.BUILD ? 'file://' + process.env.BUILD + '/' : '../build/', import.meta.url)
 const built = name => readFileSync(new URL(name, build))
 export const fixture = path => readFileSync(new URL('fixtures/' + path, import.meta.url))
+const films = { 'CMAF_96.mp4': fixture('reddit/picture.mp4'), 'CMAF_AUDIO_64.mp4': fixture('reddit/sound.mp4') }
+export function reddit({ host, pathname }, { headers }) {
+  if (pathname === '/oembed') return Response.json({ title: 'A clip', html: '<a href="https://www.reddit.com/r/pics/comments/abc/slug/">post</a>' })
+  if (host === 'embed.reddit.com') {
+    const facts = JSON.stringify({ post: { url: 'https://v.redd.it/xyz', nsfw: false, type: 'video' } }).replaceAll('"', '&quot;')
+    return new Response(`<shreddit-screenview-data data="${facts}"></shreddit-screenview-data><shreddit-player poster="https://external-preview.redd.it/a.png"></shreddit-player>`)
+  }
+  if (pathname.endsWith('.mpd')) {
+    const part = (codecs, name) => `<Representation bandwidth="9000" codecs="${codecs}" width="96" height="128"><BaseURL>${name}</BaseURL></Representation>`
+    return new Response(`<MPD mediaPresentationDuration="PT6S">${part('avc1.42c00a', 'CMAF_96.mp4')}${part('mp4a.40.2', 'CMAF_AUDIO_64.mp4')}</MPD>`)
+  }
+  const film = films[pathname.split('/').at(-1)]
+  const [from, to] = headers.get('Range').slice('bytes='.length).split('-').map(Number)
+  return new Response(film.subarray(from, to + 1), { status: 206 })
+}
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 export const stalled = (status = 200) => new Response(new ReadableStream({
   start(controller) { controller.enqueue(new Uint8Array(10).fill(32)) },
@@ -71,7 +86,7 @@ export function inspect() {
 
 export async function site(t, { browser, env = {}, web = () => new Response(null, { status: 503 }), patch = {} } = {}) {
   const calls = []
-  const names = ['index', 'sandbox', 'post', 'widget']
+  const names = ['index', 'sandbox', 'post', 'widget', 'reel']
   const sources = Object.fromEntries(names.map(name => [name + '.js', built(name + '.js').toString()]))
   sources['sandbox.js'] += inspect
   for (const [name, change] of Object.entries(patch)) sources[name] = change(sources[name])

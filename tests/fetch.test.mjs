@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { test } from 'node:test'
-import { fixture, site, sleep, stalled } from './site.mjs'
+import { fixture, reddit, site, sleep, stalled } from './site.mjs'
 
 const code = 'CmUv48DLvxd'
 const page = `<html><head>
@@ -55,6 +55,39 @@ test('every request says that it accepts any type', async t => {
   } })
   await read('/p/' + code)
   assert.deepEqual(accepted, ['*/*', '*/*'])
+})
+
+test('a Reddit video is joined with its sound and can be asked for in parts', async t => {
+  const { read } = await site(t, { web: reddit })
+  const ask = (range, method = 'GET') => read('/media/reddit/abc/0.mp4', range ? { Range: 'bytes=' + range } : {}, { method })
+  const { status, headers, body } = await ask()
+  const size = body.length
+  assert.deepEqual([status, headers.get('content-type'), headers.get('content-length')], [200, 'video/mp4', String(size)])
+  assert.ok(size > fixture('reddit/picture.mp4').length + fixture('reddit/sound.mp4').length - 1000)
+  for (const [from, to] of [[0, 0], [0, 99], [700, 1600], [5000, 5047], [9000, size - 1], [size - 1, size - 1]]) {
+    const part = await ask(from + '-' + to)
+    assert.deepEqual([part.status, part.headers.get('content-range')], [206, `bytes ${from}-${to}/${size}`])
+    assert.deepEqual(part.body, body.subarray(from, to + 1))
+  }
+  assert.deepEqual((await ask('6000-')).body, body.subarray(6000))
+  assert.deepEqual((await ask('-300')).body, body.subarray(-300))
+  assert.deepEqual((await ask('0-999999')).body, body)
+  const outside = await ask(size + '-')
+  assert.deepEqual([outside.status, outside.headers.get('content-range')], [416, 'bytes */' + size])
+  const head = await ask('', 'HEAD')
+  assert.deepEqual([head.status, head.headers.get('content-length'), head.body.length], [200, String(size), 0])
+})
+
+test('a Reddit video whose parts go missing never ends early without an error', async t => {
+  let asked = 0
+  const refused = await site(t, { web: (url, request) => url.pathname.endsWith('.mp4') && ++asked > 2 ? new Response(null, { status: 403 }) : reddit(url, request) })
+  assert.equal((await refused.read('/media/reddit/abc/0.mp4', {})).status, 503)
+  asked = 0
+  const cut = await site(t, { web: async (url, request) => {
+    const reply = await reddit(url, request)
+    return url.pathname.endsWith('.mp4') && ++asked > 2 ? new Response((await reply.arrayBuffer()).slice(0, 3000), { status: 206 }) : reply
+  } })
+  await assert.rejects(cut.read('/media/reddit/abc/0.mp4', {}))
 })
 
 test('a TikTok video passes through with the cookie its file server wants, whole or in parts', async t => {

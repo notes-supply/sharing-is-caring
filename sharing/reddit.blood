@@ -1,10 +1,45 @@
 namespace reddit
 
+priv const FOLDER: str = "https://v.redd.it/"
+priv const PAGE_BYTES: u64 = 256 * 1024
+priv const SOUND_BITS: u64 = 130_000
+priv const LASTING_S: u64 = 75 * 60
+pub const MOST_BYTES: u64 = 50 * 1024 * 1024
+priv const MOST_TELEGRAM_BYTES: u64 = 15 * 1024 * 1024
+
 // https://www.reddit.com/oembed needs /r/all/ in the address and names the real subreddit in its answer
-pub fn fetch(id: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
-    let post = "https://www.reddit.com/r/all/comments/$id/"
-    let about = web.text(web.Get { url: "https://www.reddit.com/oembed?url=$post" })?
-    content.Preview { story: story(about, id) ?? fail .Missing }
+// https://embed.reddit.com needs the name of any subreddit that exists
+pub fn fetch(id: str) -> content.Preview needs { web.Upstream, std.sys.Clock } fails { web.Refused } {
+    let about = web.Get { url: "https://www.reddit.com/oembed?url=https://www.reddit.com/r/all/comments/$id/" }
+    if id.contains("/comment/") { return content.Preview { story: story(web.text(about)?, id) ?? fail .Missing } }
+    let player: web.Read = .Between { start: "<shreddit-screenview-data data=\"", end: "</shreddit-player>", limit: PAGE_BYTES }
+    let page = web.Get { url: "https://embed.reddit.com/r/reddit/comments/$id/", ms: 1_800, read: player }
+    let (text, shown) = web.text_with(about, page)?
+    let found = content.Preview { story: story(text, id) ?? fail .Missing }
+    let .Some(name) = video(shown) else { return found.partial(shown == "") }
+    let item = packaged(shown, (std.sys.Clock.wall().ns / 1_000_000_000).to_u64())
+    if item.cuts.is_empty() {
+        let list = web.text(web.Get { url: "$FOLDER$name/DASHPlaylist.mpd", ms: 1_500 }) ?? ""
+        found = found.partial(list == "")
+        item = content.Media { image: item.image, ..listed(list, "$FOLDER$name/") }
+    }
+    item.video = item.cuts.get_cloned(item.fitting(MOST_BYTES) ?? 0).map { move cut => cut.url }
+    if item.image != "" || item.video.is_some() { found.story.media = [item] }
+    found
+}
+
+pub fn dress(link: links.Link, move preview: content.Preview, crawler: page.Crawler, origin: str) -> content.Preview needs { web.Film } {
+    let .Reddit(id) = link.post else { return preview }
+    if preview.story.media.is_empty() { return preview }
+    let folder = "$origin/media/reddit/$id/"
+    let item = preview.story.media[0].clone()
+    let is_telegram = crawler is .Telegram
+    let is_direct = origin == "" || is_telegram && item.sound == ""
+    let cut = item.fitting(if is_telegram { MOST_TELEGRAM_BYTES } else { MOST_BYTES })
+    item.video = cut.map { move i => if is_direct { item.cuts[i].url.clone() } else { "$folder$i.mp4" } }
+    if item.image == "" && web.Film.is_ready() { item.image = "${folder}0.jpg" }
+    preview.story.media = if item.image == "" && item.video.is_none() { [] } else { [item] }
+    preview
 }
 
 pub fn story(about: str, id: str) -> Option<content.Story> {
@@ -27,4 +62,70 @@ priv fn subreddit(html: str, id: str) -> Option<str> {
         if link.post == .Reddit("$id") && !name.eq_ignore_ascii_case("all") { return .Some("r/$name") }
     }
     .None
+}
+
+pub fn video(shown: str) -> Option<str> {
+    let facts = markup.decode_entities(words.cut(shown, "\"").0)
+    let post = json.at(std.json.Cursor.new(facts), ["post"])?
+    let is_open = json.text(post, ["type"]).is_some() && json.flag(post, ["nsfw"]) == .Some(false)
+    let name = json.text(post, ["url"])?.strip_prefix(FOLDER) ?? return .None
+    if is_open && name != "" && name.skip_bytes(0, std.text.is_ascii_alnum) == name.len() { .Some(name) } else { .None }
+}
+
+pub fn packaged(shown: str, now_s: u64) -> content.Media {
+    let item = content.Media { image: "" }
+    let at: u64 = 0
+    let tag = markup.next_tag(shown, mut at) ?? return item
+    while !tag.is("shreddit-player") { tag = markup.next_tag(shown, mut at) ?? return item }
+    item.image = web.cdn_url(tag.attr("poster") ?? "", ["redd.it"]) ?? ""
+    let facts = tag.attr("packaged-media-json") ?? return item
+    let clips = json.at(std.json.Cursor.new(facts), ["playbackMp4s"]) ?? return item
+    item.seconds = json.count(clips, ["duration"])
+    for clip in json.items(clips, ["permutations"], 10) {
+        let url = web.cdn_url(json.text(clip, ["source", "url"]) ?? "", ["packaged-media.redd.it"]) ?? continue
+        let until_s = std.num.parse_u64(links.query(words.cut(url, "?").1, "e") ?? "") ?? 0
+        if json.text(clip, ["source", "videoCodec"]) != .Some("H264") || until_s < now_s + LASTING_S { continue }
+        item.size = json.size(clip, ["source", "dimensions"])
+        item.add(url, json.count(clip, ["source", "bitrateBps"]) ?? 0, SOUND_BITS)
+    }
+    item
+}
+
+pub fn listed(list: str, folder: str) -> content.Media {
+    let sound_bits = if list.contains("codecs=\"mp4a") { SOUND_BITS } else { 0 }
+    let item = content.Media { image: "" }
+    let part = markup.Tag { name: "" }
+    let at: u64 = 0
+    while markup.next_tag(list, mut at) is .Some(tag) {
+        if tag.is("MPD") { item.seconds = seconds(tag.attr("mediaPresentationDuration") ?? "") }
+        if tag.is("Representation") { part = tag.clone() }
+        if !tag.is("BaseURL") { continue }
+        let url = web.cdn_url("$folder${words.trimmed(tag.text)}", ["v.redd.it"]) ?? continue
+        let codec = part.attr("codecs") ?? ""
+        if codec.starts_with("mp4a") {
+            item.sound = url
+            continue
+        }
+        if !codec.starts_with("avc1") { continue }
+        item.size = content.Size.checked(number(part, "width"), number(part, "height"))
+        item.add(url, number(part, "bandwidth") ?? 0, sound_bits)
+    }
+    item
+}
+
+priv fn number(tag: markup.Tag, key: str) -> Option<u64> { .Some(std.num.parse_u64(tag.attr(key)?) ?? return .None) }
+
+priv fn seconds(length: str) -> Option<u64> {
+    let rest = length.strip_prefix("PT") ?? return .None
+    let total: u64 = 0
+    for (unit, size) in [("H", 3_600u64), ("M", 60), ("S", 1)] {
+        let part = rest.split_once(unit) ?? continue
+        total = total.saturating_add((words.leading_number(part.before) ?? 0).saturating_mul(size))
+        rest = part.after
+    }
+    .Some(total)
+}
+
+priv fn content.Media.add(mut item: content.Media, url: str, bits: u64, sound_bits: u64) {
+    item.cuts.push(content.Cut { url: "$url", bytes: bits.saturating_add(sound_bits).saturating_mul((item.seconds ?? 0).saturating_add(1)) / 8 })
 }
