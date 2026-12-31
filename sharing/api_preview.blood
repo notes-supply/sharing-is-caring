@@ -9,6 +9,7 @@ priv fn previewed(v: Visit, call: Call, mut stale: Option<links.Post>) -> Answer
     let .Some(preview) = lookup(link.post, mut stale) else {
         fail trouble(404, "no_preview", "This post has no public preview right now.", "The link still works: $url")
     }
+    preview = reddit.dress(link, preview, .Preview, v.origin)
     let translations = translate.fetch(link, preview)
     let story = preview.story.clone()
     if preview.extra is .GitHub(details) { story.media.append_cloned(details.attached) }

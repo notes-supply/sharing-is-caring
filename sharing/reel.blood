@@ -1,0 +1,179 @@
+namespace reel
+
+priv const HEAD_BYTES: u64 = 16 * 1024
+priv const BOX: u64 = 8
+priv const TRACK_AT: u64 = 44
+priv const TRACK_BYTES: u64 = 4
+priv const REFERENCE: u64 = 12
+
+@derive(Copy, Eq, Show)
+pub struct Piece { pub source: u64, pub from: u64, pub bytes: u64 }
+
+@derive(Eq, Show)
+pub struct Reel {
+    pub head: Vec<u8>
+    pub sources: Vec<str> = []
+    pub pieces: Vec<Piece>
+}
+
+@derive(Copy)
+priv struct Span { from: u64, to: u64 }
+
+priv struct Track { start: u64, parts: Vec<u64>, listed_at: u64 }
+
+pub fn open(picture: str, sound: str) -> Reel needs { web.Upstream } fails { web.Refused } {
+    let replies = web.Upstream.send_all([web.Get.prefix(picture, HEAD_BYTES), web.Get.prefix(sound, HEAD_BYTES)])
+    let heard = replies.pop() ?? .Err(.Offline)
+    let seen = web.only(move replies)?
+    let reel = join(seen.body, web.only([heard])?.body) ?? fail .Invalid
+    Reel { sources: [picture.clone(), sound.clone()], ..reel }
+}
+
+// https://www.w3.org/TR/mse-byte-stream-format-isobmff/
+pub fn join(picture: [u8], sound: [u8]) -> Option<Reel> {
+    let (seen, heard) = (track(picture)?, track(sound)?)
+    let (film, score) = (inside(picture, "moov")?, inside(sound, "moov")?)
+    let voice = whole(score, "trak")?.to_vec()
+    let label = find(voice[BOX..], "tkhd")?.from + BOX
+    let is_timed = number(voice, label + 28)? != 0
+    if is_timed && number(whole(film, "mvhd")?, 20)? != number(whole(score, "mvhd")?, 20)? { return .None }
+    renumber(mut voice, label + 20)?
+    let defaults = whole(inside(score, "mvex")?, "trex")?.to_vec()
+    renumber(mut defaults, 12)?
+    let title = whole(film, "mvhd")?.to_vec()
+    let next = title.len() - 1
+    title[next] = 3
+    let head = whole(picture, "ftyp")?.to_vec()
+    head.push_bytes(box("moov", [
+        title, whole(film, "trak")?, voice, box("mvex", [inside(film, "mvex")?, defaults])
+    ]))
+    let sizes = together(seen.parts, heard.parts)
+    let score_index = if seen.parts.len() == heard.parts.len() { whole(sound, "sidx")?.to_vec() } else { [] }
+    if !score_index.is_empty() {
+        renumber(mut score_index, REFERENCE)?
+        score_index = index(score_index, heard.listed_at, sizes, 0)
+    }
+    head.push_bytes(index(whole(picture, "sidx")?, seen.listed_at, sizes, score_index.len()))
+    head.push_bytes(score_index)
+    let pieces: Vec<Piece> = [Piece { source: 0, from: 0, bytes: head.len() }]
+    let (picture_at, sound_at) = (seen.start, heard.start)
+    for i in 0..std.num.max(seen.parts.len(), heard.parts.len()) {
+        if seen.parts.get_cloned(i) is .Some(bytes) {
+            pieces.push(Piece { source: 1, from: picture_at, bytes })
+            picture_at += bytes
+        }
+        if heard.parts.get_cloned(i) is .Some(bytes) {
+            let rest = TRACK_AT + TRACK_BYTES
+            pieces.push(Piece { source: 2, from: sound_at, bytes: TRACK_AT })
+            pieces.push(Piece { source: 0, from: head.len(), bytes: TRACK_BYTES })
+            pieces.push(Piece { source: 2, from: sound_at + rest, bytes: bytes - rest })
+            sound_at += bytes
+        }
+    }
+    head.push_bytes([0, 0, 0, 2])
+    .Some(Reel { head, pieces })
+}
+
+pub fn Reel.length(reel: Reel) -> u64 {
+    let total: u64 = 0
+    for piece in reel.pieces { total += piece.bytes }
+    total
+}
+
+pub fn Reel.cut(move reel: Reel, from: u64, to: u64) -> Reel {
+    let kept: Vec<Piece> = []
+    let at: u64 = 0
+    for piece in reel.pieces {
+        let (first, last) = (std.num.max(from, at), std.num.min(to, at + piece.bytes))
+        if first < last { kept.push(Piece { from: piece.from + first - at, bytes: last - first, ..piece }) }
+        at += piece.bytes
+    }
+    Reel { pieces: kept, ..reel }
+}
+
+priv fn together(seen: [u64], heard: [u64]) -> Vec<u64> {
+    let sizes = seen.to_vec()
+    let last = sizes.len() - 1
+    for i in 0..heard.len() { sizes[std.num.min(i, last)] += heard[i] }
+    sizes
+}
+
+priv fn index(own: [u8], listed_at: u64, sizes: [u64], gap: u64) -> Vec<u8> {
+    let out = own.to_vec()
+    place(mut out, listed_at - 8, gap)
+    for i in 0..sizes.len() { place(mut out, listed_at + i * REFERENCE, sizes[i]) }
+    out
+}
+
+priv fn place(mut out: Vec<u8>, at: u64, value: u64) {
+    let bytes: Vec<u8> = []
+    bytes.push_u32_be(value.to_u32())
+    for i in 0..bytes.len() { out[at + i] = bytes[i] }
+}
+
+priv fn track(head: [u8]) -> Option<Track> {
+    let index = find(head, "sidx")?
+    let r = std.bytes.Reader.new(head[index.from + BOX..index.to])
+    let is_long = r.u8()? == 1
+    r.skip(11 + (if is_long { 8 } else { 4 }))?
+    let skipped = if is_long { r.u64_be()? } else { r.u32_be()?.to_u64() }
+    r.skip(2)?
+    let count = r.u16_be()?
+    let listed_at = BOX + r.pos()
+    let parts: Vec<u64> = []
+    for _ in 0..count {
+        let bytes = r.u32_be()?.to_u64()
+        if bytes <= TRACK_AT + TRACK_BYTES || bytes >= 0x8000_0000 { return .None }
+        parts.push(bytes)
+        r.skip(8)?
+    }
+    let start = index.to.checked_add(skipped) ?? return .None
+    if start > head.len() || head.len() - start < TRACK_AT + TRACK_BYTES { return .None }
+    let first = head[start..]
+    let is_movable = first[36..40] == b"tfhd" && first[43] % 2 == 0 && number(first, TRACK_AT)? == 1
+    if is_movable && !parts.is_empty() { .Some(Track { start, parts, listed_at }) } else { .None }
+}
+
+priv fn find(boxes: [u8], kind: str) -> Option<Span> {
+    let r = std.bytes.Reader.new(boxes)
+    loop {
+        let from = r.pos()
+        let bytes = r.u32_be()?.to_u64()
+        let is_wanted = std.bytes.eq(r.take(4)?, kind)
+        if bytes < BOX || bytes > boxes.len() - from { return .None }
+        if is_wanted { return .Some(Span { from, to: from + bytes }) }
+        r.skip(bytes - BOX)?
+    }
+}
+
+priv fn whole(boxes: [u8], kind: str) -> Option<[u8]> from { boxes } {
+    let span = find(boxes, kind)?
+    .Some(boxes[span.from..span.to])
+}
+
+priv fn inside(boxes: [u8], kind: str) -> Option<[u8]> from { boxes } {
+    let span = find(boxes, kind)?
+    .Some(boxes[span.from + BOX..span.to])
+}
+
+priv fn box(kind: str, parts: [[u8]]) -> Vec<u8> {
+    let bytes = BOX
+    for part in parts { bytes += part.len() }
+    let out: Vec<u8> = []
+    out.push_u32_be(bytes.to_u32())
+    out.push_bytes(kind)
+    for part in parts { out.push_bytes(part) }
+    out
+}
+
+priv fn number(bytes: [u8], at: u64) -> Option<u64> {
+    let r = std.bytes.Reader.new(bytes)
+    r.skip(at)?
+    .Some(r.u32_be()?.to_u64())
+}
+
+priv fn renumber(mut bytes: Vec<u8>, at: u64) -> Option<()> {
+    if number(bytes, at)? != 1 { return .None }
+    bytes[at + TRACK_BYTES - 1] = 2
+    .Some(())
+}

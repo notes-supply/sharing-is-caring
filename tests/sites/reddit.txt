@@ -1,6 +1,8 @@
 # a post shows its title and subreddit in every app and asks once
 web www.reddit.com/oembed
     {"title": "Post 173399", "html": "<a href=\"https://www.reddit.com/r/Physics/comments/173399/slug/\">post</a>"}
+web embed.reddit.com/r/reddit/comments/173399/
+    <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_173399&quot;,&quot;url&quot;:&quot;https://www.reddit.com/r/Physics/comments/173399/slug/&quot;,&quot;nsfw&quot;:false,&quot;type&quot;:&quot;text&quot;}}"></shreddit-screenview-data>
 click /rd/173399 -> https://www.reddit.com/comments/173399
 discord /rd/173399
     r/Physics
@@ -19,6 +21,8 @@ asks 1 www.reddit.com/oembed
 web www.reddit.com/r/comics/s/TjDGhcl22d -> 301 /r/comics/comments/15iyszj/slug/?share_id=1
 web www.reddit.com/oembed
     {"title": "Post 15iyszj", "html": "<a href=\"https://www.reddit.com/r/comics/comments/15iyszj/slug/\">post</a>"}
+web embed.reddit.com/r/reddit/comments/15iyszj/
+    <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_15iyszj&quot;,&quot;url&quot;:&quot;https://www.reddit.com/r/comics/comments/15iyszj/slug/&quot;,&quot;nsfw&quot;:false,&quot;type&quot;:&quot;text&quot;}}"></shreddit-screenview-data>
 link www.reddit.com/r/comics/s/TjDGhcl22d?share_id=1 -> /rd/15iyszj
 link /sv,es/www.reddit.com/r/comics/s/TjDGhcl22d -> /sv,es/rd/15iyszj
 click /www.reddit.com/r/comics/s/TjDGhcl22d?share_id=1 -> https://www.reddit.com/comments/15iyszj
@@ -44,3 +48,149 @@ discord /rd/123/comment/xyz -> https://www.reddit.com/comments/123/comment/xyz
 web www.reddit.com/oembed -> 403
 discord /rd/173399?utm_source=x -> https://www.reddit.com/comments/173399
 preview /rd/173399 -> 404
+
+# a video plays in every app from an address that lasts
+web www.reddit.com/oembed
+    {"title": "A clip", "html": "<a href=\"https://www.reddit.com/r/pics/comments/abc1/slug/\">post</a>"}
+web embed.reddit.com/r/reddit/comments/abc1/
+    <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_abc1&quot;,&quot;url&quot;:&quot;https://v.redd.it/abc&quot;,&quot;nsfw&quot;:false,&quot;type&quot;:&quot;video&quot;},&quot;subreddit&quot;:{&quot;name&quot;:&quot;pics&quot;}}"></shreddit-screenview-data>
+    <shreddit-player src="https://v.redd.it/abc/HLSPlaylist.m3u8?f=sd%2CsubsAll&amp;v=1" autoplay packaged-media-json="{&quot;playbackMp4s&quot;:{&quot;duration&quot;:21,&quot;permutations&quot;:[{&quot;source&quot;:{&quot;bitrateBps&quot;:224790,&quot;dimensions&quot;:{&quot;height&quot;:390,&quot;width&quot;:220},&quot;url&quot;:&quot;https://packaged-media.redd.it/abc/pb/m2-res_390p.mp4?m=DASHPlaylist.mpd&amp;v=1&amp;e=1798740000&amp;s=5a&quot;,&quot;videoCodec&quot;:&quot;H264&quot;}},{&quot;source&quot;:{&quot;bitrateBps&quot;:617410,&quot;dimensions&quot;:{&quot;height&quot;:638,&quot;width&quot;:360},&quot;url&quot;:&quot;https://packaged-media.redd.it/abc/pb/m2-res_638p.mp4?m=DASHPlaylist.mpd&amp;v=1&amp;e=1798740000&amp;s=5a&quot;,&quot;videoCodec&quot;:&quot;H264&quot;}},{&quot;source&quot;:{&quot;bitrateBps&quot;:9000000,&quot;dimensions&quot;:{&quot;height&quot;:1280,&quot;width&quot;:720},&quot;url&quot;:&quot;https://packaged-media.redd.it/abc/pb/m2-res_1280p.mp4?m=DASHPlaylist.mpd&amp;v=1&amp;e=1798740000&amp;s=5a&quot;,&quot;videoCodec&quot;:&quot;HEVC&quot;}}]} }" poster="https://external-preview.redd.it/a-v0-x.png?format=pjpg&amp;auto=webp&amp;s=ad"></shreddit-player>
+click /rd/abc1 -> https://www.reddit.com/comments/abc1
+discord /rd/abc1
+    og:image https://external-preview.redd.it/a-v0-x.png?format=pjpg&auto=webp&s=ad
+    og:video https://sharing.sh/media/reddit/abc1/1.mp4
+    r/pics
+    \nA clip\n[https://sharing.sh/media/reddit/abc1/1.mp4]
+slack /rd/abc1
+    og:title A clip
+    og:description 0:21 video
+    og:video https://sharing.sh/media/reddit/abc1/1.mp4
+telegram /rd/abc1
+    og:title r/pics
+    og:description A clip
+    og:video https://packaged-media.redd.it/abc/pb/m2-res_638p.mp4?m=DASHPlaylist.mpd&v=1&e=1798740000&s=5a
+image /media/reddit/abc1/1.mp4 -> https://packaged-media.redd.it/abc/pb/m2-res_638p.mp4?m=DASHPlaylist.mpd&v=1&e=1798740000&s=5a
+image /media/reddit/abc1/0.mp4 -> https://packaged-media.redd.it/abc/pb/m2-res_390p.mp4?m=DASHPlaylist.mpd&v=1&e=1798740000&s=5a
+image /media/reddit/abc1/7.mp4 -> https://packaged-media.redd.it/abc/pb/m2-res_638p.mp4?m=DASHPlaylist.mpd&v=1&e=1798740000&s=5a
+image /media/reddit/abc1/1.gif -> 404
+image /media/reddit/abc1/x.mp4 -> 404
+image /media/reddit/abc1/1/2.mp4 -> 404
+asks 1 www.reddit.com/oembed
+asks 1 embed.reddit.com/
+asks 0 v.redd.it/
+
+# a long video comes from its playlist, smaller for Telegram, and without sound if it cannot be joined
+web www.reddit.com/oembed
+    {"title": "A clip", "html": "<a href=\"https://www.reddit.com/r/pics/comments/abc2/slug/\">post</a>"}
+web embed.reddit.com/r/reddit/comments/abc2/
+    <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_abc2&quot;,&quot;url&quot;:&quot;https://v.redd.it/abc&quot;,&quot;nsfw&quot;:false,&quot;type&quot;:&quot;video&quot;},&quot;subreddit&quot;:{&quot;name&quot;:&quot;pics&quot;}}"></shreddit-screenview-data>
+    <shreddit-player src="https://v.redd.it/abc/HLSPlaylist.m3u8?f=sd%2CsubsAll&amp;v=1" autoplay poster="https://external-preview.redd.it/a-v0-x.png?format=pjpg&amp;auto=webp&amp;s=ad"></shreddit-player>
+web v.redd.it/abc/DASHPlaylist.mpd
+    <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" mediaPresentationDuration="PT2M58.199997S" type="static"><Period>
+    <Representation bandwidth="182552" codecs="avc1.4d401e" height="296" id="4" mimeType="video/mp4" width="220"><BaseURL>CMAF_220.mp4</BaseURL></Representation>
+    <Representation bandwidth="651110" codecs="avc1.4d401e" height="484" id="4" mimeType="video/mp4" width="360"><BaseURL>CMAF_360.mp4</BaseURL></Representation>
+    <Representation bandwidth="1085614" codecs="avc1.4d401e" height="646" id="4" mimeType="video/mp4" width="480"><BaseURL>CMAF_480.mp4</BaseURL></Representation>
+    <Representation bandwidth="2300000" codecs="avc1.4d401e" height="968" id="4" mimeType="video/mp4" width="720"><BaseURL>CMAF_720.mp4</BaseURL></Representation>
+    <Representation audioSamplingRate="48000" bandwidth="66560" codecs="mp4a.40.2" id="8" mimeType="audio/mp4"><BaseURL>CMAF_AUDIO_64.mp4</BaseURL></Representation>
+    <Representation audioSamplingRate="48000" bandwidth="133120" codecs="mp4a.40.2" id="8" mimeType="audio/mp4"><BaseURL>CMAF_AUDIO_128.mp4</BaseURL></Representation>
+    </Period></MPD>
+web v.redd.it/abc/CMAF_480.mp4
+    not a video
+web v.redd.it/abc/CMAF_AUDIO_128.mp4
+    not a sound
+discord /rd/abc2
+    og:image https://external-preview.redd.it/a-v0-x.png?format=pjpg&auto=webp&s=ad
+    [https://sharing.sh/media/reddit/abc2/2.mp4]
+telegram /rd/abc2
+    og:video https://sharing.sh/media/reddit/abc2/0.mp4
+slack /rd/abc2
+    2:58 video
+image /media/reddit/abc2/2.mp4 -> https://v.redd.it/abc/CMAF_480.mp4
+asks 1 v.redd.it/abc/DASHPlaylist.mpd
+
+# a video without sound is played as it is, also when its packaged files are about to end
+web www.reddit.com/oembed
+    {"title": "A clip", "html": "<a href=\"https://www.reddit.com/r/pics/comments/abc3/slug/\">post</a>"}
+web embed.reddit.com/r/reddit/comments/abc3/
+    <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_abc3&quot;,&quot;url&quot;:&quot;https://v.redd.it/abc&quot;,&quot;nsfw&quot;:false,&quot;type&quot;:&quot;gif&quot;},&quot;subreddit&quot;:{&quot;name&quot;:&quot;pics&quot;}}"></shreddit-screenview-data>
+    <shreddit-player src="https://v.redd.it/abc/HLSPlaylist.m3u8?f=sd%2CsubsAll&amp;v=1" autoplay packaged-media-json="{&quot;playbackMp4s&quot;:{&quot;duration&quot;:21,&quot;permutations&quot;:[{&quot;source&quot;:{&quot;bitrateBps&quot;:617410,&quot;dimensions&quot;:{&quot;height&quot;:638,&quot;width&quot;:360},&quot;url&quot;:&quot;https://packaged-media.redd.it/abc/pb/m2-res_638p.mp4?m=DASHPlaylist.mpd&amp;v=1&amp;e=60&amp;s=5a&quot;,&quot;videoCodec&quot;:&quot;H264&quot;}}]} }" poster="https://external-preview.redd.it/a-v0-x.png?format=pjpg&amp;auto=webp&amp;s=ad"></shreddit-player>
+web v.redd.it/abc/DASHPlaylist.mpd
+    <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" mediaPresentationDuration="PT9S" type="static"><Period>
+    <Representation bandwidth="182552" codecs="avc1.4d401e" height="296" id="4" mimeType="video/mp4" width="220"><BaseURL>CMAF_220.mp4</BaseURL></Representation>
+    <Representation bandwidth="651110" codecs="avc1.4d401e" height="484" id="4" mimeType="video/mp4" width="360"><BaseURL>CMAF_360.mp4</BaseURL></Representation>
+    <Representation bandwidth="1085614" codecs="avc1.4d401e" height="646" id="4" mimeType="video/mp4" width="480"><BaseURL>CMAF_480.mp4</BaseURL></Representation>
+    <Representation bandwidth="2300000" codecs="avc1.4d401e" height="968" id="4" mimeType="video/mp4" width="720"><BaseURL>CMAF_720.mp4</BaseURL></Representation>
+    </Period></MPD>
+discord /rd/abc3
+    [https://sharing.sh/media/reddit/abc3/3.mp4]
+image /media/reddit/abc3/3.mp4 -> https://v.redd.it/abc/CMAF_720.mp4
+
+# a crosspost plays the video of the original and shows a frame of it
+web www.reddit.com/oembed
+    {"title": "A clip", "html": "<a href=\"https://www.reddit.com/r/crossposting/comments/abc4/slug/\">post</a>"}
+web embed.reddit.com/r/reddit/comments/abc4/
+    <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_abc4&quot;,&quot;url&quot;:&quot;https://v.redd.it/abc&quot;,&quot;nsfw&quot;:false,&quot;type&quot;:&quot;crosspost&quot;},&quot;subreddit&quot;:{&quot;name&quot;:&quot;pics&quot;}}"></shreddit-screenview-data>
+    <a id="embed-title">A clip</a>
+web v.redd.it/abc/DASHPlaylist.mpd
+    <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" mediaPresentationDuration="PT0H20M2S" type="static"><Period>
+    <Representation bandwidth="182552" codecs="avc1.4d401e" height="296" id="4" mimeType="video/mp4" width="220"><BaseURL>CMAF_220.mp4</BaseURL></Representation>
+    <Representation bandwidth="651110" codecs="avc1.4d401e" height="484" id="4" mimeType="video/mp4" width="360"><BaseURL>CMAF_360.mp4</BaseURL></Representation>
+    <Representation bandwidth="1085614" codecs="avc1.4d401e" height="646" id="4" mimeType="video/mp4" width="480"><BaseURL>CMAF_480.mp4</BaseURL></Representation>
+    <Representation bandwidth="2300000" codecs="avc1.4d401e" height="968" id="4" mimeType="video/mp4" width="720"><BaseURL>CMAF_720.mp4</BaseURL></Representation>
+    <Representation audioSamplingRate="48000" bandwidth="66560" codecs="mp4a.40.2" id="8" mimeType="audio/mp4"><BaseURL>CMAF_AUDIO_64.mp4</BaseURL></Representation>
+    <Representation audioSamplingRate="48000" bandwidth="133120" codecs="mp4a.40.2" id="8" mimeType="audio/mp4"><BaseURL>CMAF_AUDIO_128.mp4</BaseURL></Representation>
+    </Period></MPD>
+web v.redd.it/abc/CMAF_220.mp4
+    clip
+discord /rd/abc4
+    og:image https://sharing.sh/media/reddit/abc4/0.jpg
+    og:video https://sharing.sh/media/reddit/abc4/
+    r/crossposting
+image /media/reddit/abc4/0.jpg -> 960 wide at 5s
+
+# a gallery keeps its title only
+web www.reddit.com/oembed
+    {"title": "A clip", "html": "<a href=\"https://www.reddit.com/r/pics/comments/abc5/slug/\">post</a>"}
+web embed.reddit.com/r/reddit/comments/abc5/
+    <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_abc5&quot;,&quot;url&quot;:&quot;https://www.reddit.com/gallery/abc5&quot;,&quot;nsfw&quot;:false,&quot;type&quot;:&quot;gallery&quot;},&quot;subreddit&quot;:{&quot;name&quot;:&quot;pics&quot;}}"></shreddit-screenview-data>
+    <gallery-carousel></gallery-carousel>
+discord /rd/abc5
+    \nA clip
+    !og:video
+    !og:image
+
+# a deleted video is not shown
+web www.reddit.com/oembed
+    {"title": "A clip", "html": "<a href=\"https://www.reddit.com/r/pics/comments/abc6/slug/\">post</a>"}
+web embed.reddit.com/r/reddit/comments/abc6/
+    <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_abc6&quot;,&quot;url&quot;:&quot;https://v.redd.it/abc&quot;,&quot;nsfw&quot;:false},&quot;subreddit&quot;:{&quot;name&quot;:&quot;pics&quot;}}"></shreddit-screenview-data>
+    <p>This post has been deleted, but comments are still viewable.</p>
+discord /rd/abc6
+    \nA clip
+    !og:video
+asks 0 v.redd.it/
+
+# a video for adults keeps its title only
+web www.reddit.com/oembed
+    {"title": "A clip", "html": "<a href=\"https://www.reddit.com/r/pics/comments/abc7/slug/\">post</a>"}
+web embed.reddit.com/r/reddit/comments/abc7/
+    <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_abc7&quot;,&quot;url&quot;:&quot;https://v.redd.it/abc&quot;,&quot;nsfw&quot;:true,&quot;type&quot;:&quot;video&quot;},&quot;subreddit&quot;:{&quot;name&quot;:&quot;pics&quot;}}"></shreddit-screenview-data>
+    <shreddit-player src="https://v.redd.it/abc/HLSPlaylist.m3u8?f=sd%2CsubsAll&amp;v=1" autoplay packaged-media-json="{&quot;playbackMp4s&quot;:{&quot;duration&quot;:21,&quot;permutations&quot;:[{&quot;source&quot;:{&quot;bitrateBps&quot;:617410,&quot;dimensions&quot;:{&quot;height&quot;:638,&quot;width&quot;:360},&quot;url&quot;:&quot;https://packaged-media.redd.it/abc/pb/m2-res_638p.mp4?m=DASHPlaylist.mpd&amp;v=1&amp;e=1798740000&amp;s=5a&quot;,&quot;videoCodec&quot;:&quot;H264&quot;}}]} }" poster="https://external-preview.redd.it/a-v0-x.png?format=pjpg&amp;auto=webp&amp;s=ad"></shreddit-player>
+discord /rd/abc7
+    \nA clip
+    !og:video
+    !og:image
+image /media/reddit/abc7/0.mp4 -> 404
+
+# without the page a post keeps its title and is looked up again
+web www.reddit.com/oembed
+    {"title": "A clip", "html": "<a href=\"https://www.reddit.com/r/pics/comments/abc8/slug/\">post</a>"}
+web embed.reddit.com/r/reddit/comments/abc8/ once -> 403
+web embed.reddit.com/r/reddit/comments/abc8/
+    <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_abc8&quot;,&quot;url&quot;:&quot;https://v.redd.it/abc&quot;,&quot;nsfw&quot;:false,&quot;type&quot;:&quot;video&quot;},&quot;subreddit&quot;:{&quot;name&quot;:&quot;pics&quot;}}"></shreddit-screenview-data>
+    <shreddit-player src="https://v.redd.it/abc/HLSPlaylist.m3u8?f=sd%2CsubsAll&amp;v=1" autoplay packaged-media-json="{&quot;playbackMp4s&quot;:{&quot;duration&quot;:21,&quot;permutations&quot;:[{&quot;source&quot;:{&quot;bitrateBps&quot;:617410,&quot;dimensions&quot;:{&quot;height&quot;:638,&quot;width&quot;:360},&quot;url&quot;:&quot;https://packaged-media.redd.it/abc/pb/m2-res_638p.mp4?m=DASHPlaylist.mpd&amp;v=1&amp;e=1798740000&amp;s=5a&quot;,&quot;videoCodec&quot;:&quot;H264&quot;}}]} }" poster="https://external-preview.redd.it/a-v0-x.png?format=pjpg&amp;auto=webp&amp;s=ad"></shreddit-player>
+discord /rd/abc8
+    \nA clip
+    !og:video
+discord /rd/abc8
+    og:video https://sharing.sh/media/reddit/abc8/0.mp4

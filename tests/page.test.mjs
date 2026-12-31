@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { browser, host, until } from './browser.mjs'
-import { sleep } from './site.mjs'
+import { reddit, site as worker, sleep } from './site.mjs'
 
 const assets = fileURLToPath(new URL('../assets', import.meta.url))
 const broken = "export default 'AAAA'"
@@ -26,6 +26,21 @@ async function visitor(t, changed = {}) {
   const shows = (code, wanted) => until(async () => await tab.run(code) === wanted)
   return { site, ...tab, shows }
 }
+
+test('a Reddit video joined from picture and sound plays both and can be searched', async t => {
+  const { body } = await (await worker(t, { web: reddit })).read('/media/reddit/abc/0.mp4', {})
+  const { run } = await visitor(t, { 'film.mp4': body })
+  const seen = await run(`(async () => {
+    const film = Object.assign(document.createElement('video'), { src: '/film.mp4', muted: true })
+    document.body.append(film)
+    await film.play()
+    film.currentTime = 4.5
+    await new Promise(resolve => film.addEventListener('seeked', resolve, { once: true }))
+    while (film.currentTime < 4.8) await new Promise(resolve => setTimeout(resolve, 50))
+    return [film.videoWidth, film.videoHeight, Math.round(film.duration), film.webkitAudioDecodedByteCount > 0, film.webkitVideoDecodedByteCount > 0]
+  })()`)
+  assert.deepEqual(seen, [96, 128, 6, true, true])
+})
 
 test('the builder picks lines and languages, copies and shows a preview', async t => {
   const card = '<div class="choice"><input type="radio" name="format" checked><input type="radio" name="format" value="other"></div>'

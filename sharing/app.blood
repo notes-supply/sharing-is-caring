@@ -9,6 +9,7 @@ pub struct Visit {
     pub agent: str
     pub accept: str = ""
     pub kind: str = ""
+    pub range: str = ""
     pub body: Vec<u8> = []
 }
 
@@ -17,6 +18,7 @@ pub struct Answer {
     pub headers: Vec<(str, str)> = []
     pub body: Vec<u8> = []
     pub stale: Option<links.Post> = .None
+    pub reel: Option<reel.Reel> = .None
 }
 
 priv const CARD_S: u64 = 60
@@ -78,6 +80,9 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
     if (try route.strip_prefix("/media/instagram/")) is .Ok(file) {
         return attachment(file, mut stale) ?? plain(404, "Media unavailable.")
     }
+    if (try route.strip_prefix("/media/reddit/")) is .Ok(file) {
+        return footage(v, file, mut stale) ?? plain(404, "Media unavailable.")
+    }
     if (try route.strip_prefix("/media/wiki/")) is .Ok(file) {
         return drawing(file) ?? plain(404, "Media unavailable.")
     }
@@ -103,7 +108,7 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
         return if posted { plain(404, "Preview unavailable.") } else { go(link.into_destination(v.agent), FORGET) }
     }
     if crawler is .Telegram { if playable(link, preview.story) is .Some(video) { return go(video, FORGET) } }
-    preview = x.dress(link, preview, crawler, v.origin)
+    preview = reddit.dress(link, x.dress(link, preview, crawler, v.origin), crawler, v.origin)
     let translations = translate.fetch(link, preview)
     let shown = page.render(page.Reading { link, origin: v.origin.clone(), crawler, translations }, preview)
     let is_window = posted && v.accept.contains("text/html")
@@ -151,14 +156,57 @@ priv fn frame(file: str, mut stale: Option<links.Post>) -> Option<Answer> needs 
     let link = links.Link.parse("/x/${path.before}") ?? return .None
     if link.post != links.Post.X(path.before) { return .None }
     let item = x.clip(lookup(link.post, mut stale)?, name.before)?
-    let is_gif = name.after == "gif"
-    let saved = web.Cache.get("films", file) ?? {
+    .Some(shot(file, item, name.after == "gif") ?? go(item.image, FORGET))
+}
+
+priv fn shot(key: str, item: content.Media, is_gif: bool = false) -> Option<Answer> needs { Outside } {
+    let saved = web.Cache.get("films", key) ?? {
         let made = if is_gif { try x.gif(item) } else { try x.still(item) }
-        let .Ok(body) = made else { return .Some(go(item.image, FORGET)) }
-        web.Cache.put("films", file, body, FILM_S)
+        let .Ok(body) = made else { return .None }
+        web.Cache.put("films", key, body, FILM_S)
         web.Saved { body, ttl_s: FILM_S }
     }
     .Some(drawn(if is_gif { "image/gif" } else { "image/jpeg" }, saved))
+}
+
+priv fn footage(v: Visit, file: str, mut stale: Option<links.Post>) -> Option<Answer> needs { Outside } {
+    let path = file.split_once("/") ?? return .None
+    let name = path.after.split_once(".") ?? return .None
+    let link = links.Link.parse("/rd/${path.before}") ?? return .None
+    if link.post != links.Post.Reddit(path.before) { return .None }
+    let item = lookup(link.post, mut stale)?.story.media.get_cloned(0)?
+    if path.after == "0.jpg" { return shot("reddit/$file", item) }
+    if name.after != "mp4" { return .None }
+    let wanted = std.num.parse_u64(name.before) ?? return .None
+    let cut = item.cuts.get_cloned(std.num.min(wanted, item.cuts.len().saturating_sub(1)))?
+    if item.sound == "" || !web.Film.is_ready() { return .Some(go(cut.url, FORGET)) }
+    let .Ok(reel) = try reel.open(cut.url, item.sound) else { return .Some(go(cut.url, FORGET)) }
+    .Some(played(v, reel))
+}
+
+priv fn played(v: Visit, move reel: reel.Reel) -> Answer {
+    let length = reel.length()
+    let headers: Vec<(str, str)> = [("Content-Type", "video/mp4"), ("Accept-Ranges", "bytes"), ("Cache-Control", "public, max-age=$FILM_S")]
+    let (from, to) = asked(v.range, length)
+    if from >= to {
+        headers.push(("Content-Range", "bytes */$length"))
+        return Answer { status: 416, headers }
+    }
+    if v.range != "" { headers.push(("Content-Range", "bytes $from-${to - 1}/$length")) }
+    let status: u16 = if v.range == "" { 200 } else { 206 }
+    if v.method == "HEAD" {
+        headers.push(("Content-Length", "${to - from}"))
+        return Answer { status, headers }
+    }
+    Answer { status, headers, reel: .Some(reel.cut(from, to)) }
+}
+
+priv fn asked(range: str, length: u64) -> (u64, u64) {
+    let (first, last) = words.cut(range.strip_prefix("bytes=") ?? return (0, length), "-")
+    let start: Option<u64> = try std.num.parse_u64(first)
+    let end: Option<u64> = try std.num.parse_u64(last)
+    let .Some(from) = start else { return (length.saturating_sub(end ?? length), length) }
+    (from, std.num.min((end ?? length).saturating_add(1), length))
 }
 
 priv fn drawing(file: str) -> Option<Answer> needs { Outside } {
