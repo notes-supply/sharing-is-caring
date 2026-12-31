@@ -39,13 +39,15 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
         media = quote.story.media.clone()
     }
     let length = if is_slack { page.slack.video_length(media) } else { "" }
-    let stats = words.dotted([length, page.counts_line(post.link.post, story.counts, is_slack), story.age.clone()])
+    let counts = page.counts_line(post.link.post, story.counts, is_slack)
+    let stats = words.dotted([length, counts, page.account_line(post.extra, is_slack), story.age.clone()])
     let budget = if is_slack { SLACK_DESCRIPTION_BYTES } else { DESCRIPTION_BYTES }
     let room = budget.saturating_sub(stats.len() + 2)
     let above = context(post.story, post.reply_to, room / 3)
     let own = post.text(if above == "" { room } else { room.saturating_sub(above.len() + 2) })
     let text = words.joined([own.clone(), above], "\n\n")
     let (title, site) = post.headline(r.crawler, own)
+    let has_face = post.extra is .Profile(_) && story.avatar.is_some()
     let is_cut = is_slack && title.char_count() > page.slack.LINE_CHARS
     let document = page.Document {
         site
@@ -53,8 +55,8 @@ pub fn render(r: page.Reading, preview: content.Preview) -> str {
         title
         accent: post.accent
         player: page.player.tags(post.link, preview.extra)
-        media
-        avatar: if is_slack && story.avatar is .Some(url) { .Some((url.clone(), author(story))) } else { .None }
+        media: if has_face { [] } else { media }
+        avatar: if (is_slack || has_face) && story.avatar is .Some(url) { .Some((url.clone(), author(story))) } else { .None }
         component: if is_player || !r.crawler.is_discord() { .None } else { page.discord.component(post, r.origin) }
         extra: page.discord.track_message(post).map { move message => ("discord_message", std.json.encode(message)) }
     }
@@ -119,7 +121,7 @@ priv fn Post.headline(post: Post, crawler: page.Crawler, text: str) -> (str, str
     let limit = if crawler is .Slack { SLACK_TITLE_BYTES } else { TITLE_BYTES }
     if post.link.post is .YouTube(_) { return (page.player.title(post, limit, crawler.is_discord()), site) }
     if has_title { return (words.excerpt(story.title, limit, 1), source) }
-    if crawler is .Slack {
+    if crawler is .Slack && !(post.extra is .Profile(_)) {
         let is_repost = post.extra is .Quoted(quote) && quote.repost
         let title = words.excerpt(page.slack.headline(post, text), limit, 1)
         let byline = words.dotted([page.slack.byline(story), site])
@@ -135,7 +137,7 @@ priv fn accent(post: links.Post) -> u32 {
         .HuggingFace(_, _) => 0xffcf55,
         .Shared(.Artifact, _) | .Shared(.PublishedArtifact, _) => 0xd97757,
         .Shared(_, _) => 0x10a37f,
-        .X(_) => 0x1d9bf0,
+        .X(_) | .XProfile(_) => 0x1d9bf0,
         .YouTube(_) | .YouTubePost(_) => 0xff0033,
         .Instagram(_) => 0xe1306c,
         .Bluesky { .. } => 0x1185fe,

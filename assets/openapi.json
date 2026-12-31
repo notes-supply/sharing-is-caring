@@ -922,6 +922,32 @@
                 "type": "object",
                 "description": "A SoundCloud track, album or playlist."
               },
+              "profile": {
+                "type": "object",
+                "description": "An X profile. `title` has the name, `text` the bio, `avatar` the picture and `media` the banner.",
+                "properties": {
+                  "followers": {
+                    "type": ["integer", "null"],
+                    "minimum": 0
+                  },
+                  "following": {
+                    "type": ["integer", "null"],
+                    "minimum": 0
+                  },
+                  "posts": {
+                    "type": ["integer", "null"],
+                    "minimum": 0
+                  },
+                  "joined": {
+                    "type": "string",
+                    "description": "Month and year, such as `March 2006`."
+                  },
+                  "location": {
+                    "type": "string",
+                    "description": "As the owner wrote it. Often empty."
+                  }
+                }
+              },
               "wiki": {
                 "type": "object",
                 "description": "A page of Wikipedia or another wiki: the section or quote shown, a short summary, facts, links and the place on the map."

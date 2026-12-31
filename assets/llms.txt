@@ -8,7 +8,7 @@ For HTTP clients, send the URL as the text body of `POST https://sharing.sh/api/
 
 The answer is the complete short link. For example, `https://x.com/jack/status/20?s=19` returns `https://sharing.sh/x/jack/20`. Share it as a plain URL. Following it will redirect you to X. Send up to 25 URLs, one per line, to shorten a list.
 
-To read a post, use `GET https://sharing.sh/api/preview?url=...`. The JSON has `title`, `byline`, `text`, `published`, `media` and `counts`, and `github`, `hub`, `music`, `wiki` or `research` where they apply.
+To read a post, use `GET https://sharing.sh/api/preview?url=...`. The JSON has `title`, `byline`, `text`, `published`, `media` and `counts`, and `github`, `hub`, `music`, `profile`, `wiki` or `research` where they apply.
 
 For YouTube, keep the timestamp in the returned path. For example, `https://youtu.be/jNQXAC9IVRw?t=5` becomes `https://sharing.sh/jNQXAC9IVRw?t=5`. Share the complete URL as plain text so Discord can show the player.
 

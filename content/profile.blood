@@ -1,0 +1,10 @@
+namespace content
+
+@derive(bind.Pack, std.Json, Eq, Show, Default)
+pub struct Profile {
+    pub followers: Option<u64> = .None
+    pub following: Option<u64> = .None
+    pub posts: Option<u64> = .None
+    pub joined: str = ""
+    pub location: str = ""
+}

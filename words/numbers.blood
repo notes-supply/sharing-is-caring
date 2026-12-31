@@ -28,5 +28,5 @@ pub fn compact(n: u64) -> str {
 
 pub fn counted(n: u64, unit: str, short: bool = true) -> str {
     let number = if short { compact(n) } else { exact(n) }
-    if n == 1 { "$number $unit" } else if unit == "reply" { "$number replies" } else { "$number ${unit}s" }
+    if n == 1 || unit == "following" { "$number $unit" } else if unit == "reply" { "$number replies" } else { "$number ${unit}s" }
 }

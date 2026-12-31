@@ -150,7 +150,7 @@ test "unknown and malformed links are rejected" {
         "/user/status/2/photo/5"
         "/x/name/12/v0"
         "/x/name/12/p5"
-        "/x/notanid"
+        "/x/not-an-id"
         "/x/name/12/p2/extra"
         "https://x.com/jack/status/20/photo/1/extra"
         "/b/unknown/abc"

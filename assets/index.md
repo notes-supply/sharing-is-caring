@@ -34,6 +34,7 @@ A link has `url`, `original`, `site`, `languages` and `preview`, the address tha
 | Original URL | Path of the short link |
 | --- | --- |
 | `https://x.com/jack/status/20?s=19` | `/x/jack/20` |
+| `https://x.com/jack?s=21` | `/x/jack` |
 | `https://www.instagram.com/p/CmUv48DLvxd/?img_index=2` | `/p/CmUv48DLvxd?i=2` |
 | `https://www.tiktok.com/@scout2015/video/6718335390845095173` | `/tt/scout2015/6718335390845095173` |
 | `https://youtu.be/jNQXAC9IVRw?t=1m5s` | `/jNQXAC9IVRw?t=65` |
@@ -87,7 +88,7 @@ Sharing.sh fits each Discord card into 3,000 bytes including formatting and link
 curl 'https://sharing.sh/api/preview?url=https://x.com/jack/status/20'
 ```
 
-The answer has the post itself: `title`, `byline`, `avatar`, `text`, `published`, `media`, `counts` and an `image` to show. GitHub adds `github`, Hugging Face `hub`, SoundCloud `music` and papers `research`. `component` is the preview as Discord shows it, or an approximation with the thumbnail for YouTube players. The answer is HTTP 404 when there is no public preview. The link still works.
+The answer has the post itself: `title`, `byline`, `avatar`, `text`, `published`, `media`, `counts` and an `image` to show. GitHub adds `github`, Hugging Face `hub`, SoundCloud `music`, X profiles `profile` and papers `research`. `component` is the preview as Discord shows it, or an approximation with the thumbnail for YouTube players. The answer is HTTP 404 when there is no public preview. The link still works.
 
 For the nine sources above, read `research.abstract`, `research.authors` and `research.citation` for the original record before the card size limit applies. Each entry in `research.resources` is a pair containing a label and a URL. Missing values can be empty strings or arrays.
 

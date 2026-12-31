@@ -2,6 +2,44 @@
 click /x.com/jack/status/20?ref=discard -> https://x.com/jack/status/20
 click /sv,es/x/20 -> https://x.com/i/status/20
 
+# a profile shows its bio, both pictures and the numbers
+web x.com/sam
+    <head><meta property="og:url" content="https://x.com/Sam"><meta property="og:title" content="Sam Lake (@Sam) on X"><meta name="twitter:image" content="https://pbs.twimg.com/profile_banners/1/2"><meta name="twitter:data2" content="March 2006"><meta property="og:image" content="https://pbs.twimg.com/profile_images/1/sam_400x400.jpg"></head>
+    <script>l={avatarUrl:"https://pbs.twimg.com/profile_images/1/sam_normal.jpg",description:"I walk.\nMore: https://t.co/walks",followers:12441615,following:3,location:"By_the *lake*",name:"Sam Lake",profileStatus:"Available",screenName:"Sam",tweets:31393,verifiedType:null}</script>
+web t.co/walks -> 301 https://example.org/walks
+link https://x.com/Sam?s=21 -> /x/Sam
+click /x/Sam -> https://x.com/Sam
+click /x.com/Sam?s=21 -> https://x.com/Sam
+discord /x/Sam
+    accent #1d9bf0\n## [Sam Lake](https://x.com/Sam)\n-# @Sam · X\nI walk.\nMore: <https://example.org/walks>\n[https://pbs.twimg.com/profile_images/1/sam_400x400.jpg]\n[https://pbs.twimg.com/profile_banners/1/2]\n-# 12.4M followers · 3 following · 31.4K posts · By\\_the \\*lake\\* · Joined March 2006
+slack /x/Sam
+    og:title Sam Lake (@Sam)
+    og:site_name X
+    og:description I walk.\nMore: https://example.org/walks\n\n12.4M followers · 3 following · 31.4K posts · By_the *lake* · Joined March 2006
+    og:image https://pbs.twimg.com/profile_images/1/sam_400x400.jpg
+    twitter:card summary
+    !profile_banners
+telegram,twitter /x/Sam
+    og:title Sam Lake (@Sam)
+    og:description I walk.\nMore: https://example.org/walks\n\n12,441,615 followers · 3 following · 31,393 posts · By_the *lake* · Joined March 2006
+    og:image https://pbs.twimg.com/profile_images/1/sam_400x400.jpg
+    !profile_banners
+asks 1 x.com/sam
+
+# a profile without a picture of its own shows the banner instead
+web x.com/sam
+    <head><meta property="og:url" content="https://x.com/sam"><meta property="og:title" content="Sam (@sam) on X"><meta name="twitter:image" content="https://pbs.twimg.com/profile_banners/1/2"><meta property="og:image" content="https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png"></head>
+telegram /x/sam
+    og:image https://pbs.twimg.com/profile_banners/1/2
+    !default_profile
+
+# a suspended or unknown account leads to X without a preview
+web x.com/sam
+    <head><meta property="og:title" content="X"></head><script>l={description:null,followers:null,name:null,profileStatus:"Unavailable",screenName:null}</script>
+web x.com/kit -> 404
+discord /x/sam -> https://x.com/sam
+discord /x/kit -> https://x.com/kit
+
 # a video shows its author, text, description and counts
 tweet
     {

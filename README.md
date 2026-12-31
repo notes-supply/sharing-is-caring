@@ -16,6 +16,7 @@ The shortener runs in your browser. It strips tracking parameters like `si`, `s`
 | --- | --- |
 | `https://youtu.be/jNQXAC9IVRw?si=abc&t=5s` | [sharing.sh/jNQXAC9IVRw?t=5](https://sharing.sh/jNQXAC9IVRw?t=5) |
 | `https://x.com/jack/status/20?s=19` | [sharing.sh/x/jack/20](https://sharing.sh/x/jack/20) |
+| `https://x.com/jack?s=21` | [sharing.sh/x/jack](https://sharing.sh/x/jack) |
 | `https://www.instagram.com/p/CmUv48DLvxd/?igsh=abc&img_index=2` | [sharing.sh/p/CmUv48DLvxd?i=2](https://sharing.sh/p/CmUv48DLvxd?i=2) |
 | `https://www.tiktok.com/@scout2015/video/6718335390845095173?_r=1` | [sharing.sh/tt/scout2015/6718335390845095173](https://sharing.sh/tt/scout2015/6718335390845095173) |
 | `https://bsky.app/profile/bsky.app/post/3n4dna47nzk2g` | [sharing.sh/b/bsky.app/3n4dna47nzk2g](https://sharing.sh/b/bsky.app/3n4dna47nzk2g) |

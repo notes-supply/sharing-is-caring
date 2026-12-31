@@ -5,6 +5,7 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 | Source | Example path | What Discord shows |
 | --- | --- | --- |
 | X | `/x/jack/20` | Post text, the post it replies to, quotes, photos, videos and link cards |
+| X profiles | `/x/jack` | Name, bio, picture and banner, followers, posts, location and when the account was opened |
 | Instagram | `/p/CmUv48DLvxd?i=2` | The caption and the second slide of a carousel |
 | Instagram Reels | `/r/Dg4LBFxBQFx` | A video if Instagram supplies one, otherwise a thumbnail |
 | TikTok | `/tt/scout2015/6718335390845095173` | The caption, public counts and the video, or the photos in a photo post |
@@ -23,6 +24,8 @@ A reply on X or Bluesky shows the start of the post it answers above it, with it
 Sometimes the other post is not available: it was deleted, it is private, or only X's public pages could be read, as on a standalone server. X then still tells who the reply goes to. Bluesky does not, so the preview says **another post**.
 
 When X includes a quoted post or repost, Discord shows its author, text and media below the post you shared. Each author links to their own post. Counts belong to the post you shared. A second nested quote or an unavailable post stays a link when X supplies its ID.
+
+An X profile leads with the name in every app. Discord shows the banner as well, other apps only the picture. A private account shows what X shows everyone: the name, the bio and the numbers. Tabs such as `/jack/media` have no short link.
 
 ## Google
 
@@ -184,7 +187,7 @@ Galleries and pictures show their title only. So do videos marked as adult conte
 
 ## Where the data comes from
 
-- **X** supplies the post, the post it replies to, quoted text, media links and available counts through its [embedded post widget](https://docs.x.com/x-for-websites/embedded-posts/overview). X may provide only an excerpt of a long post or quote. When the widget is slow or fails, [X’s oEmbed response](https://docs.x.com/x-for-websites/oembed-api) and the public X page supply the text, one picture, a quoted post, the number of replies and the name a reply goes to. The server asks the widget again right after answering and shows the shorter preview for at most a minute. [Standalone servers](self-hosting.md#settings) use only the pages.
+- **X** supplies the post, the post it replies to, quoted text, media links and available counts through its [embedded post widget](https://docs.x.com/x-for-websites/embedded-posts/overview). X may provide only an excerpt of a long post or quote. When the widget is slow or fails, [X’s oEmbed response](https://docs.x.com/x-for-websites/oembed-api) and the public X page supply the text, one picture, a quoted post, the number of replies and the name a reply goes to. The server asks the widget again right after answering and shows the shorter preview for at most a minute. [Standalone servers](self-hosting.md#settings) use only the pages. A profile always comes from its public page. X writes a line of its own for accounts without a bio, which the preview leaves out. A suspended account has no preview, so the link just opens X.
 - **Instagram** supplies captions, media and counts through its public embed. If that fails, the server checks the post's Open Graph tags.
 - **TikTok** supplies captions, photos, the video cover and counts in its public post page. TikTok only gives a video file to a visitor with the cookie from that page, so the preview points to `https://sharing.sh/media/tiktok/…` and the Worker passes the file on. It takes the best H.264 file below 15 MB, or else the smallest one. Videos over 50 MB, and all videos on a [standalone server](self-hosting.md), show a still. If TikTok withholds a post or blocks the server, sharing.sh redirects to the original.
 - **YouTube** supplies the title and thumbnail through oEmbed. The server also checks the watch page for a description, likes and views. If that takes longer than 1.8 seconds, the player still works without counts.

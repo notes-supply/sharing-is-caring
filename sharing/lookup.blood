@@ -49,6 +49,7 @@ priv fn fetch(post: links.Post) -> content.Preview needs { web.Upstream, x.Posts
     provide { web.Upstream.Within(ms) } {
         match post {
             .X(id) => x.fetch(id)?,
+            .XProfile(user) => x.fetch_profile(user)?,
             .Instagram(code) => instagram.fetch(code)?,
             .TikTok(id) => tiktok.fetch(id)?,
             .YouTube(id) => youtube.fetch(id)?,

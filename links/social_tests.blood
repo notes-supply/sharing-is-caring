@@ -1,5 +1,41 @@
 namespace links
 
+test "an X profile gets the same short link from every address" {
+    for input in [
+        "https://x.com/SpaceX"
+        "https://X.com/SpaceX/?s=21&t=abc#frag"
+        "https://twitter.com/SpaceX?lang=en"
+        "mobile.twitter.com/SpaceX"
+        "www.x.com/SpaceX"
+        "fxtwitter.com/SpaceX"
+        "/x/SpaceX"
+    ] {
+        let link = Link.parse(input)?
+        assert link.post == .XProfile("spacex")
+        assert link.share_path == "/x/SpaceX"
+        assert link.original == "https://x.com/SpaceX"
+        assert link.site() == "X"
+        assert Link.parse(link.share_path)? == link
+        assert Link.parse("/sv,es/${without_slash(input)}")?.share_path == "/sv,es/x/SpaceX"
+    }
+}
+
+test "an X profile is told apart from a post and from the pages of X itself" {
+    assert Link.parse("/x/20")?.post == .X("20")
+    let digits = Link.parse("https://x.com/20")?
+    assert digits.post == .XProfile("20")
+    assert digits.share_path == "/x.com/20"
+    assert Link.parse(digits.share_path)? == digits
+    for name in ["p", "reel", "grok", "a_1", "fifteen_letters"] { assert Link.parse("x.com/$name")?.share_path == "/x/$name" }
+    for path in [
+        "", "home", "Explore", "search?q=blood", "i", "settings", "status", "messages/", "sixteen_letters_"
+        "a-b", "@jack", "jack/media", "jack/with_replies", "jack/followers"
+    ] {
+        assert (try Link.parse("https://x.com/$path")).is_err()
+        assert (try Link.parse("/x/$path")).is_err()
+    }
+}
+
 test "Reddit posts use only the lowercase id" {
     for input in [
         "https://Reddit.com:443/comments/Ab12"
