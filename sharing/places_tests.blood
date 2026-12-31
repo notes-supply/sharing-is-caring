@@ -19,7 +19,7 @@ test "a text loses its pronunciation, not its facts" {
 
 test "positions are read only when they are two sane numbers" {
     assert numbers("55.6, 12.9") == .Some((55.6, 12.9))
-    for bad in ["", "55.6", "Lund, Sweden", "95,10", "10,190", "1,2,3"] { assert numbers(bad) is .None }
+    for bad in ["", "55.6", "Lund, Sweden", "95,10", "10,190", "1,2,3", "NaN,NaN"] { assert numbers(bad) is .None }
 }
 
 test "a hit counts only when it is the place that was asked for" {

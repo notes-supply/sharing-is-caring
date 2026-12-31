@@ -37,6 +37,8 @@ test "a link in the address may stay as it is" {
             ("languages=sv,es&url=$LONG", "/sv,es/x/jack/20"),
             ("url=https%3A%2F%2Fx.com%2Fjack%2Fstatus%2F20&languages=sv", "/sv/x/jack/20"),
             ("languages=sv&url=https://hf.co/o/r", "/hf/o/r"),
+            ("languages=de&url=https://sharing.sh/sv/x/jack/20", "/de/x/jack/20"),
+            ("languages=sv&url=https%3A%2F%2Fx.com%2Fjack%2Fstatus%2F20%20", "/sv/x/jack/20"),
             ("url=$SHORT", "/x/jack/20"),
             ("url=/x/jack/20", "/x/jack/20"),
         ] { assert field(ask("link?$query"), ["url"]) == "https://sharing.sh$path" }
@@ -74,6 +76,19 @@ test "a reply comes with the post it answers" {
     }
 }
 
+test "a translation is listed under its own language" {
+    let tweet = "{\"id_str\":\"20\",\"user\":{\"screen_name\":\"jack\"},\"text\":\"Hello\",\"lang\":\"en\"}"
+    let google = Page {
+        address: "translate.googleapis.com/translate_a/single"
+        reply: web.Reply { status: 200, body: std.bytes.of_str("[[[\"Hej\"]],null,\"en\"]") }
+    }
+    provide { Desk.With(Case { tweet, pages: [google] }), Fakes } {
+        let found = ask("preview?languages=en,sv&url=$LONG")
+        let shown = json.items(std.json.Cursor.new(found.body), ["translations"], 9)
+        assert ["${json.text(one, ["language"]) ?? ""} ${json.text(one, ["text"]) ?? ""}" for one in shown] == ["en Hello", "sv Hej"]
+    }
+}
+
 test "every mistake says what went wrong and what to try" {
     let known = provide { std.sys.SystemFs } { std.sys.Fs.read_text("assets/openapi.json")? }
     provide { Desk.With(Case {}), Fakes } {
@@ -84,6 +99,7 @@ test "every mistake says what went wrong and what to try" {
             ("link", "{oops", 400, "bad_json"),
             ("link?url=https://example.org/a", "", 400, "unsupported_url"),
             ("link?languages=xx&url=$LONG", "", 400, "languages"),
+            ("link?languages=sv,es,de&url=$LONG", "", 400, "languages"),
             ("link", "{\"url\": \"https://x.com/${std.text.repeat("a", 4_096)}\"}", 413, "too_large"),
             ("link", "{\"url\": \"${std.text.repeat("a", 65_536)}\"}", 413, "too_large"),
             ("link?url=https://vm.tiktok.com/abc", "", 503, "unavailable"),

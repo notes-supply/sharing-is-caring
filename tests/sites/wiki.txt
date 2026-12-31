@@ -13,6 +13,8 @@ slack /wiki/Turning_Torso
     og:image https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Torso.jpg/1280px-Torso.jpg
 click /wiki/Turning_Torso -> https://en.wikipedia.org/wiki/Turning_Torso
 asks 1 en.wikipedia.org
+discord /wiki/Turning_Torso?text=%5B1%5D
+    \n\nIt has 54 floors & 147 flats.
 
 # a section, a quote and a page without either
 web en.wikipedia.org/wiki/Tower
@@ -23,6 +25,8 @@ discord /wiki/Tower?section=Old_%26_new
     !Bye
 discord https://en.wikipedia.org/wiki/Tower?text=the%20first%20towers,in%20jericho
     -# Wikipedia\n>>> **The first towers stood in Jericho** long ago, and nobody knows who built them.
+discord /wiki/Tower?text=tower,t
+    \n>>> A **tower is t**all.
 discord /wiki/Tower?text=not%20on%20the%20page
     ## [Tower](https://en.wikipedia.org/wiki/Tower#:~:text=not%20on%20the%20page)\n-# Wikipedia\nA tower is tall.
     !not on

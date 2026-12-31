@@ -1,9 +1,9 @@
 namespace sharing
 
-priv const MOST_SENT: u64 = 64 * 1024
+pub const API_LIMIT: u64 = 64 * 1024
 priv const MOST_LINKS: u64 = 25
 priv const LINKS_MS: u64 = 8_000
-priv const SITES: str = "X, Instagram, TikTok, YouTube, Bluesky, Reddit, SoundCloud, Google, GitHub, Hugging Face, arXiv and other papers, Internet Archive, Claude and ChatGPT"
+priv const SITES: str = "X, Instagram, TikTok, YouTube, Bluesky, Reddit, SoundCloud, Google, Wikipedia and other wikis, GitHub, Hugging Face, arXiv and other papers, Internet Archive, Claude and ChatGPT"
 priv const OPEN: [(str, str); 4] = [
     ("Access-Control-Allow-Origin", "*"),
     ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
@@ -80,7 +80,7 @@ priv fn heard(v: Visit) -> Call fails { Trouble } {
         let query = words.cut(v.path, "?").1
         call.read_form(query)
     } else {
-        if v.body.len() > MOST_SENT { fail trouble(413, "too_large", "Send at most 64 KB.", "Split a long list into several requests.") }
+        if v.body.len() > API_LIMIT { fail trouble(413, "too_large", "Send at most ${API_LIMIT / 1024} KB.", "Split a long list into several requests.") }
         let sent = std.text.from_utf8_slice(v.body) ?? fail trouble(400, "not_text", "The body is not UTF-8 text.")
         let text = sent.trim()
         if v.kind.contains("json") || text.starts_with("{") {
@@ -113,17 +113,23 @@ priv fn Call.read_form(mut call: Call, form: str) {
 }
 
 priv fn link_of(v: Visit, raw: str, languages: Vec<str>) -> links.Link needs { Outside } fails { Trouble } {
-    let ours = raw.strip_prefix(v.origin) ?? raw.clone()
-    let input = if v.origin != "" && ours.starts_with("/") { ours } else { raw.clone() }
+    let text = words.trimmed(raw)
+    let ours = text.strip_prefix(v.origin) ?? text.clone()
+    let input = if v.origin != "" && ours.starts_with("/") { ours } else { text }
     if input.len() > links.LIMIT { fail trouble(413, "too_large", "A link can be at most ${links.LIMIT} bytes long.") }
-    let wanted = if languages.is_empty() { input.clone() } else { "/${std.text.join(languages, ",")}/${input.strip_prefix("/") ?? input}" }
-    let found = try seek(wanted)
-    if found is .Ok(.Known(link)) { return link.clone() }
+    let found = try seek(input)
+    if found is .Ok(.Known(known)) {
+        let link = known.clone()
+        if !languages.is_empty() {
+            let codes = std.text.join(languages, ",")
+            link.translate(links.Language.list(codes) ?? {
+                fail trouble(400, "languages", "That link can't be translated into $codes.", "Send one or two codes from /languages.txt.")
+            })
+        }
+        return link
+    }
     if found is .Ok(.Address(address)) {
         fail Trouble { address: address.clone(), ..trouble(400, "no_preview", "We have no preview for the page behind that link.", "Its clean link is $address") }
-    }
-    if !languages.is_empty() && (try links.Link.parse(input)).is_ok() {
-        fail trouble(400, "languages", "That link can't be translated into ${std.text.join(languages, ", ")}.", "Send one or two codes from /languages.txt.")
     }
     if found is .Err(why) && !(why is .Missing) {
         fail trouble(503, "unavailable", "The site behind that short link did not answer.", "Try again, or send the full link.")

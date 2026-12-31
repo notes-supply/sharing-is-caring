@@ -15,7 +15,6 @@ priv const KINDS: [(str, str); 11] = [
 ]
 priv const DEEPEST: u64 = 16
 priv const FORM_LIMIT: u64 = 256 * 1024
-priv const API_LIMIT: u64 = 64 * 1024
 
 priv struct File { path: str, kind: str, body: Vec<u8>, etag: str }
 
@@ -71,7 +70,7 @@ pub fn Site.routes(site: Site, mut b: http.RouterBuilder) fails { http.RouteConf
     }
     for path in ["/api/link", "/api/preview"] {
         for method in [http.Method.Get, .Post, .Options] {
-            b.add_with_plan(method, path, id, .Worker { max_bytes: .Some(API_LIMIT) })?
+            b.add_with_plan(method, path, id, .Worker { max_bytes: .Some(sharing.API_LIMIT) })?
             id += 1
         }
     }

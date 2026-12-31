@@ -37,14 +37,14 @@ test "pictures, videos and addresses cannot leave their attribute" {
 }
 
 test "a paper shows every author and its whole abstract" {
-    let authors = ["Author $i" for i in 1u64..=77]
+    let authors = ["Author $i" for i in 1u64..=1_000]
     let abstract = "Long paper. ".repeat(600)
     let paper = """
         {"component":{},"research":{"title":"A","source":"https://arxiv.org/abs/1","kind":"PubMed","publication_type":"Retracted Publication","date":"","venue":"","authors":${std.json.encode(authors)},"abstract":"$abstract","citation":"Source.","topics":[],"facts":["12 citations"],"resources":[["arXiv","https://arxiv.org/abs/1"],["PDF","https://arxiv.org/pdf/1"]]}}
         """
     let shown = show(paper, NOW)
     for part in [
-        "PubMed · Retracted Publication", "<summary>Author 1, Author 2, Author 3 + 74 more</summary>", std.text.join(authors, ", "),
+        "PubMed · Retracted Publication", "<summary>Author 1, Author 2, Author 3 + 997 more</summary>", std.text.join(authors, ", "),
         words.trimmed(abstract), ">Original</a>", ">PDF</a>", "12 citations", "class=\"citation\">Source.", "data-copy=\".citation\"",
     ] { assert shown.contains(part) }
     assert !shown.contains(">arXiv</a>")

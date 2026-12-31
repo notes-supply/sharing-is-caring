@@ -26,6 +26,7 @@ test "a place keeps its name, its spot and the number Google knows it by" {
     opens("https://maps.google.com/?q=Turning+Torso,Malm%C3%B6", "$maps/search/Turning+Torso,Malm%C3%B6")?
     opens("https://maps.google.se/maps?q=Torso&ftid=0x1:0x2&entry=gps", "$maps/place/Torso/data=!4m2!3m1!1s0x1:0x2")?
     opens("https://www.google.com/maps/search/?api=1&query=Torso&query_place_id=ChIJ-a_1", "$maps/search/?api=1&query=Torso&query_place_id=ChIJ-a_1")?
+    assert Link.parse("https://www.google.com/maps/search/?api=1&query=Torso%0AMalm%C3%B6&query_place_id=ChIJ-a_1")?.original == "$maps/search/?api=1&query=Torso+Malm%C3%B6&query_place_id=ChIJ-a_1"
     opens("https://www.google.com/maps?cid=123&hl=en", "$maps?cid=123")?
     let street = "/@34.016004,-118.4983231,3a,75y,104.54h,84.86t/data=!3m6!1e1!3m4!1sD157bZWIKOlooeGTIKCjxg!2e0!7i13312!8i6656"
     opens("https://www.google.com/maps$street?shorturl=1", "$maps$street")?

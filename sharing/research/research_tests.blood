@@ -120,7 +120,7 @@ test "a PubMed record reads the same from either of its sources" {
     assert europe.paper.facts == ["3(1): 11-13", "1,120 citations", "Open access"]
     assert europe.paper.kind == "Retracted Publication"
     assert labels(europe.paper) == "Full text PDF DOI"
-    let ncbi = shown(.Pmc, "PMC49", [("eutils", MEDLINE.clone())])?
+    let ncbi = shown(.Pmc, "PMC49", [("eutils", MEDLINE.replace("\n", "\r\n"))])?
     assert ncbi.story.title == "Learning and memory."
     assert ncbi.story.text == "AIM: Read carefully."
     assert ncbi.paper.authors == ["Ana Lee", "R Group"]
