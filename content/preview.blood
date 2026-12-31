@@ -48,6 +48,7 @@ pub struct Media {
     pub seconds: Option<u64> = .None
     pub loops: bool = false
     pub alt: str = ""
+    pub cookie: str = ""
 }
 
 @derive(bind.Pack, std.Json, Copy, Eq, Show)

@@ -7,7 +7,7 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 | X | `/x/jack/20` | Post text, the post it replies to, quotes, photos, videos and link cards |
 | Instagram | `/p/CmUv48DLvxd?i=2` | The caption and the second slide of a carousel |
 | Instagram Reels | `/r/Dg4LBFxBQFx` | A video if Instagram supplies one, otherwise a thumbnail |
-| TikTok | `/tt/scout2015/6718335390845095173` | The caption, public counts and a still from the video, or the photos in a photo post |
+| TikTok | `/tt/scout2015/6718335390845095173` | The caption, public counts and the video, or the photos in a photo post |
 | YouTube | `/jNQXAC9IVRw?t=65` | The YouTube player at 1:05 if the video allows embedding |
 | YouTube posts | `/post/Ugkx…` | As much of the text as fits, pictures and likes. A poll or quiz shows its choices and how many answered, never the right answer. A linked video or playlist gets its own card. |
 | YouTube Music | `/ytm/lYBUbBu4W08` | The same player. The link opens YouTube Music. Albums and playlists work too. |
@@ -174,14 +174,14 @@ Telegram often fails to play Instagram videos from a preview page, so its crawle
 
 - **X** supplies the post, the post it replies to, quoted text, media links and available counts through its [embedded post widget](https://docs.x.com/x-for-websites/embedded-posts/overview). X may provide only an excerpt of a long post or quote. When the widget is slow or fails, [X’s oEmbed response](https://docs.x.com/x-for-websites/oembed-api) and the public X page supply the text, one picture, a quoted post, the number of replies and the name a reply goes to. The server asks the widget again right after answering and shows the shorter preview for at most a minute. [Standalone servers](self-hosting.md#settings) use only the pages.
 - **Instagram** supplies captions, media and counts through its public embed. If that fails, the server checks the post's Open Graph tags.
-- **TikTok** supplies captions, photos, the video cover and counts in its public post page. TikTok only serves video files to its own player, so chat apps show a still and the link opens the video. If TikTok withholds a post or blocks the server, sharing.sh redirects to the original.
+- **TikTok** supplies captions, photos, the video cover and counts in its public post page. TikTok only gives a video file to a visitor with the cookie from that page, so the preview points to `https://sharing.sh/media/tiktok/…` and the Worker passes the file on. It takes the best H.264 file below 15 MB, or else the smallest one. Videos over 50 MB, and all videos on a [standalone server](self-hosting.md), show a still. If TikTok withholds a post or blocks the server, sharing.sh redirects to the original.
 - **YouTube** supplies the title and thumbnail through oEmbed. The server also checks the watch page for a description, likes and views. If that takes longer than 1.8 seconds, the player still works without counts.
 - **YouTube posts** come from the public page of the post. YouTube only says how long ago a post was made, so the preview has no exact date. If the page withholds the post, sharing.sh redirects to it.
 - **Reddit** supplies the post title and subreddit through oEmbed. If Reddit blocks or rate-limits a host such as Cloudflare Workers, sharing.sh redirects to the original post.
 - **SoundCloud** supplies artwork, titles and artist credits through oEmbed. A parallel request checks the same public page for the full duration, release date, genre, label, credits, follower count and available plays, likes, reposts and comments. When no release date is available, **Posted** shows SoundCloud’s displayed date or, if missing, the date the item was created. Albums and playlists show up to five linked tracks in their original order on Discord. If the set has no artwork, the card can use a public track’s cover.
 - **Bluesky** publishes posts, attachments and counts through its public API.
 
-Browsers follow a [local or server redirect](redirects.md). Chat crawlers get HTML with Open Graph tags. The original platforms serve photos and videos directly.
+Browsers follow a [local or server redirect](redirects.md). Chat crawlers get HTML with Open Graph tags. The original platforms serve photos and videos directly, except TikTok videos.
 
 Share only public URLs. The path identifies the post and may appear in server logs.
 

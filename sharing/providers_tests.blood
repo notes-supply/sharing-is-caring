@@ -20,6 +20,30 @@ test "a TikTok video shows its cover, text and public counts" {
     }
 }
 
+priv fn tiktok_file(name: str, codec: str, megabytes: u64) -> str {
+    let url = "https://v16-webapp-prime.tiktok.com/$name"
+    "{\"CodecType\":\"$codec\",\"PlayAddr\":{\"DataSize\":\"${megabytes * 1_000_000}\",\"UrlList\":[\"$url\"]}}"
+}
+
+priv fn tiktok_video(files: str, token: str = "a") -> Option<str> {
+    let story = tiktok.story("""
+        {"statusCode":0,"itemInfo":{"itemStruct":{"id":"123",$NAMES,"video":{"cover":"https://p16.tiktokcdn.com/a",
+        "codecType":"h265_hvc1","size":"14000000","playAddr":"https://v16-webapp-prime.tiktok.com/new","bitrateInfo":[$files]}}}}
+        """, "123", token)
+    let url = story?.media[0].video.clone()?
+    .Some("${url["https://v16-webapp-prime.tiktok.com/".len()..]}")
+}
+
+test "a TikTok video plays from the best H.264 file that chats take" {
+    let (small, good) = (tiktok_file("small", "h264", 3), tiktok_file("good", "h264", 9))
+    let (large, huge) = (tiktok_file("large", "h264", 40), tiktok_file("huge", "h264", 60))
+    assert tiktok_video("$large,$good,$small") == .Some("good")
+    assert tiktok_video("$huge,$large") == .Some("large")
+    assert tiktok_video(huge).is_none()
+    assert tiktok_video(tiktok_file("new", "h265_hvc1", 3)).is_none()
+    assert tiktok_video(small, "").is_none()
+}
+
 test "a TikTok photo post keeps every image in order" {
     let story = tiktok.story("""
         {"statusCode":0,"itemInfo":{"itemStruct":{"id":"123","desc":"","textLanguage":"un",$NAMES,"imagePost":{"title":"Matchday","images":[
