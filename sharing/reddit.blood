@@ -19,12 +19,12 @@ pub fn fetch(id: str) -> content.Preview needs { web.Upstream, std.sys.Clock } f
     let .Some(name) = video(shown) else { return found.partial(shown == "") }
     let item = packaged(shown, sharing.now_s())
     if item.cuts.is_empty() {
-        let list = web.text(web.Get { url: "$FOLDER$name/DASHPlaylist.mpd", ms: 1_500 }) ?? return found.partial()
+        let list = web.text(web.Get { url: "$FOLDER$name/DASHPlaylist.mpd", ms: 1_500 }) ?? ""
+        found = found.partial(list == "")
         item = content.Media { image: item.image, ..listed(list, "$FOLDER$name/") }
     }
-    let best = item.fitting(MOST_BYTES) ?? return found
-    item.video = .Some(item.cuts[best].url.clone())
-    found.story.media = [item]
+    item.video = item.cuts.get_cloned(item.fitting(MOST_BYTES) ?? 0).map { move cut => cut.url }
+    if item.image != "" || item.video.is_some() { found.story.media = [item] }
     found
 }
 
@@ -37,7 +37,7 @@ pub fn dress(link: links.Link, move preview: content.Preview, crawler: page.Craw
     let cut = item.fitting(if is_copied { MOST_TELEGRAM_BYTES } else { MOST_BYTES })
     item.video = cut.map { move i => if is_copied && item.sound == "" { item.cuts[i].url.clone() } else { "$folder$i.mp4" } }
     if item.image == "" && web.Film.is_ready() { item.image = "${folder}0.jpg" }
-    preview.story.media = [item]
+    preview.story.media = if item.image == "" && item.video.is_none() { [] } else { [item] }
     preview
 }
 
