@@ -43,7 +43,7 @@ Your proxy must preserve the path, query string and `User-Agent`. Disable shared
 | `ASSETS` | `assets` | The folder with the website. |
 | `RES_OPTIONS` | `timeout:1 attempts:2` in the container | Limits [how long the system looks for a site's address](https://man7.org/linux/man-pages/man5/resolv.conf.5.html). Without it, crawlers can wait ten seconds while your name server is down. |
 
-The standalone server reads public X pages, which have the text, one picture and quoted posts, but no video. The [Cloudflare deployment](cloudflare.md) runs X’s embed widget in a browser to get playable media. Reddit videos of more than about a minute and crossposted ones play without sound. A normal click skips these lookups on both servers.
+The standalone server reads public X pages, which have the text, one picture and quoted posts, but no video. The [Cloudflare deployment](cloudflare.md) runs X’s embed widget in a browser to get playable media. TikTok videos also play only there and show a still here. Reddit videos of more than about a minute and crossposted ones play without sound here. A normal click skips these lookups on both servers.
 
 Blood's HTTP server refuses an address with a raw `[`, `]`, `|`, `{`, `}` or a stray `%`. This affects people who put your domain in front of a GitHub file such as `app/[slug]/page.tsx` by hand. The link builder writes those characters as `%5B` and `%5D`, which work, and so does a browser with the service worker.
 

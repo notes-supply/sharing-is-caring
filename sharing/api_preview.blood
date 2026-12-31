@@ -9,7 +9,7 @@ priv fn previewed(v: Visit, call: Call, mut stale: Option<links.Post>) -> Answer
     let .Some(preview) = lookup(link.post, mut stale) else {
         fail trouble(404, "no_preview", "This post has no public preview right now.", "The link still works: $url")
     }
-    preview = reddit.dress(link, preview, .Preview, v.origin)
+    preview = tiktok.dress(link, reddit.dress(link, preview, .Preview, v.origin), v.origin)
     let translations = translate.fetch(link, preview)
     let story = preview.story.clone()
     if preview.extra is .GitHub(details) { story.media.append_cloned(details.attached) }
@@ -21,7 +21,9 @@ priv fn previewed(v: Visit, call: Call, mut stale: Option<links.Post>) -> Answer
         let out = describe(v, link)
         story.write(mut out)
         out.text("image", portrait(v, link, preview))
-        if !translations.is_empty() { out.list("translations", versions(link, translations)) }
+        if !translations.is_empty() {
+            out.list("translations", [version(language, text) for (language, text) in page.versions(link, story, translations)])
+        }
         if preview.reply_to is .Some(parent) { out.put("replying_to", .Some(another(parent))) }
         extras(mut out, preview.extra)
         let dressed = x.dress(link, preview.clone(), .Preview, v.origin)
@@ -74,15 +76,11 @@ priv fn portrait(v: Visit, link: links.Link, preview: content.Preview) -> str {
     card_link.address(.Full, v.origin, link, preview) ?? ""
 }
 
-priv fn versions(link: links.Link, texts: Vec<Option<str>>) -> Vec<str> {
-    let shown: Vec<str> = []
-    for i in 0..std.num.min(texts.len(), link.languages.len()) {
-        let out = json.Object.new()
-        out.text("language", link.languages[i].code)
-        out.text("text", texts[i].clone() ?? "")
-        shown.push(out.done())
-    }
-    shown
+priv fn version(language: links.Language, text: str) -> str {
+    let out = json.Object.new()
+    out.text("language", language.code)
+    out.text("text", text)
+    out.done()
 }
 
 priv fn another(quote: content.Quote) -> str {

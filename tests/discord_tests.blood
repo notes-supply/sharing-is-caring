@@ -61,6 +61,7 @@ test "Fix links posts every web link in a message once, five at most" {
     provide { Desk.With(Case {}), Fakes } {
         let text = "see ($POST), <https://youtu.be/jNQXAC9IVRw?si=a> **https://example.com** ||$POST|| me@a.test x.com/a/status/21"
         assert said(fix(text)) == ("https://sharing.sh/x/jack/20\nhttps://sharing.sh/jNQXAC9IVRw", false)
+        assert said(fix("Https://x.com/jack/status/20 is great")).0 == "https://sharing.sh/x/jack/20"
         let many = "${"https://example.com ".repeat(6)}${std.text.join(["https://x.com/jack/status/2$i" for i in 0..9], " ")}"
         assert said(fix(many)).0.split("\n").len() == 5
     }

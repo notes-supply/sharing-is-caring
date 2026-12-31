@@ -54,10 +54,10 @@ pub fn Language.parse(text: view str) -> Language from {} fails { NotFound } {
     Language { code: code.to_owned(), name: name.to_owned() }
 }
 
-priv fn targets(prefix: view str) -> Vec<Language> fails { NotFound } {
-    let (first, second) = cut(prefix, ',')
+pub fn Language.list(codes: view str) -> Vec<Language> fails { NotFound } {
+    let (first, second) = cut(codes, ',')
     let languages = [Language.parse(first)?]
-    if first.len() < prefix.len() {
+    if first.len() < codes.len() {
         languages.push(Language.parse(second)?)
         require(languages[0] != languages[1])?
     }
@@ -65,7 +65,7 @@ priv fn targets(prefix: view str) -> Vec<Language> fails { NotFound } {
 }
 
 priv fn language_prefix(languages: Vec<Language>) -> str {
-    "/${std.text.join([language.code.clone() for language in languages], ",")}"
+    if languages.is_empty() { "" } else { "/${std.text.join([language.code.clone() for language in languages], ",")}" }
 }
 
 priv fn parse_input(input: view str) -> (view str, Vec<Language>) fails { NotFound } {
@@ -75,7 +75,7 @@ priv fn parse_input(input: view str) -> (view str, Vec<Language>) fails { NotFou
     if text.starts_with("/") {
         let (prefix, path) = cut(text[1..], '/')
         if !path.starts_with("status/") && !path.starts_with("statuses/")
-            && (try targets(prefix)) is .Ok(languages) {
+            && (try Language.list(prefix)) is .Ok(languages) {
             return (text[1 + prefix.len()..], languages.clone())
         }
     };

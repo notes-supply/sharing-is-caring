@@ -36,7 +36,8 @@ priv fn story(post: std.json.Cursor) -> Option<content.Story> {
         if gif.is_some() { break }
         if picture(node, key) is .Some(item) { media.push(item) }
     }
-    for photo in json.items(embed, ["images"], 4) {
+    let photos = json.at(embed, ["images"]) ?? json.at(embed, ["items"]) ?? std.json.Cursor.new("[]")
+    for photo in json.items(photos, [], 20) {
         if picture(photo, "fullsize") is .Some(item) { media.push(item) }
     }
     let spoken = json.items(post, ["record", "langs"], 2)
@@ -77,7 +78,9 @@ priv fn caption(record: std.json.Cursor, move card: str) -> Option<str> {
     let raw = json.text(record, ["text"])?
     let text = ""
     let at: u64 = 0
-    for facet in json.items(record, ["facets"], 100) {
+    let facets = json.items(record, ["facets"], 100)
+    facets.sort_by_key { facet => json.count(facet, ["index", "byteStart"]) ?? 0 }
+    for facet in facets {
         let start = json.count(facet, ["index", "byteStart"]) ?? continue
         let end = json.count(facet, ["index", "byteEnd"]) ?? continue
         let url = target(facet) ?? continue

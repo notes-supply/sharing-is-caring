@@ -86,6 +86,52 @@ test "Reddit app links need server resolution" {
     }
 }
 
+test "Bluesky links from every mirror lead to the same post" {
+    for host in ["bsky.app", "fxbsky.app", "xsky.app", "bskx.app", "bskyx.app", "www.bskx.app", "G.bskx.app", "r.g.bskx.app", "d.fxbsky.app"] {
+        assert Link.parse("https://$host/profile/A.test/post/abc?quality=best")? == Link.parse("/b/a.test/abc")?
+        assert (try Link.parse("https://$host/profile/a.test")).is_err()
+    }
+    for host in ["api.bskx.app", "bskx.app.evil.test", "g.evil.test", "g.", "."] {
+        assert (try Link.parse("https://$host/profile/a.test/post/abc")).is_err()
+    }
+}
+
+test "a Bluesky account may go by its number or its own website" {
+    for actor in ["a.test", "did:plc:z72i7hdynmk6r22z27h6tvur", "did:web:a.test"] {
+        let link = Link.parse("https://bsky.app/profile/$actor/post/abc")?
+        assert link.share_path == "/b/$actor/abc"
+        assert Link.parse(link.share_path)? == link
+    }
+    for actor in ["did:web:a", "did:web:", "did:key:a.test", "did:plc:a.test"] {
+        assert (try Link.parse("https://bsky.app/profile/$actor/post/abc")).is_err()
+    }
+}
+
+test "a Bluesky link keeps the picture and the language it asks for" {
+    for (extra, short) in [
+        ("0", "/b/a.test/abc/p1")
+        ("9/", "/b/a.test/abc/p10")
+        ("photo/2", "/b/a.test/abc/p2")
+        ("en", "/en/b/a.test/abc")
+        ("pt-BR", "/pt/b/a.test/abc")
+        ("1/ja", "/ja/b/a.test/abc/p2")
+        ("photo/2/ja", "/ja/b/a.test/abc/p2")
+    ] {
+        let link = Link.parse("bskx.app/profile/a.test/post/abc/$extra")?
+        assert link.share_path == short
+        assert link.original == "https://bsky.app/profile/a.test/post/abc"
+        assert Link.parse(short)? == link
+    }
+    assert Link.parse("/b/a.test/abc/p2")?.media_index == .Some(1)
+    assert Link.parse("/sv,es/bskx.app/profile/a.test/post/abc/1/en")?.share_path == "/sv,es/b/a.test/abc/p2"
+    for extra in ["json", "qualities", "liked-by", "xx", "20", "photo", "photo/0", "photo/21", "en/1", "1/en/2"] {
+        assert (try Link.parse("bskx.app/profile/a.test/post/abc/$extra")).is_err()
+    }
+    for path in ["/b/a.test/abc/2", "/b/a.test/abc/p0", "/b/a.test/abc/p21", "/b/a.test/abc/p2/en"] {
+        assert (try Link.parse(path)).is_err()
+    }
+}
+
 test "TikTok posts drop tracking and keep the author when it is known" {
     let id = "6718335390845095173"
     for (input, short, target) in [
@@ -298,6 +344,7 @@ test "an ID-only X link gains its author once the preview arrives" {
     let direct = link.with_x_author("@jack")?
     assert direct.original == "https://x.com/jack/status/20"
     assert direct.languages == link.languages
+    assert direct.share_path == "/sv/x/jack/20"
     assert (try link.with_x_author("jack")).is_err()
     assert (try Link.parse("/x/i/20/p1")?.with_x_author("@jack")).is_err()
     assert (try Link.parse("/x/sam/20")?.with_x_author("@jack")).is_err()

@@ -25,6 +25,10 @@ priv fn visit(reader: str, path: str, sent: Option<str> = .None, accept: str = "
     }
     let found = sharing.redirect(visit) ?? sharing.answer(visit)
     if found.stale is .Some(post) { sharing.refresh(post) }
+    if found.relay is .Some(from) {
+        let headers = std.text.join(["${pair.0}: ${pair.1}" for pair in from.headers], ", ")
+        return web.Reply { status: found.status, headers: found.headers, body: std.bytes.of_str("${from.url} with $headers") }
+    }
     web.Reply { status: found.status, headers: found.headers, body: found.body }
 }
 
@@ -68,7 +72,14 @@ priv fn crawled(html: str, reader: str) -> str fails { Wrong } {
         if tag.is("script") && tag.attr("id") == .Some("discord:component-embed") {
             expect(reader is "discord" | "card", "only Discord reads components")?
             expect(tag.text.len() <= 3_000, "Discord ignores a component of ${tag.text.len()} bytes")?
-            parts = lines(json.at(std.json.Cursor.new(tag.text), ["component"]) ?? std.json.Cursor.new("{}"))
+            let component = json.at(std.json.Cursor.new(tag.text), ["component"]) ?? std.json.Cursor.new("{}")
+            let pictures: u64 = 0
+            for part in json.items(component, ["components"], 99) {
+                pictures += json.items(part, ["items"], 99).len()
+                expect(json.items(part, ["components"], 99).len() <= 5, "Discord takes five buttons in a row")?
+            }
+            expect(pictures <= 10, "Discord takes ten pictures, not $pictures")?
+            parts = lines(component)
         }
     }
     expect(shown.contains("robots noindex"), "search engines may list the preview")?

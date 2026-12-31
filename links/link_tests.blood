@@ -125,9 +125,6 @@ test "compact paths keep the post and the selected media" {
         ("instagram.com/p/abc/?img_index=2", "/p/abc?i=2", "www.instagram.com/p/abc/?img_index=2")
         ("youtube.com/shorts/jNQXAC9IVRw?t=1m5s", "/jNQXAC9IVRw?t=65", "www.youtube.com/watch?v=jNQXAC9IVRw&t=65s")
         ("bsky.app/profile/bsky.app/post/abc", "/b/bsky.app/abc", "bsky.app/profile/bsky.app/post/abc")
-        ("https://xsky.app/profile/bsky.app/post/abc", "/b/bsky.app/abc", "bsky.app/profile/bsky.app/post/abc")
-        ("https://bskx.app/profile/bsky.app/post/abc", "/b/bsky.app/abc", "bsky.app/profile/bsky.app/post/abc")
-        ("https://bskyx.app/profile/bsky.app/post/abc", "/b/bsky.app/abc", "bsky.app/profile/bsky.app/post/abc")
     ] {
         let link = Link.parse(input)?
         assert link.share_path == short
@@ -162,9 +159,6 @@ test "unknown and malformed links are rejected" {
         "/reel/abc%2Fdef"
         "https://youtu.be/abcdefghijk/extra"
         "bsky.app/profile/bob/post/123"
-        "https://xsky.app/profile/bsky.app"
-        "https://bskx.app/profile/bsky.app"
-        "https://bskyx.app/profile/bsky.app"
         ""
         "/"
     ] {

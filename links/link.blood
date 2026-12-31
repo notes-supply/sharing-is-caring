@@ -62,7 +62,7 @@ pub struct Link {
 pub fn Link.parse(input: view str) -> Link from {} fails { NotFound } {
     let (text, languages) = parse_input(input)?
     let link = route(text)?
-    translate(mut link, move languages)
+    if !languages.is_empty() { link.translate(move languages) }
     link
 }
 
@@ -86,14 +86,16 @@ pub fn Link.into_destination(move link: Link, user_agent: view str) -> str from 
 pub fn Link.with_x_author(link: Link, handle: view str) -> Link from {} fails { NotFound } {
     let .X(id) = link.post else { fail NotFound {} }
     require(link.media_index.is_none() && link.original.starts_with("https://x.com/i/") && handle.starts_with("@"))?
-    Link { languages: link.languages.clone(), ..x(handle[1..], id, "")? }
+    let direct = x(handle[1..], id, "")?
+    direct.translate(link.languages.clone())
+    direct
 }
 
-priv fn translate(mut link: Link, move languages: Vec<Language>) {
-    if !languages.is_empty() && link.post.can_translate() {
-        link.share_path = "${language_prefix(languages)}${link.share_path}"
-        link.languages = languages
-    }
+pub fn Link.translate(mut link: Link, move languages: Vec<Language>) {
+    if !link.post.can_translate() { return }
+    let path: view str = link.share_path[language_prefix(link.languages).len()..]
+    link.share_path = "${language_prefix(languages)}$path"
+    link.languages = languages
 }
 
 priv fn append(mut link: Link, target: view str, param: view str) {
@@ -143,14 +145,15 @@ priv fn route(input: view str) -> Link fails { NotFound } {
         (2, "g", id) if !id.starts_with("cx_") => shared(.Chat, id)?,
         (2, "g" | "s", id) => shared(.Thread, id)?,
         (2, "site", id) => shared(.Site, id)?,
-        (3, "b", actor) => bluesky(actor, third)?,
+        (3, "b", actor) => bluesky(actor, third, .None)?,
+        (4, "b", actor) => bluesky(actor, third, .Some(ordinal(url.at(3).strip_prefix("p")?, 20)? - 1))?,
         (2, "rd", id) => reddit(id, "")?,
         (4, "rd", id) if third == "comment" => reddit(id, url.at(3))?,
         (2, "r", code) => instagram("reel", code, url.params)?,
         (1, "watch", _) | (2, "shorts" | "live" | "embed", _) => youtube_path(url, YOUTUBE)?,
         (1, "playlist", _) | (2, "post", _) => youtube_path(url, YOUTUBE)?,
         (1, id, _) if video_id(id) => youtube(id, url, YOUTUBE)?,
-        (4, "profile", actor) if third == "post" => bluesky(actor, url.at(3))?,
+        (_, "profile", _) if third == "post" => bluesky_path(url)?,
         (n, _, "status" | "statuses") if n > 2 => x_path(url)?,
         (4, "i", "web") if third == "status" => x_path(url)?,
         (2, "status", _) => x_path(url)?,
@@ -185,7 +188,7 @@ priv fn platform(host: view str, url: Url) -> Link fails { NotFound } {
         _ if is_google(name) => google(name, url)?,
         _ if name.starts_with("maps.google.") => google(name, url)?,
         _ if is_reddit(name) => reddit_path(url)?,
-        ("bsky.app" | "fxbsky.app" | "xsky.app" | "bskx.app" | "bskyx.app", 4, "profile") if third == "post" => bluesky(second, url.at(3))?,
+        _ if is_bluesky(name) => bluesky_path(url)?,
         ("claude.ai", 2, "artifact") => shared(.Artifact, second)?,
         ("claude.ai", 3, "public") if second == "artifacts" => shared(.PublishedArtifact, third)?,
         ("chatgpt.com", 2, "s") => shared(.Thread, second)?,

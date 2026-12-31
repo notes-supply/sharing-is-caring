@@ -83,12 +83,12 @@ def problems(name):
             response, body = ask(path, agent)
             page = html.unescape(body.decode("utf-8", "replace"))
             missing = [needle for needle in needles if needle not in page]
-            if missing:
-                yield f"{path} gave status {response.status} without {', '.join(missing)} to {agent}"
+            if response.status != 200 or missing:
+                yield f"{path} gave status {response.status} without {', '.join(missing) or 'a preview'} to {agent}"
             for card in set(re.findall(r'og:image" content="https?://[^/"]+(/card/[^"]+)', page)):
                 response, image = ask(card, agent)
-                if not image.startswith(b"\x89PNG"):
-                    yield f"{card} gave status {response.status} and no image"
+                if response.status != 200 or not image.startswith(b"\x89PNG"):
+                    yield f"{card} gave status {response.status} and {len(image)} bytes"
         except (OSError, http.client.HTTPException) as error:
             yield f"{path} failed for {agent}: {error!r}"
 

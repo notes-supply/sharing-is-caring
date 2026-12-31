@@ -19,7 +19,10 @@ pub struct Answer {
     pub body: Vec<u8> = []
     pub stale: Option<links.Post> = .None
     pub reel: Option<reel.Reel> = .None
+    pub relay: Option<Relay> = .None
 }
+
+pub struct Relay { pub url: str, pub headers: Vec<(str, str)> }
 
 priv const CARD_S: u64 = 60
 priv const FILM_S: u64 = 86_400
@@ -83,6 +86,9 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
     if (try route.strip_prefix("/media/reddit/")) is .Ok(file) {
         return footage(v, file, mut stale) ?? plain(404, "Media unavailable.")
     }
+    if (try route.strip_prefix("/media/tiktok/")) is .Ok(file) {
+        return film(file, mut stale) ?? plain(404, "Media unavailable.")
+    }
     if (try route.strip_prefix("/media/wiki/")) is .Ok(file) {
         return drawing(file) ?? plain(404, "Media unavailable.")
     }
@@ -109,6 +115,7 @@ priv fn respond(v: Visit, mut stale: Option<links.Post>) -> Answer needs { Outsi
     }
     if crawler is .Telegram { if playable(link, preview.story) is .Some(video) { return go(video, FORGET) } }
     preview = reddit.dress(link, x.dress(link, preview, crawler, v.origin), crawler, v.origin)
+    preview = tiktok.dress(link, preview, v.origin)
     let translations = translate.fetch(link, preview)
     let shown = page.render(page.Reading { link, origin: v.origin.clone(), crawler, translations }, preview)
     let is_window = posted && v.accept.contains("text/html")
@@ -207,6 +214,14 @@ priv fn asked(range: str, length: u64) -> (u64, u64) {
     let end: Option<u64> = try std.num.parse_u64(last)
     let .Some(from) = start else { return (length.saturating_sub(end ?? length), length) }
     (from, std.num.min((end ?? length).saturating_add(1), length))
+}
+
+priv fn film(file: str, mut stale: Option<links.Post>) -> Option<Answer> needs { Outside } {
+    let id = file.strip_suffix(".mp4") ?? return .None
+    let link = links.Link.parse("/tt/$id") ?? return .None
+    if link.post != links.Post.TikTok("$id") || !web.Film.is_ready() { return .None }
+    let relay = tiktok.film(lookup(link.post, mut stale)?.story.media.get_cloned(0)?)?
+    .Some(Answer { relay: .Some(relay), ..drawn("video/mp4", web.Saved { body: [], ttl_s: FILM_S }) })
 }
 
 priv fn drawing(file: str) -> Option<Answer> needs { Outside } {

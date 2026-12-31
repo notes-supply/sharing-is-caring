@@ -143,16 +143,40 @@ priv fn youtube_path(url: Url, home: str) -> Link fails { NotFound } {
     }
 }
 
-priv fn bluesky(name: view str, key: view str) -> Link fails { NotFound } {
+priv fn bluesky(name: view str, key: view str, media_index: Option<u64>) -> Link fails { NotFound } {
     let actor = lower(name)
     require(handle(key, 32, "_-"))?
-    let is_did = actor.starts_with("did:plc:") && handle(actor[8..], 24, "")
-    require(is_did || actor.contains(".") && handle(actor, 253, ".-"))?
+    let host = actor.strip_prefix("did:web:") ?? actor.clone()
+    let is_plc = actor.starts_with("did:plc:") && handle(actor[8..], 24, "")
+    require(is_plc || host.contains(".") && handle(host, 253, ".-"))?
     Link {
         original: "https://bsky.app/profile/$actor/post/$key"
-        share_path: "/b/$actor/$key"
+        share_path: "/b/$actor/$key${if media_index is .Some(i) { "/p${i + 1}" } else { "" }}"
         post: .Bluesky { actor, key: "$key" }
+        media_index
     }
+}
+
+priv fn is_bluesky(host: view str) -> bool {
+    let name = host
+    while name.len() > 2 && name.byte(1) == '.' { name = name[2..] }
+    name is "bsky.app" | "fxbsky.app" | "xsky.app" | "bskx.app" | "bskyx.app"
+}
+
+priv fn bluesky_path(url: Url) -> Link fails { NotFound } {
+    require(url.at(0) == "profile" && url.at(2) == "post")?
+    let extra = url.skip(4)
+    let (media_index, rest): (Option<u64>, Url) = match extra.at(0) {
+        "photo" => (.Some(ordinal(extra.at(1), 20)? - 1), extra.skip(2)),
+        i if digits(i) => (.Some(number(i, 19)?), extra.skip(1)),
+        _ => (.None, extra),
+    }
+    let link = bluesky(url.at(1), url.at(3), media_index)?
+    if rest.len() > 0 {
+        require(rest.len() == 1)?
+        link.translate([Language.parse(cut(rest.path, '-').0)?])
+    }
+    link
 }
 
 priv fn reddit(id: view str, comment: view str) -> Link fails { NotFound } {

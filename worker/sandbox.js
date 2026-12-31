@@ -24,6 +24,16 @@ const fields = lines => {
   return headers
 }
 
+const some = (headers, names) => Object.fromEntries(names.filter(name => headers.has(name)).map(name => [name, headers.get(name)]))
+
+async function relay(request, url, sent, answered) {
+  const asked = { ...sent, ...some(request.headers, ['Range', 'If-Range']) }
+  const { ok, status, headers, body } = await fetch(url, { method: request.method, headers: asked, redirect: 'manual' })
+  if (!ok && status !== 416) throw Error('No video, status ' + status)
+  const kept = some(headers, ['Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified'])
+  return new Response(body, { status, headers: { ...answered, ...kept } })
+}
+
 class Sandbox {
   constructor() {
     const env = {
@@ -34,6 +44,10 @@ class Sandbox {
       js_play: (status, headers, headersLength, head, headLength, plan, planLength) => {
         const init = { status, headers: fields(this.text(headers, headersLength)) }
         this.response = play(this.bytes(head, headLength).slice(), this.text(plan, planLength).split('\n')).then(body => new Response(body, init))
+        this.answered?.(this.response)
+      },
+      js_relay: (url, urlLength, sent, sentLength, headers, headersLength) => {
+        this.response = relay(this.job.request, this.text(url, urlLength), fields(this.text(sent, sentLength)), fields(this.text(headers, headersLength)))
         this.answered?.(this.response)
       },
       js_now: () => Date.now(),
@@ -149,10 +163,10 @@ export function run(name, sandbox) {
   const { job, wasm, input, length } = sandbox
   const answered = new Promise(resolve => { sandbox.answered = resolve })
   busy.add(sandbox)
-  const finished = WebAssembly.promising(wasm[name])(input, length).then(() => sandbox.end(), error => {
+  const finished = WebAssembly.promising(wasm[name])(input, length).finally(() => busy.delete(sandbox)).then(() => sandbox.end(), error => {
     sandbox.trapped(error)
     throw error
-  }).finally(() => busy.delete(sandbox))
+  })
   job.waitUntil(finished.catch(() => {}))
   return Promise.race([answered, finished])
 }

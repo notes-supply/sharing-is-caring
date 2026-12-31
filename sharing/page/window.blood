@@ -138,7 +138,7 @@ priv fn ago(seconds: u64) -> str {
     "just now"
 }
 
-priv fn list(node: std.json.Cursor, key: str) -> Vec<str> { [item.as_str() ?? "" for item in json.items(node, ["$key"], 999)] }
+priv fn list(node: std.json.Cursor, key: str) -> Vec<str> { [item.as_str() ?? "" for item in json.items(node, ["$key"], std.u64.MAX)] }
 
 priv fn row(mut out: str, tag: str, text: str, class: str = "") {
     let named = if class == "" { "" } else { " class=\"$class\"" }

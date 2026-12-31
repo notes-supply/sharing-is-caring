@@ -90,6 +90,44 @@ test('a Reddit video whose parts go missing never ends early without an error', 
   await assert.rejects(cut.read('/media/reddit/abc/0.mp4', {}))
 })
 
+test('a TikTok video passes through with the cookie its file server wants, whole or in parts', async t => {
+  const film = Buffer.from(Array.from({ length: 5000 }, (_, i) => i % 251))
+  const video = { codecType: 'h264', playAddr: 'https://v16-webapp-prime.tiktok.com/film/?a=1&&b=~2', size: 5000, cover: 'https://p16.tiktokcdn.com/a.jpg' }
+  const detail = JSON.stringify({ statusCode: 0, itemInfo: { itemStruct: { id: '123', author: { uniqueId: 'ana' }, video } } })
+  const asked = []
+  let refused = false
+  const { read } = await site(t, { web: (url, request) => {
+    if (url.host === 'www.tiktok.com') {
+      const headers = [['Set-Cookie', 'ttwid=1; path=/'], ['Set-Cookie', 'tt_chain_token=C2G+9q==; path=/; secure']]
+      return new Response(`<script>{"webapp.video-detail":${detail}}</script>`, { headers })
+    }
+    const { method, headers } = request
+    asked.push([method, url.href, headers.get('Cookie'), headers.get('Referer'), headers.get('Range')])
+    if (refused) return new Response('<html>', { status: 403, headers: { 'Content-Type': 'text/html' } })
+    const range = headers.get('Range')?.match(/(\d+)-(\d+)/)
+    const part = range ? film.subarray(+range[1], +range[2] + 1) : film
+    return new Response(method === 'HEAD' ? null : part, { status: range ? 206 : 200, headers: {
+      'Content-Type': 'text/html', 'Accept-Ranges': 'bytes', 'Set-Cookie': 'own=1', 'Content-Length': String(part.length),
+      ...range && { 'Content-Range': `bytes ${range[1]}-${range[2]}/5000` }
+    } })
+  } })
+  const ask = (headers = {}, method = 'GET') => read('/media/tiktok/123.mp4', headers, { method })
+  const shown = ({ headers }) => ['content-type', 'content-length', 'content-range', 'accept-ranges', 'set-cookie'].map(name => headers.get(name))
+  const whole = await ask()
+  assert.deepEqual([whole.status, ...shown(whole)], [200, 'video/mp4', '5000', null, 'bytes', null])
+  assert.deepEqual(whole.body, film)
+  const part = await ask({ Range: 'bytes=700-1600', Cookie: 'visitor=1' })
+  assert.deepEqual([part.status, ...shown(part)], [206, 'video/mp4', '901', 'bytes 700-1600/5000', 'bytes', null])
+  assert.deepEqual(part.body, film.subarray(700, 1601))
+  const head = await ask({}, 'HEAD')
+  assert.deepEqual([head.status, head.headers.get('content-length'), head.body.length], [200, '5000', 0])
+  const sent = [video.playAddr, 'tt_chain_token=C2G+9q==', 'https://www.tiktok.com/']
+  assert.deepEqual(asked, [['GET', ...sent, null], ['GET', ...sent, 'bytes=700-1600'], ['HEAD', ...sent, null]])
+  refused = true
+  const none = await ask()
+  assert.deepEqual([none.status, none.headers.get('cache-control')], [503, 'no-store'])
+})
+
 test('only Discord can send commands', async t => {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
   const value = publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex')

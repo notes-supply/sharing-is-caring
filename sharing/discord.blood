@@ -76,7 +76,7 @@ priv fn links_in(sent: std.json.Cursor) -> Vec<str> {
     if found.is_empty() && typed != "" { [typed] } else { found }
 }
 
-priv fn is_web(link: str) -> bool { link.starts_with("https://") || link.starts_with("http://") }
+priv fn is_web(link: str) -> bool { words.cut(link, "://").0.lower() is "https" | "http" }
 
 priv fn code(typed: str) -> str {
     let name = typed.trim().lower()

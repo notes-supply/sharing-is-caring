@@ -50,6 +50,7 @@ pub struct Media {
     pub alt: str = ""
     pub cuts: Vec<Cut> = []
     pub sound: str = ""
+    pub cookie: str = ""
 }
 
 @derive(bind.Pack, std.Json, Eq, Show)
