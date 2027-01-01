@@ -33,6 +33,12 @@ telegram /x/sam
     og:image https://pbs.twimg.com/profile_banners/1/2
     !default_profile
 
+# a long name leaves room for the handle
+web x.com/sam
+    <head><meta property="og:url" content="https://x.com/sam"><meta property="og:title" content="あいうえおかきくけこさしすせそたちつてとなにぬねの (@sam) on X"></head>
+telegram /x/sam
+    og:title あいうえおかきくけこさしすせそたちつてと… (@sam)
+
 # a suspended or unknown account leads to X without a preview
 web x.com/sam
     <head><meta property="og:title" content="X"></head><script>l={description:null,followers:null,name:null,profileStatus:"Unavailable",screenName:null}</script>

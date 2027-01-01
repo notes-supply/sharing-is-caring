@@ -5,7 +5,7 @@ The [link builder](https://sharing.sh/) gives you a complete URL. [`POST /link`]
 | Source | Example path | What Discord shows |
 | --- | --- | --- |
 | X | `/x/jack/20` | Post text, the post it replies to, quotes, photos, videos and link cards |
-| X profiles | `/x/jack` | Name, bio, picture and banner, followers, posts, location and when the account was opened |
+| X profiles | `/x/jack` | Name, bio, picture and banner, followers, following, posts, location and when the account was opened |
 | Instagram | `/p/CmUv48DLvxd?i=2` | The caption and the second slide of a carousel |
 | Instagram Reels | `/r/Dg4LBFxBQFx` | A video if Instagram supplies one, otherwise a thumbnail |
 | TikTok | `/tt/scout2015/6718335390845095173` | The caption, public counts and the video, or the photos in a photo post |

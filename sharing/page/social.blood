@@ -127,8 +127,11 @@ priv fn Post.headline(post: Post, crawler: page.Crawler, text: str) -> (str, str
         let byline = words.dotted([page.slack.byline(story), site])
         return (title, if is_repost { "Reposted by $byline" } else { byline })
     }
-    let name = if story.handle is .Some(handle) { "${story.title} ($handle)" } else { story.title.clone() }
-    (words.excerpt(name, limit, 1), site)
+    let handle = if story.handle is .Some(handle) { " ($handle)" } else { "" }
+    if post.extra is .Profile(_) {
+        return ("${words.excerpt(story.title, limit.saturating_sub(handle.len()), 1)}$handle", site)
+    }
+    (words.excerpt("${story.title}$handle", limit, 1), site)
 }
 
 priv fn accent(post: links.Post) -> u32 {
