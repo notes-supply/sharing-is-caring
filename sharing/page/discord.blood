@@ -93,6 +93,7 @@ priv fn draw(post: page.social.Post, origin: str, plan: Plan, text: str, inner: 
         stats = words.joined([stats, page.small(followers(music))], "\n")
     }
     page.show(mut parts, stats)
+    page.show(mut parts, page.small(words.markdown(page.account_line(post.extra, true))))
     page.component(parts, post.accent)
 }
 

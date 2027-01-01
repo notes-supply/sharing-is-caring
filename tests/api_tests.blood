@@ -76,6 +76,24 @@ test "a reply comes with the post it answers" {
     }
 }
 
+test "a profile has its numbers in a field of its own" {
+    let html = """
+        <meta property="og:url" content="https://x.com/jack"/><meta property="og:title" content="Jack (@jack) on X"/>
+        <script>l:{avatarUrl:"",description:"Hi",followers:33,following:3,location:"Lund",screenName:"jack",tweets:99}</script>
+        """
+    let page = Page { address: "x.com/jack", reply: web.Reply { status: 200, body: std.bytes.of_str(html) } }
+    provide { Desk.With(Case { pages: [page] }), Fakes } {
+        let found = ask("preview?url=https://x.com/jack")
+        assert field(found, ["url"]) == "https://sharing.sh/x/jack"
+        assert field(found, ["byline"]) == "@jack"
+        assert field(found, ["profile", "location"]) == "Lund"
+        for (key, n) in [("followers", 33u64), ("following", 3), ("posts", 99)] {
+            assert json.count(std.json.Cursor.new(found.body), ["profile", "$key"]) == .Some(n)
+        }
+        assert ask("preview?url=https://x.com/jack", .None, "text/plain").text() == "Jack · @jack\n\nHi\n\nhttps://sharing.sh/x/jack\n"
+    }
+}
+
 test "a translation is listed under its own language" {
     let tweet = "{\"id_str\":\"20\",\"user\":{\"screen_name\":\"jack\"},\"text\":\"Hello\",\"lang\":\"en\"}"
     let google = Page {

@@ -23,6 +23,7 @@ pub enum Extra {
     Paper(Paper)
     Place(Place)
     Wiki(Wiki)
+    Profile(Profile)
 }
 
 @derive(bind.Pack, std.Json, Eq, Show)

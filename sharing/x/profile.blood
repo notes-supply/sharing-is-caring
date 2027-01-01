@@ -1,0 +1,52 @@
+namespace x
+
+priv const BANNERS: str = "https://pbs.twimg.com/profile_banners/"
+
+pub fn fetch_profile(user: str) -> content.Preview needs { web.Upstream } fails { web.Refused } {
+    let page = web.text(web.Get { url: "$SITE$user" })?
+    if page.contains("profileStatus:\"Unavailable\"") { fail .Missing }
+    let preview = read_profile(page, user) ?? fail .Invalid
+    preview.story.text = caption(preview.story.text, follow(preview.story.text, ""), .None)
+    preview
+}
+
+priv fn read_profile(page: str, user: str) -> Option<content.Preview> {
+    let head = markup.head(page, HEAD_LIMIT)
+    let link = links.Link.parse(head.property("og:url")?) ?? return .None
+    if link.post != links.Post.XProfile("$user") { return .None }
+    let handle = author(link)
+    let name = head.property("og:title") ?? ""
+    let (bio, profile) = account(page, handle) ?? (described(head, handle), content.Profile {})
+    profile.joined = head.property("twitter:data2") ?? ""
+    let media: Vec<content.Media> = []
+    let banner = head.property("twitter:image") ?? ""
+    if banner.starts_with(BANNERS) { media.push(content.Media { image: banner }) }
+    let story = content.Story {
+        avatar: web.cdn_url(head.property("og:image") ?? "", ["pbs.twimg.com"])
+        text: words.trimmed(bio.replace(OLD_SHORT, SHORT))
+        media
+        ..content.Story.by((try name.strip_suffix(" (@$handle) on X")).ok(), handle)
+    }
+    .Some(content.Preview { story, extra: .Profile(profile) })
+}
+
+priv fn account(page: str, handle: str) -> Option<(str, content.Profile)> {
+    let mark = ",screenName:\"$handle\",tweets"
+    let end = page.find("$mark:") ?? return .None
+    let start = page[..end].rfind("avatarUrl:\"") ?? return .None
+    let record = "${page[start..end]}".replace("\\x3C", "<")
+    let bio = words.after(record, ",description:")?
+    let rest = bio[(std.json.Cursor.new(bio).raw() ?? return .None).len()..]
+    let profile = content.Profile {
+        followers: number(rest, "followers")
+        following: number(rest, "following")
+        posts: number(page, mark)
+        location: string(rest, "location") ?? ""
+    }
+    .Some((string(record, ",description") ?? "", profile))
+}
+
+priv fn described(head: markup.Head, handle: str) -> str {
+    let text = head.property("og:description") ?? ""
+    if text.ends_with("See the latest conversations with @$handle") { "" } else { text }
+}

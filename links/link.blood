@@ -8,6 +8,7 @@ pub enum Post {
     GitHub(GitHub, str)
     Shared(Share, str)
     X(str)
+    XProfile(str)
     Instagram(str)
     YouTube(str)
     YouTubePost(str)
@@ -33,7 +34,7 @@ pub fn Post.site(post: Post) -> str {
     match post {
         .GitHub(_, _) => "GitHub",
         .Shared(share, _) => share.site(),
-        .X(_) => "X",
+        .X(_) | .XProfile(_) => "X",
         .Instagram(_) => "Instagram",
         .YouTube(_) | .YouTubePost(_) => "YouTube",
         .Bluesky { .. } => "Bluesky",
@@ -129,7 +130,8 @@ priv fn route(input: view str) -> Link fails { NotFound } {
         (n, "wiki", _) if n > 1 && !(n == 3 && second is "status" | "statuses") => wikipedia(url.skip(1))?,
         (_, "gh", _) => github(url.skip(1), true)?,
         (_, "gist", _) => gist(url.skip(1))?,
-        (2, "x", id) => x("i", id, "")?,
+        (2, "x", id) if digits(id) => x("i", id, "")?,
+        (2, "x", user) => x_profile(user)?,
         (3, "x", user) if !is_route(user) => x(user, third, "")?,
         (4, "x", user) => {
             let media = url.at(3)

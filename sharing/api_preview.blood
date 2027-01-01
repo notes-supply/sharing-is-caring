@@ -97,6 +97,7 @@ priv fn extras(mut out: json.Object, extra: content.Extra) {
         .Hub(hub) => out.put("hub", .Some(std.json.encode(hub))),
         .Music(music) => out.put("music", .Some(std.json.encode(music))),
         .Wiki(article) => out.put("wiki", .Some(std.json.encode(article))),
+        .Profile(profile) => out.put("profile", .Some(std.json.encode(profile))),
         _ => {}
     }
 }

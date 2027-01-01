@@ -25,6 +25,17 @@ pub fn phrases(post: links.Post, counts: content.Counts, short: bool) -> Vec<str
     [part.clone() for part in shown if part != ""]
 }
 
+pub fn account_line(extra: content.Extra, short: bool) -> str {
+    let .Profile(profile) = extra else { return "" }
+    words.dotted([
+        phrase(profile.followers, "follower", short)
+        phrase(profile.following, "following", short)
+        phrase(profile.posts, "post", short)
+        words.excerpt(profile.location, 72, 1)
+        if profile.joined == "" { "" } else { "Joined ${profile.joined}" }
+    ])
+}
+
 priv fn phrase(count: Option<u64>, unit: str, short: bool) -> str {
     if count is .Some(n) { words.counted(n, unit, short) } else { "" }
 }

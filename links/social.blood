@@ -29,7 +29,21 @@ priv fn x(user: view str, id: view str, media: view str) -> Link fails { NotFoun
     }
 }
 
+priv fn x_profile(user: view str) -> Link fails { NotFound } {
+    let key = lower(user)
+    require(handle(user, 15, "_"))?
+    require(!(key is "home" | "explore" | "search" | "notifications" | "messages" | "settings" | "compose" | "login"
+        | "logout" | "signup" | "account" | "share" | "intent" | "hashtag" | "jobs" | "download" | "about" | "help"
+        | "tos" | "privacy" | "following" | "followers" | "status" | "statuses" | "i"))?
+    Link {
+        post: .XProfile(key)
+        original: "https://x.com/$user"
+        share_path: if digits(user) { "/x.com/$user" } else { "/x/$user" }
+    }
+}
+
 priv fn x_path(url: Url) -> Link fails { NotFound } {
+    if url.len() == 1 { return x_profile(url.at(0))? }
     let (user, post): (view str, Url) = match (url.at(0), url.at(1), url.at(2)) {
         (user, "status" | "statuses", _) if url.len() > 2 && handle(user, 15, "_") => (user, url.skip(2)),
         ("i", "web", "status") => ("i", url.skip(3)),

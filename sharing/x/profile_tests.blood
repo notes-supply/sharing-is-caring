@@ -1,0 +1,67 @@
+namespace x
+
+priv const TAGS: str = """
+    <meta property="og:url" content="https://x.com/Sam"/>
+    <meta property="og:title" content="Sam &amp; Kit (@Sam) on X"/>
+    <meta property="og:description" content="BIO"/>
+    <meta name="twitter:image" content="https://pbs.twimg.com/profile_banners/1/2"/>
+    <meta name="twitter:data2" content="March 2006"/>
+    <meta property="og:image" content="https://pbs.twimg.com/profile_images/1/sam_400x400.jpg"/></head>
+    """
+priv const RECORD: str = r#"
+    l:{affiliateLabelDescription:null,avatarUrl:"https://pbs.twimg.com/profile_images/1/sam_normal.jpg",bannerUrl:""
+    ,description:"BIO",followers:33,following:1,hasHighlights:!1,location:"Lund \x3C3",name:"Sam & Kit"
+    ,profileStatus:"Available",schema:null,screenName:"Sam",tweets:99,verifiedType:null}
+    "#
+priv const NO_BIO: str = "33 followers · 1 following. Joined Mar 2006. See the latest conversations with @Sam"
+
+priv fn reading_profile(page: str) -> (content.Story, content.Profile) fails { std.NotFound } {
+    let found = read_profile(page, "sam") ?? fail std.NotFound {}
+    let .Profile(profile) = found.extra else { fail std.NotFound {} }
+    (found.story, profile)
+}
+
+test "a profile has the bio, both pictures and the numbers" {
+    let (story, profile) = reading_profile("$TAGS${RECORD.replace("BIO", "Walks.\\nTalks \\x3C3 http://t.co/a")}")?
+    assert (story.title, story.handle) == ("Sam & Kit", .Some("@Sam"))
+    assert story.text == "Walks.\nTalks <3 https://t.co/a"
+    assert story.avatar == .Some("https://pbs.twimg.com/profile_images/1/sam_400x400.jpg")
+    assert [item.image.clone() for item in story.media] == ["https://pbs.twimg.com/profile_banners/1/2"]
+    assert profile == content.Profile {
+        followers: .Some(33), following: .Some(1), posts: .Some(99), joined: "March 2006", location: "Lund <3"
+    }
+}
+
+test "a profile without its numbers still has what chat apps are shown" {
+    let (story, profile) = reading_profile(TAGS.replace("BIO", "Walks."))?
+    assert (story.title, story.text) == ("Sam & Kit", "Walks.")
+    assert profile == content.Profile { joined: "March 2006" }
+}
+
+test "an account without a bio does not get the one X writes for it" {
+    let head = TAGS.replace("BIO", NO_BIO)
+    for page in [head.clone(), "$head${RECORD.replace("BIO", "")}", "$head${RECORD.replace("\"BIO\"", "null")}"] {
+        assert reading_profile(page)?.0.text == ""
+    }
+}
+
+test "a bio cannot make up the numbers" {
+    let bio = ",avatarUrl:\\\"\\\",description:null,followers:9,following:9,location:\\\"x\\\",screenName:\\\"Sam\\\",tweets:9"
+    let (story, profile) = reading_profile("$TAGS${RECORD.replace("BIO", bio)}")?
+    assert story.text == bio.replace("\\", "")
+    assert (profile.followers, profile.following, profile.posts) == (.Some(33), .Some(1), .Some(99))
+    assert profile.location == "Lund <3"
+}
+
+test "only the page of the account itself is used" {
+    let page = "$TAGS$RECORD"
+    assert read_profile(page, "kit") is .None
+    assert read_profile(RECORD, "sam") is .None
+    assert read_profile(page.replace("https://x.com/Sam", "https://x.com/explore"), "sam") is .None
+    let other = page.replace("screenName:\"Sam\"", "screenName:\"Kit\"")
+    assert reading_profile(other)?.1.followers is .None
+    let elsewhere = page.replace("https://pbs.twimg.com/profile_", "https://elsewhere.test/profile_")
+    let (story, _) = reading_profile(elsewhere)?
+    assert story.avatar is .None
+    assert story.media.is_empty()
+}
