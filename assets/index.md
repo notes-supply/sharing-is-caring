@@ -48,7 +48,7 @@ A link has `url`, `original`, `site`, `languages` and `preview`, the address tha
 | `https://github.com/anomalyco/thorn/blob/dev/cli/ui.blood#L21-L23` | `/gh/anomalyco/thorn/b/dev/cli/ui.blood?L21-L23` |
 | `https://huggingface.co/Qwen/Qwen4-35B-A3B` | `/hf/Qwen/Qwen4-35B-A3B` |
 
-Share only public SoundCloud tracks and playlists. For `on.soundcloud.com`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/...`, `maps.app.goo.gl`, `share.google`, `google.com/goto` and Reddit `/r/.../s/...` links, the server follows one redirect without reading the post body and returns HTTP 503 if the site is unreachable.
+Share only public SoundCloud tracks and playlists. For `on.soundcloud.com`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/...`, `instagram.com/share/...`, `maps.app.goo.gl`, `share.google`, `google.com/goto` and Reddit `/r/.../s/...` links, the server follows one redirect without reading the post body and returns HTTP 503 if the site is unreachable.
 
 For Wikipedia and [other wikis](https://github.com/notes-supply/sharing-is-caring/blob/main/docs/previews.md#wikipedia-and-other-wikis), keep the section or the highlighted text, such as `#History` or `#:~:text=…`. The preview shows that part of the page.
 

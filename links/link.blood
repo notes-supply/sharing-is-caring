@@ -180,7 +180,7 @@ priv fn platform(host: view str, url: Url) -> Link fails { NotFound } {
         ("gist.github.com", _, _) => gist(url)?,
         ("x.com" | "twitter.com" | "mobile.twitter.com" | "mobile.x.com", _, _) => x_path(url)?,
         ("fixupx.com" | "fixvx.com" | "vxtwitter.com" | "fxtwitter.com", _, _) => x_path(url)?,
-        ("instagram.com" | "ddinstagram.com" | "uuinstagram.com", _, _) => instagram_path(url)?,
+        _ if is_instagram(name) => instagram_path(url)?,
         ("youtu.be", 1, id) => youtube(id, url, YOUTUBE)?,
         ("youtube.com" | "m.youtube.com" | "youtube-nocookie.com", _, _) => youtube_path(url, YOUTUBE)?,
         ("music.youtube.com", _, _) => youtube_path(url, MUSIC)?,

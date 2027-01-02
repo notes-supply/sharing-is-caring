@@ -23,6 +23,10 @@ pub fn Short.parse(input: view str) -> Short from {} fails { NotFound } {
         (_, 4, "r") if is_reddit(name) && url.at(2) == "s" && handle(second, 24, "_") && handle(last, 32, "-_") => {
             ("Reddit", "www.reddit.com/r/$second/s/$last")
         }
+        (_, 2, "share") if is_instagram(name) && handle(last, 32, "-_") => ("Instagram", "www.instagram.com/share/$last/"),
+        (_, 3, "share") if is_instagram(name) && second is "p" | "reel" && handle(last, 32, "-_") => {
+            ("Instagram", "www.instagram.com/share/$second/$last/")
+        }
         ("maps.app.goo.gl" | "share.google", 1, _) if handle(last, 40, "-_") => {
             ("Google", if name == "share.google" { "www.google.com/share.google?q=$last" } else { "$name/$last" })
         }
