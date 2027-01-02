@@ -122,6 +122,33 @@ test "Reddit app links need server resolution" {
     }
 }
 
+test "Instagram app links need server resolution" {
+    for (input, url, translated) in [
+        ("https://www.instagram.com/share/FVDTtPlAR", "https://www.instagram.com/share/FVDTtPlAR/", false)
+        ("/sv,es/Instagram.com/share/_a-1/?igsh=x#frag", "https://www.instagram.com/share/_a-1/", true)
+        ("http://instagram.com:80/share/p/abc", "https://www.instagram.com/share/p/abc/", false)
+        ("ddinstagram.com/share/reel/abc/", "https://www.instagram.com/share/reel/abc/", false)
+    ] {
+        let short = Short.parse(input)?
+        assert short.site == "Instagram"
+        assert short.url == url
+        assert short.languages.is_empty() != translated
+        assert (try Link.parse(input)).is_err()
+    }
+    for input in [
+        "instagram.com/share/"
+        "instagram.com/share/a.b"
+        "instagram.com/share/name/abc"
+        "instagram.com/share/p/abc/extra"
+        "instagram.com/share/123456789012345678901234567890123"
+        "evil.test/share/abc"
+        "https://instagram.com:80/share/abc"
+    ] {
+        assert (try Short.parse(input)).is_err()
+        assert (try Link.parse(input)).is_err()
+    }
+}
+
 test "Bluesky links from every mirror lead to the same post" {
     for host in ["bsky.app", "fxbsky.app", "xsky.app", "bskx.app", "bskyx.app", "www.bskx.app", "G.bskx.app", "r.g.bskx.app", "d.fxbsky.app"] {
         assert Link.parse("https://$host/profile/A.test/post/abc?quality=best")? == Link.parse("/b/a.test/abc")?

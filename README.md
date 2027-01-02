@@ -30,7 +30,7 @@ The shortener runs in your browser. It strips tracking parameters like `si`, `s`
 
 For [papers and archive items](assets/index.md#papers-and-archive-items), open **Discord preview** and choose **Full record** to read the full abstract or description and see all authors listed by the source. Use **Copy citation** for a plain-text reference. The card fits as much of the abstract as it can alongside publication details and links to the PDF, code or full text. When alphaXiv provides a video overview, Discord can play it inline.
 
-Share public SoundCloud tracks and playlists only. For `on.soundcloud.com`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/...`, `maps.app.goo.gl`, `share.google`, `google.com/goto` and Reddit `/r/.../s/...` links, the server follows one redirect to find the original.
+Share public SoundCloud tracks and playlists only. For `on.soundcloud.com`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/...`, `instagram.com/share/...`, `maps.app.goo.gl`, `share.google`, `google.com/goto` and Reddit `/r/.../s/...` links, the server follows one redirect to find the original.
 
 The [GitHub example](docs/previews.md#github) highlights three lines of code. Click the link to open the same selection on GitHub. Share a [repository](https://sharing.sh/gh/notes-supply/sharing-is-caring) for its own artwork and linked stats, a pull request for its status, or **Files changed** for a diff.
 

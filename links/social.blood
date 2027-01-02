@@ -73,10 +73,14 @@ priv fn instagram(kind: view str, code: view str, params: view str) -> Link fail
     link
 }
 
+priv fn is_instagram(host: view str) -> bool {
+    host is "instagram.com" | "ddinstagram.com" | "uuinstagram.com"
+}
+
 priv fn instagram_path(url: Url) -> Link fails { NotFound } {
     match url.len() {
         2 => instagram(url.at(0), url.at(1), url.params)?,
-        3 if handle(url.at(0), 30, "._") => instagram(url.at(1), url.at(2), url.params)?,
+        3 if url.at(0) != "share" && handle(url.at(0), 30, "._") => instagram(url.at(1), url.at(2), url.params)?,
         _ => fail NotFound {},
     }
 }

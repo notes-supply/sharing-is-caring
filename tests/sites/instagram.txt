@@ -69,3 +69,16 @@ telegram /sv/r/abc
     A caption
 slack /r/abc
     A caption
+
+# a share link from the app leads to its post
+web www.instagram.com/share/FVDTtPlAR/ -> 302 https://www.instagram.com/reel/abc/?lqvp=discard
+web www.instagram.com/p/abc/embed/captioned/
+    {
+      "contextJSON": "{\"gql_data\":{\"shortcode_media\":{\"shortcode\":\"abc\",\"owner\":{\"username\":\"test\"},\"display_url\":\"https://s.cdninstagram.com/poster.jpg\",\"video_url\":\"https://s.cdninstagram.com/reel.mp4\"}}}"
+    }
+click /www.instagram.com/share/FVDTtPlAR -> https://www.instagram.com/reel/abc/
+link https://www.instagram.com/share/FVDTtPlAR -> /r/abc
+discord /www.instagram.com/share/FVDTtPlAR
+    ## [@test](https://www.instagram.com/reel/abc/)
+    [https://s.cdninstagram.com/reel.mp4]
+asks 2 www.instagram.com
